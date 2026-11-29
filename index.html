@@ -726,6 +726,132 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
     padding: 2px !important;
   }
 }
+
+
+/* ============================================================
+   ПОЛНОЭКРАННОЕ ЛОКАЛЬНОЕ МЕНЮ ГОРОДА — v30
+   Рамка пользователя накладывается поверх затемнённого фона.
+   ============================================================ */
+#city-menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: none;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, rgba(18, 15, 12, .97), rgba(3, 3, 4, .985));
+  isolation: isolate;
+}
+#city-menu-overlay.is-open { display: block; }
+#city-menu-frame {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.city-menu-tab {
+  position: absolute;
+  top: 1.1%;
+  height: 9.2%;
+  border: 0;
+  border-radius: 12px;
+  padding: 0 1.1%;
+  background: transparent;
+  color: #e4d0a6;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(13px, 2.15vw, 30px);
+  font-weight: 700;
+  letter-spacing: .025em;
+  text-shadow: 0 2px 3px #000, 0 0 8px rgba(0,0,0,.95);
+  cursor: pointer;
+  z-index: 6;
+  transition: color .16s ease, background .16s ease, text-shadow .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.city-menu-tab:hover,
+.city-menu-tab:focus-visible {
+  color: #fff0c8;
+  background: rgba(224, 171, 83, .10);
+  outline: 1px solid rgba(211, 166, 87, .42);
+  outline-offset: -5px;
+}
+.city-menu-tab[aria-pressed="true"] {
+  color: #fff0c8;
+  text-shadow: 0 1px 3px #000, 0 0 10px rgba(231, 177, 91, .42);
+}
+#city-menu-tab-map { left: 11.8%; width: 19.8%; }
+#city-menu-tab-quests { left: 36.4%; width: 27.2%; }
+#city-menu-tab-journal { left: 68.1%; width: 19.5%; }
+#city-menu-close {
+  position: absolute;
+  z-index: 7;
+  top: 1.2%;
+  right: 1.2%;
+  width: clamp(38px, 5.2vw, 68px);
+  height: clamp(38px, 5.2vw, 68px);
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(197, 155, 81, .72);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #4a4030, #171411 72%);
+  color: #e5c27d;
+  font: 400 clamp(25px, 3.2vw, 43px)/1 Georgia, serif;
+  text-shadow: 0 2px 4px #000;
+  box-shadow: 0 2px 8px rgba(0,0,0,.85), inset 0 0 0 2px rgba(0,0,0,.65), inset 0 0 9px rgba(206,157,72,.18);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#city-menu-close:hover,
+#city-menu-close:focus-visible {
+  color: #fff0c7;
+  border-color: #e4bd76;
+  background: radial-gradient(circle at 35% 28%, #695536, #211a12 72%);
+  outline: 2px solid rgba(224,181,103,.5);
+  outline-offset: 2px;
+}
+#city-menu-close:active { transform: scale(.95); }
+#city-menu-content {
+  position: absolute;
+  z-index: 1;
+  left: 5.8%;
+  right: 5.8%;
+  top: 12.2%;
+  bottom: 8.2%;
+  color: #d8c8a9;
+  overflow: auto;
+}
+#city-menu-title {
+  position: absolute;
+  z-index: 6;
+  top: 11.1%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 60%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #c8b58f;
+  font: 600 clamp(12px, 1.35vw, 19px)/1.2 Georgia, serif;
+  text-shadow: 0 2px 4px #000;
+  pointer-events: none;
+}
+@media (max-width: 700px) {
+  .city-menu-tab { font-size: clamp(10px, 2.5vw, 18px); padding: 0 .4%; letter-spacing: 0; }
+  #city-menu-tab-map { left: 11.8%; width: 19.8%; }
+  #city-menu-tab-quests { left: 36.4%; width: 27.2%; }
+  #city-menu-tab-journal { left: 68.1%; width: 19.5%; }
+  #city-menu-close { right: 1.6%; top: 1.6%; }
+  #city-menu-content { left: 6%; right: 6%; top: 12%; bottom: 8%; }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .city-menu-tab { font-size: clamp(10px, 2.2vh, 18px); }
+  #city-menu-close { width: clamp(30px, 8vh, 44px); height: clamp(30px, 8vh, 44px); font-size: clamp(22px, 5.5vh, 30px); }
+}
+
 </style>
 </head>
 
@@ -1137,8 +1263,11 @@ map.on('click', function(e) {
       setTimeout(function() {
         if (!window.routeMode && map.doubleClickZoom) map.doubleClickZoom.enable();
       }, 500);
-      // Одиночный клик по занятому городу не открывает заметки и не создаёт
-      // метку; действие выполняется только обработчиком двойного клика.
+      // Одиночный клик по городу, в котором сейчас находится отряд,
+      // открывает локальное меню города. Состояние игрового мира не меняется.
+      if (typeof window.openCityMenu === "function") {
+        window.openCityMenu(pausedCityArea);
+      }
       return;
     }
   }
@@ -13068,6 +13197,65 @@ map.on("zoomend", function() {
       });
     }
   });
+</script>
+
+
+
+<!-- Городское меню: локальное состояние текущего клиента, не синхронизируется с группой. -->
+<div id="city-menu-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Меню города">
+  <div id="city-menu-title"></div>
+  <div id="city-menu-content" aria-live="polite"></div>
+  <img id="city-menu-frame" src="city-menu-frame.png" alt="" draggable="false">
+  <button class="city-menu-tab" id="city-menu-tab-map" type="button" data-city-tab="map" aria-pressed="true">Карта</button>
+  <button class="city-menu-tab" id="city-menu-tab-quests" type="button" data-city-tab="quests" aria-pressed="false">Доска заданий</button>
+  <button class="city-menu-tab" id="city-menu-tab-journal" type="button" data-city-tab="journal" aria-pressed="false">Журнал</button>
+  <button id="city-menu-close" type="button" aria-label="Закрыть меню города" title="Закрыть">×</button>
+</div>
+<script>
+(function() {
+  const overlay = document.getElementById('city-menu-overlay');
+  const title = document.getElementById('city-menu-title');
+  const content = document.getElementById('city-menu-content');
+  const tabs = Array.from(document.querySelectorAll('.city-menu-tab'));
+  if (!overlay) return;
+
+  let currentCityId = null;
+  let activeTab = 'map';
+
+  function setActiveTab(tab) {
+    activeTab = tab;
+    tabs.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.cityTab === tab)));
+    // Пока подключаем только каркас: содержимое разделов будет добавлено отдельно.
+    content.replaceChildren();
+  }
+
+  window.openCityMenu = function(area) {
+    if (!area) return;
+    currentCityId = area.id == null ? null : String(area.id);
+    const cityName = area.name || area.title || area.label ||
+      ((area.type === 'city' ? 'Город' : area.type === 'village' ? 'Деревня' : 'Поселение') + ' · ' + String(area.id || '').slice(-6));
+    title.textContent = cityName;
+    setActiveTab('map');
+    overlay.classList.add('is-open');
+    overlay.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+  };
+
+  window.closeCityMenu = function() {
+    overlay.classList.remove('is-open');
+    overlay.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    currentCityId = null;
+  };
+
+  tabs.forEach(button => button.addEventListener('click', function() {
+    setActiveTab(button.dataset.cityTab);
+  }));
+  document.getElementById('city-menu-close').addEventListener('click', window.closeCityMenu);
+  document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape' && overlay.classList.contains('is-open')) window.closeCityMenu();
+  });
+})();
 </script>
 
 </body>
