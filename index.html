@@ -4813,6 +4813,52 @@ function createRoutePanel() {
       #party-route-panel .route-action { font-size: 8px !important; }
     }
 
+
+    /* v29: точнее совмещаем верхние блоки с соответствующими нижними кнопками. */
+    @media screen and (max-height: 600px) and (max-width: 900px) and (orientation: landscape) and (pointer: coarse) {
+      /* Убираем небольшой правый сдвиг группы темпов относительно кнопки «Вернуть». */
+      #party-route-panel .route-speeds {
+        position: relative !important;
+        left: -2px !important;
+      }
+    }
+
+    @media screen and (max-width: 600px) and (orientation: portrait) {
+      /* Каждая верхняя группа получает ту же ширину, что и кнопка под ней. */
+      #party-route-panel {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        column-gap: 4px !important;
+      }
+      #party-route-panel .route-speeds,
+      #party-route-panel .route-info {
+        width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+      }
+      #party-route-panel .route-reduced-speed,
+      #party-route-panel .route-forced-march {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+      }
+      #party-route-panel .route-actions {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 4px !important;
+      }
+    }
+
+    @media screen and (max-width: 380px) and (orientation: portrait) {
+      #party-route-panel {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        column-gap: 4px !important;
+      }
+      #party-route-panel .route-actions {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 4px !important;
+      }
+    }
+
   `;
 
   document.head.appendChild(style);
