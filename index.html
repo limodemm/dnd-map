@@ -1235,6 +1235,16 @@ function isPointInsideSettlementClickPolygon(latlng, polygon) {
 }
 
 // --- ДОБАВЛЕНИЕ МЕТКИ ПО КЛИКУ ---
+// Открытие меню города откладывается, чтобы двойной клик успевал
+// обработаться как команда начала нового маршрута из занятого города.
+let pendingCityMenuOpenTimer = null;
+function cancelPendingCityMenuOpen() {
+  if (pendingCityMenuOpenTimer !== null) {
+    clearTimeout(pendingCityMenuOpenTimer);
+    pendingCityMenuOpenTimer = null;
+  }
+}
+
 map.on('click', function(e) {
   // В режиме редактора клики по карте добавляют точки контура,
   // а не создают метки и не прокладывают маршрут.
@@ -1282,14 +1292,27 @@ map.on('click', function(e) {
       setTimeout(function() {
         if (!window.routeMode && map.doubleClickZoom) map.doubleClickZoom.enable();
       }, 500);
-      // Одиночный клик по городу, в котором сейчас находится отряд,
-      // открывает локальное меню города. Состояние игрового мира не меняется.
+      // Одиночный клик открывает меню с небольшой задержкой. Если игрок
+      // успевает сделать двойной клик, обработчик dblclick отменит таймер
+      // и запустит маршрут из этого города вместо открытия меню.
+      cancelPendingCityMenuOpen();
       if (typeof window.openCityMenu === "function") {
-        window.openCityMenu(pausedCityArea);
+        const cityForMenu = pausedCityArea;
+        pendingCityMenuOpenTimer = setTimeout(function() {
+          pendingCityMenuOpenTimer = null;
+          // Не открываем меню, если за время ожидания началась прокладка
+          // маршрута или отряд покинул паузу в этом городе.
+          if (!window.routeMode && window.partyPlaybackState &&
+              window.partyPlaybackState.status === "paused") {
+            window.openCityMenu(cityForMenu);
+          }
+        }, 350);
       }
       return;
     }
   }
+  // Любой клик вне занятого города отменяет ожидающее открытие меню.
+  cancelPendingCityMenuOpen();
   if (popupJustClosed || window.settlementDrawingActive || settlementJustDrew) return;
 
   if (window.routeMode) {
@@ -2079,7 +2102,10 @@ window.handleSettlementCityDoubleClick = function(latlng) {
 };
 
 map.on("dblclick", function(e) {
-  
+  // Двойной клик имеет приоритет над одиночным: не даём отложенному
+  // открытию городского меню перехватить управление.
+  cancelPendingCityMenuOpen();
+
   if (window.settlementDrawingActive || settlementJustDrew) return;
 
   // Нативное событие Leaflet — страховка для двойного клика по цели
