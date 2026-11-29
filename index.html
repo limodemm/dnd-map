@@ -1016,16 +1016,12 @@ map.panInsideBounds(bounds, { animate: false });
     const right = Math.max(0, Math.min(width, mapRect.right - imageRect.right));
     const bottom = Math.max(0, Math.min(height, mapRect.bottom - imageRect.bottom));
 
-    // Внешняя рамка шире контейнера карты на 13px со всех сторон.
-    // Всегда привязываем её к фактическим границам map.jpg, чтобы на
-    // минимальном зуме рамка не расширялась до ширины всего контейнера.
-    // На минимальном зуме лишь слегка расширяем область видимости по бокам
-    // на 2px: этого достаточно, чтобы не срезать тонкую внешнюю золотую кромку.
-    const isMinimumZoom = map.getZoom() <= map.getMinZoom() + 0.001;
-    const edgeReveal = isMinimumZoom ? 2 : 0;
-    const frameLeft = Math.max(0, imageRect.left - wrapperRect.left - edgeReveal);
+    // Внешнюю рамку оставляем с исходной привязкой к map.jpg.
+    // Не расширяем её clip-path: это приводило к тому, что рамка
+    // становилась шире самой карты на минимальном зуме.
+    const frameLeft = Math.max(0, imageRect.left - wrapperRect.left);
     const frameTop = Math.max(0, imageRect.top - wrapperRect.top);
-    const frameRight = Math.max(0, wrapperRect.right - imageRect.right - edgeReveal);
+    const frameRight = Math.max(0, wrapperRect.right - imageRect.right);
     const frameBottom = Math.max(0, wrapperRect.bottom - imageRect.bottom);
     if (wrapper) {
       wrapper.style.setProperty(
@@ -1043,9 +1039,18 @@ map.panInsideBounds(bounds, { animate: false });
       return;
     }
 
-    const clip = `inset(${top}px ${right}px ${bottom}px ${left}px)`;
-    light.style.clipPath = clip;
-    light.style.webkitClipPath = clip;
+    // Внутренняя рамка (#map::after) имеет собственную обводку,
+    // лежащую ровно на границе изображения. При обрезке точно по imageRect
+    // крайние пиксели обводки срезаются. На минимальном зуме расширяем
+    // только её область отсечения на 2px по горизонтали; внешняя рамка
+    // при этом остаётся прежней ширины. Освещение продолжает использовать
+    // точную обрезку по изображению.
+    const isMinimumZoom = map.getZoom() <= map.getMinZoom() + 0.001;
+    const innerEdgeReveal = isMinimumZoom ? 2 : 0;
+    const clip = `inset(${top}px ${Math.max(0, right - innerEdgeReveal)}px ${bottom}px ${Math.max(0, left - innerEdgeReveal)}px)`;
+    const lightClip = `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+    light.style.clipPath = lightClip;
+    light.style.webkitClipPath = lightClip;
     mapElement.style.setProperty("--map-image-clip", clip);
   };
 
