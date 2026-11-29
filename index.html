@@ -4524,6 +4524,82 @@ function createRoutePanel() {
       #party-route-panel .route-stat-value { font-size: 8px !important; }
       #party-route-panel .route-actions { height: 22px !important; gap: 3px !important; }
       #party-route-panel .route-action { height: 22px !important; padding: 2px !important; font-size: 8px !important; }
+
+      /* v26: переопределяем размеры ПК-колонок в альбомной ориентации телефона.
+         Все три группы и нижние действия укладываются в одну общую ширину панели. */
+      #party-route-panel {
+        box-sizing: border-box !important;
+        width: 270px !important;
+        min-width: 0 !important;
+        max-width: calc(100vw - 12px) !important;
+        grid-template-columns: 54px 90px minmax(0, 1fr) !important;
+        grid-template-rows: auto 34px 22px !important;
+        column-gap: 4px !important;
+        padding: 4px !important;
+        overflow: visible !important;
+      }
+      #party-route-panel .route-speeds {
+        grid-column: 1 !important;
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+      #party-route-panel .route-reduced-speed,
+      #party-route-panel .route-forced-march {
+        grid-column: 2 !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 3px !important;
+        padding-left: 3px !important;
+        padding-right: 3px !important;
+        font-size: 6px !important;
+        white-space: nowrap !important;
+      }
+      #party-route-panel .route-reduced-speed span:first-child,
+      #party-route-panel .route-forced-march span:first-child {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        white-space: nowrap !important;
+      }
+      #party-route-panel .route-reduced-speed .route-toggle,
+      #party-route-panel .route-forced-march .route-toggle {
+        flex: 0 0 14px !important;
+        width: 14px !important;
+        margin-left: auto !important;
+      }
+      #party-route-panel .route-info {
+        grid-column: 3 !important;
+        grid-row: 2 !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        justify-content: stretch !important;
+        gap: 2px !important;
+      }
+      #party-route-panel .route-stat {
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+      #party-route-panel .route-actions {
+        grid-column: 1 / -1 !important;
+        grid-row: 3 !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        column-gap: 3px !important;
+      }
+      #party-route-panel .route-action {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        font-size: 7px !important;
+        padding: 1px !important;
+        white-space: nowrap !important;
+      }
     }
   `;
 
