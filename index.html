@@ -493,53 +493,69 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
 }
 
 
-/* v17: квадратные кнопки темпа, компактная колонка переключателей и более тонкие действия. */
+/* v18: три согласованные колонки — темпы/Вернуть, переключатели/Подтвердить, статистика/Сброс. */
 #party-route-panel {
-  grid-template-columns: 198px 166px repeat(3, 62px) !important;
+  width: max-content !important;
+  max-width: calc(100vw - 24px) !important;
+  grid-template-columns: 198px 166px 1fr !important;
   grid-template-rows: auto 62px 27px !important;
   column-gap: 8px !important;
   row-gap: 6px !important;
+  justify-items: stretch !important;
 }
 #party-route-panel .route-speeds {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+  width: 100% !important;
   height: 62px !important;
   gap: 5px !important;
 }
 #party-route-panel .route-speed {
-  flex: 0 0 62px !important;
-  width: 62px !important;
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
   height: 62px !important;
-  min-width: 62px !important;
-  max-width: 62px !important;
   padding: 3px !important;
   box-sizing: border-box !important;
 }
 #party-route-panel .route-speed-image {
   width: 50px !important;
   height: 50px !important;
-  flex: 0 0 50px !important;
+  flex: 0 1 50px !important;
   max-width: 100% !important;
 }
 #party-route-panel .route-reduced-speed,
 #party-route-panel .route-forced-march {
-  width: max-content !important;
+  grid-column: 2 !important;
+  width: 100% !important;
   min-width: 0 !important;
   max-width: 100% !important;
   height: 28px !important;
-  padding: 3px 6px !important;
-  display: inline-flex !important;
+  padding: 3px 8px !important;
+  display: flex !important;
   align-items: center !important;
-  justify-content: flex-start !important;
+  justify-content: space-between !important;
   gap: 9px !important;
+  box-sizing: border-box !important;
   white-space: nowrap !important;
 }
-#party-route-panel .route-reduced-speed { align-self: start !important; }
-#party-route-panel .route-forced-march { align-self: end !important; }
+#party-route-panel .route-reduced-speed { grid-row: 2 !important; align-self: start !important; }
+#party-route-panel .route-forced-march { grid-row: 2 !important; align-self: end !important; }
+#party-route-panel .route-reduced-speed span:first-child,
+#party-route-panel .route-forced-march span:first-child {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+}
 #party-route-panel .route-reduced-speed .route-toggle,
 #party-route-panel .route-forced-march .route-toggle {
   flex: 0 0 25px !important;
   margin: 0 !important;
 }
 #party-route-panel .route-info {
+  grid-column: 3 !important;
+  grid-row: 2 !important;
+  width: max-content !important;
   grid-template-columns: repeat(3, 62px) !important;
   gap: 5px !important;
   height: 62px !important;
@@ -547,37 +563,57 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
 #party-route-panel .route-stat {
   width: 62px !important;
   height: 62px !important;
+  justify-content: center !important;
+  padding: 4px 2px !important;
 }
-#party-route-panel .route-actions,
+#party-route-panel .route-stat-label {
+  height: 9px !important;
+  line-height: 9px !important;
+  margin: 0 0 7px !important;
+}
+#party-route-panel .route-stat-value {
+  height: 13px !important;
+  line-height: 13px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-variant-numeric: tabular-nums !important;
+}
+#party-route-panel .route-actions {
+  grid-column: 1 / -1 !important;
+  grid-row: 3 !important;
+  display: grid !important;
+  grid-template-columns: 198px 166px 196px !important;
+  column-gap: 8px !important;
+  width: max-content !important;
+  height: 27px !important;
+}
 #party-route-panel .route-action {
+  width: 100% !important;
   height: 27px !important;
   min-height: 27px !important;
-}
-#party-route-panel .route-actions { gap: 6px !important; }
-#party-route-panel .route-action {
   padding: 2px 6px !important;
   font-size: 10px !important;
+  box-sizing: border-box !important;
 }
+#party-route-panel .route-undo { grid-column: 1 !important; }
+#party-route-panel .route-confirm { grid-column: 2 !important; }
+#party-route-panel .route-cancel { grid-column: 3 !important; }
 
-/* Горизонтальный вид телефона сохраняет тот же ряд, но пропорционально компактнее. */
+/* На телефоне сохраняем ту же сетку и совпадение колонок. */
 @media (max-width: 600px) {
   #party-route-panel {
-    grid-template-columns: 150px 145px repeat(3, 48px) !important;
+    width: max-content !important;
+    max-width: calc(100vw - 12px) !important;
+    grid-template-columns: 150px 145px 1fr !important;
     grid-template-rows: auto 48px 25px !important;
     column-gap: 5px !important;
     row-gap: 4px !important;
+    padding: 5px 6px 6px !important;
   }
   #party-route-panel .route-speeds,
-  #party-route-panel .route-speed {
-    height: 48px !important;
-  }
-  #party-route-panel .route-speed {
-    flex-basis: 48px !important;
-    width: 48px !important;
-    min-width: 48px !important;
-    max-width: 48px !important;
-    padding: 2px !important;
-  }
+  #party-route-panel .route-speed { height: 48px !important; }
+  #party-route-panel .route-speed { padding: 2px !important; }
   #party-route-panel .route-speed-image {
     width: 39px !important;
     height: 39px !important;
@@ -586,7 +622,7 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
   #party-route-panel .route-reduced-speed,
   #party-route-panel .route-forced-march {
     height: 22px !important;
-    padding: 2px 4px !important;
+    padding: 2px 5px !important;
     gap: 6px !important;
     font-size: 9px !important;
   }
@@ -604,18 +640,34 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
   #party-route-panel .route-stat {
     width: 48px !important;
     height: 48px !important;
+    padding: 2px 1px !important;
   }
-  #party-route-panel .route-stat-label { font-size: 6px !important; }
-  #party-route-panel .route-stat-value { font-size: 9px !important; }
-  #party-route-panel .route-actions,
+  #party-route-panel .route-stat-label {
+    height: 7px !important;
+    line-height: 7px !important;
+    margin-bottom: 5px !important;
+    font-size: 6px !important;
+  }
+  #party-route-panel .route-stat-value {
+    height: 10px !important;
+    line-height: 10px !important;
+    font-size: 9px !important;
+  }
+  #party-route-panel .route-actions {
+    grid-template-columns: 150px 145px 150px !important;
+    column-gap: 5px !important;
+    height: 25px !important;
+  }
   #party-route-panel .route-action {
     height: 25px !important;
     min-height: 25px !important;
+    font-size: 9px !important;
+    padding: 2px 4px !important;
   }
 }
 @media (max-width: 400px) {
   #party-route-panel {
-    grid-template-columns: 111px 125px repeat(3, 36px) !important;
+    grid-template-columns: 111px 125px 1fr !important;
     grid-template-rows: auto 36px 23px !important;
     column-gap: 3px !important;
     row-gap: 3px !important;
@@ -624,13 +676,7 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
   }
   #party-route-panel .route-speeds,
   #party-route-panel .route-speed { height: 36px !important; }
-  #party-route-panel .route-speed {
-    flex-basis: 36px !important;
-    width: 36px !important;
-    min-width: 36px !important;
-    max-width: 36px !important;
-    padding: 1px !important;
-  }
+  #party-route-panel .route-speed { padding: 1px !important; }
   #party-route-panel .route-speed-image {
     width: 29px !important;
     height: 29px !important;
@@ -643,8 +689,7 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
     gap: 4px !important;
     font-size: 7px !important;
   }
-  #party-route-panel .route-reduced-speed .route-toggle,
-  #party-route-panel .route-forced-march .route-toggle {
+  #party-route-panel .route-toggle {
     width: 15px !important;
     height: 10px !important;
     flex-basis: 15px !important;
@@ -658,16 +703,29 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
     width: 36px !important;
     height: 36px !important;
   }
-  #party-route-panel .route-stat-label { font-size: 5px !important; }
-  #party-route-panel .route-stat-value { font-size: 7px !important; }
-  #party-route-panel .route-actions,
+  #party-route-panel .route-stat-label {
+    height: 5px !important;
+    line-height: 5px !important;
+    margin-bottom: 4px !important;
+    font-size: 5px !important;
+  }
+  #party-route-panel .route-stat-value {
+    height: 8px !important;
+    line-height: 8px !important;
+    font-size: 7px !important;
+  }
+  #party-route-panel .route-actions {
+    grid-template-columns: 111px 125px 112px !important;
+    column-gap: 3px !important;
+    height: 23px !important;
+  }
   #party-route-panel .route-action {
     height: 23px !important;
     min-height: 23px !important;
+    font-size: 8px !important;
+    padding: 2px !important;
   }
-  #party-route-panel .route-action { font-size: 8px !important; }
 }
-
 </style>
 </head>
 
