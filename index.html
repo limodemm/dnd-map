@@ -258,7 +258,234 @@ path.route-rest-raised {
 .leaflet-route-rest-pane .route-rest-raised.route-preview-marker {
   filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, 0.65)) !important;
 }
-  </style>
+  
+/* Единая отделка интерфейса в палитре рамки карты.
+   Не затрагивает кнопки темпов, циферблат суток и слои освещения. */
+#marker-form,
+#party-action-confirmation-dialog,
+#party-route-launch-panel,
+#party-route-panel,
+#settlement-tools {
+  color: #d4c6a9 !important;
+  background: linear-gradient(145deg, rgba(53,47,40,.98), rgba(27,26,25,.99) 48%, rgba(15,16,17,.99)) !important;
+  border: 1px solid rgba(164,132,91,.72) !important;
+  border-radius: 5px !important;
+  box-shadow: 0 12px 30px rgba(0,0,0,.68), 0 2px 8px rgba(0,0,0,.5), inset 0 1px 0 rgba(218,195,157,.12), inset 0 0 0 3px rgba(0,0,0,.28) !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+}
+
+#marker-form {
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 32px)) !important;
+  padding: 18px !important;
+  color: #d4c6a9 !important;
+}
+
+#marker-form h3,
+#party-action-confirmation-dialog h3,
+#party-route-launch-panel .launch-heading,
+#party-route-panel .route-heading,
+#settlement-tools > div:first-child {
+  color: #e2c58f !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+  letter-spacing: .025em;
+  text-shadow: 0 1px 2px rgba(0,0,0,.8);
+}
+
+#marker-form h3,
+#party-route-launch-panel .launch-heading,
+#party-route-panel .route-heading {
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(164,132,91,.38);
+}
+
+#marker-form input,
+#marker-form textarea,
+#marker-form select,
+#party-action-confirmation-dialog input,
+#party-route-launch-panel input:not([type="range"]),
+#party-route-panel input:not([type="range"]),
+#settlement-tools input:not([type="range"]),
+#settlement-tools select,
+#settlement-tools textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+  background: linear-gradient(180deg, #171614, #211e19) !important;
+  color: #e4d8c0 !important;
+  border: 1px solid #806746 !important;
+  border-radius: 3px !important;
+  box-shadow: inset 0 1px 4px rgba(0,0,0,.55) !important;
+  font: 14px Georgia, "Times New Roman", serif !important;
+  accent-color: #b99a61;
+}
+
+#marker-form input,
+#marker-form textarea,
+#marker-form select {
+  width: 100% !important;
+  margin-top: 6px;
+  padding: 8px 9px !important;
+}
+
+#marker-form textarea { min-height: 84px; resize: vertical; }
+#marker-form input::placeholder,
+#marker-form textarea::placeholder,
+#party-action-confirmation-dialog input::placeholder {
+  color: #9e9078;
+  opacity: 1;
+}
+
+#marker-form input:focus,
+#marker-form textarea:focus,
+#marker-form select:focus,
+#party-action-confirmation-dialog input:focus,
+#party-route-launch-panel input:focus,
+#party-route-panel input:focus,
+#settlement-tools select:focus,
+#settlement-tools textarea:focus {
+  outline: 1px solid #c5a36b !important;
+  border-color: #c5a36b !important;
+}
+
+/* Кнопки интерфейса. Кнопки .route-speed намеренно исключены: это три
+   изображения темпов, внешний вид которых должен остаться прежним. */
+#marker-form button,
+#party-action-confirmation-buttons button,
+#party-route-launch-panel button,
+#party-route-panel button:not(.route-speed),
+#settlement-tools button,
+.marker-buttons button {
+  color: #e4d5b8 !important;
+  background: linear-gradient(180deg, #514332, #30271e) !important;
+  border: 1px solid #92764e !important;
+  border-radius: 3px !important;
+  box-shadow: inset 0 1px 0 rgba(255,235,194,.08), 0 2px 4px rgba(0,0,0,.42) !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+  text-shadow: 0 1px 1px rgba(0,0,0,.75);
+  transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+#marker-form button,
+#party-action-confirmation-buttons button,
+#settlement-tools button,
+.marker-buttons button {
+  padding: 7px 10px !important;
+  cursor: pointer;
+}
+
+#marker-form button:hover,
+#party-action-confirmation-buttons button:hover:not(:disabled),
+#party-route-launch-panel button:hover:not(:disabled),
+#party-route-panel button:not(.route-speed):hover:not(:disabled),
+#settlement-tools button:hover:not(:disabled),
+.marker-buttons button:hover {
+  background: linear-gradient(180deg, #695438, #3c3022) !important;
+  border-color: #c0a06a !important;
+  box-shadow: inset 0 1px 0 rgba(255,235,194,.12), 0 0 8px rgba(190,153,91,.18), 0 2px 5px rgba(0,0,0,.5) !important;
+}
+
+#marker-form button:focus-visible,
+#party-action-confirmation-buttons button:focus-visible,
+#party-route-launch-panel button:focus-visible,
+#party-route-panel button:not(.route-speed):focus-visible,
+#settlement-tools button:focus-visible {
+  outline: 1px solid #d6b77d !important;
+  outline-offset: 2px;
+}
+
+#marker-form button:disabled,
+#party-action-confirmation-buttons button:disabled,
+#party-route-launch-panel button:disabled,
+#party-route-panel button:not(.route-speed):disabled,
+#settlement-tools button:disabled {
+  color: #897e6b !important;
+  background: #28231e !important;
+  border-color: #594a37 !important;
+  box-shadow: none !important;
+  cursor: not-allowed;
+  opacity: .7;
+}
+
+#party-action-confirmation-dialog { color: #d4c6a9 !important; }
+#party-action-confirmation-text,
+#party-action-confirmation-hours { color: #d4c6a9 !important; }
+#party-action-confirmation-buttons button[data-answer="yes"] {
+  background: linear-gradient(180deg, #536044, #303a29) !important;
+  border-color: #84956a !important;
+}
+
+#party-route-launch-panel .launch-heading,
+#party-route-panel .route-heading { color: #e2c58f !important; }
+#party-route-panel .route-reduced-speed,
+#party-route-panel .route-forced-march {
+  color: #e4d5b8 !important;
+  background: linear-gradient(180deg, #403529, #29231d) !important;
+  border: 1px solid #806746 !important;
+  border-radius: 3px !important;
+}
+#party-route-panel .route-reduced-speed.active,
+#party-route-panel .route-forced-march.active {
+  color: #f0dfb8 !important;
+  background: linear-gradient(180deg, #59472c, #382d1e) !important;
+  border-color: #c0a06a !important;
+}
+#party-route-panel .route-toggle {
+  background: #171512 !important;
+  border-color: #806746 !important;
+}
+#party-route-panel .route-toggle::after { background: #b9a98c !important; }
+#party-route-panel .route-reduced-speed.active .route-toggle,
+#party-route-panel .route-forced-march.active .route-toggle {
+  background: #72572e !important;
+  border-color: #c0a06a !important;
+}
+#party-route-panel .route-reduced-speed.active .route-toggle::after,
+#party-route-panel .route-forced-march.active .route-toggle::after { background: #e2c58f !important; }
+#party-route-panel .route-info { color: #cbbd9f !important; }
+
+#settlement-tools { color: #d4c6a9 !important; }
+#settlement-tools > div { color: #cbbd9f; }
+#settlement-tools > div[style*="border-top"] {
+  border-top-color: rgba(164,132,91,.48) !important;
+  color: #e2c58f !important;
+}
+#settlement-tools select { padding: 7px !important; }
+
+.marker-popup {
+  color: #e4d8c0 !important;
+  background: linear-gradient(145deg, #302a22, #191817) !important;
+  border: 1px solid #92764e !important;
+  border-radius: 4px !important;
+  box-shadow: 0 6px 18px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,235,194,.08) !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+}
+.marker-title { color: #e2c58f !important; }
+.marker-desc { color: #cbbd9f !important; opacity: .9 !important; }
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  color: #e4d8c0 !important;
+  background: #211d18 !important;
+  border: 1px solid rgba(146,118,78,.75) !important;
+  box-shadow: 0 4px 14px rgba(0,0,0,.58) !important;
+}
+.leaflet-popup-content { margin: 11px 13px !important; }
+
+/* Небольшие уведомления подключения — в той же палитре, без изменения логики статуса. */
+body > div[style*="bottom: 12px"][style*="left: 12px"] {
+  color: #e4d8c0 !important;
+  background: linear-gradient(145deg, #302a22, #191817) !important;
+  border: 1px solid #806746 !important;
+  border-radius: 3px !important;
+  box-shadow: 0 4px 14px rgba(0,0,0,.55) !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+}
+
+@media (max-width: 600px) {
+  #marker-form { padding: 15px !important; }
+  #settlement-tools { max-width: min(250px, calc(100vw - 24px)) !important; }
+}
+
+</style>
 </head>
 
 <body>
