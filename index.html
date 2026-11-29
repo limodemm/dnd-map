@@ -4397,6 +4397,57 @@ function createRoutePanel() {
     .leaflet-marker-icon.route-end-flag {
       filter: drop-shadow(1px 2px 3px rgba(0,0,0,.82)) !important;
     }
+
+    /* v19 desktop refinement: three equal columns and restrained fantasy typography. */
+    @media (min-width: 601px) {
+      #party-route-panel {
+        width: max-content !important;
+        grid-template-columns: 198px 198px 198px !important;
+        column-gap: 8px !important;
+        font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif !important;
+      }
+      #party-route-panel .route-reduced-speed,
+      #party-route-panel .route-forced-march {
+        width: 100% !important;
+        max-width: 100% !important;
+        gap: 18px !important;
+        padding-left: 10px !important;
+        padding-right: 10px !important;
+        font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif !important;
+        font-size: 12px !important;
+        letter-spacing: .01em !important;
+      }
+      #party-route-panel .route-reduced-speed .route-toggle,
+      #party-route-panel .route-forced-march .route-toggle {
+        margin-left: auto !important;
+      }
+      #party-route-panel .route-info {
+        width: 198px !important;
+        grid-template-columns: repeat(3, 62px) !important;
+        justify-content: center !important;
+      }
+      #party-route-panel .route-actions {
+        width: 100% !important;
+        grid-template-columns: repeat(3, 198px) !important;
+        column-gap: 8px !important;
+      }
+      #party-route-panel .route-action {
+        width: 100% !important;
+        font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif !important;
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        letter-spacing: .015em !important;
+      }
+      #party-route-panel .route-stat-label {
+        font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif !important;
+        letter-spacing: .04em !important;
+      }
+      #party-route-panel .route-stat-value {
+        font-family: Georgia, "Times New Roman", serif !important;
+        font-size: 12px !important;
+        font-weight: 700 !important;
+      }
+    }
   `;
 
   document.head.appendChild(style);
