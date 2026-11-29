@@ -352,7 +352,7 @@ path.route-rest-raised {
 #marker-form button,
 #party-action-confirmation-buttons button,
 #party-route-launch-panel button,
-#party-route-panel button:not(.route-speed):not(.route-action),
+#party-route-panel button:not(.route-speed):not(.route-action):not(.route-reduced-speed):not(.route-forced-march),
 #settlement-tools button,
 .marker-buttons button {
   color: #e4d5b8 !important;
@@ -376,7 +376,7 @@ path.route-rest-raised {
 #marker-form button:hover,
 #party-action-confirmation-buttons button:hover:not(:disabled),
 #party-route-launch-panel button:hover:not(:disabled),
-#party-route-panel button:not(.route-speed):not(.route-action):hover:not(:disabled),
+#party-route-panel button:not(.route-speed):not(.route-action):not(.route-reduced-speed):not(.route-forced-march):hover:not(:disabled),
 #settlement-tools button:hover:not(:disabled),
 .marker-buttons button:hover {
   background: linear-gradient(180deg, #695438, #3c3022) !important;
@@ -387,7 +387,7 @@ path.route-rest-raised {
 #marker-form button:focus-visible,
 #party-action-confirmation-buttons button:focus-visible,
 #party-route-launch-panel button:focus-visible,
-#party-route-panel button:not(.route-speed):not(.route-action):focus-visible,
+#party-route-panel button:not(.route-speed):not(.route-action):not(.route-reduced-speed):not(.route-forced-march):focus-visible,
 #settlement-tools button:focus-visible {
   outline: 1px solid #d6b77d !important;
   outline-offset: 2px;
@@ -396,7 +396,7 @@ path.route-rest-raised {
 #marker-form button:disabled,
 #party-action-confirmation-buttons button:disabled,
 #party-route-launch-panel button:disabled,
-#party-route-panel button:not(.route-speed):not(.route-action):disabled,
+#party-route-panel button:not(.route-speed):not(.route-action):not(.route-reduced-speed):not(.route-forced-march):disabled,
 #settlement-tools button:disabled {
   color: #897e6b !important;
   background: #28231e !important;
@@ -419,8 +419,8 @@ path.route-rest-raised {
 #party-route-panel .route-reduced-speed,
 #party-route-panel .route-forced-march {
   color: #e4d5b8 !important;
-  background: linear-gradient(180deg, #403529, #29231d) !important;
-  border: 1px solid #806746 !important;
+  background: linear-gradient(180deg, #29251f, #1d1b18) !important;
+  border: 1px solid rgba(128,103,70,.72) !important;
   border-radius: 3px !important;
 }
 #party-route-panel .route-reduced-speed.active {
@@ -3806,7 +3806,7 @@ function createRoutePanel() {
   const style = document.createElement("style");
 
   style.textContent = `
-    /* Компактная адаптивная панель путешествия. Сохраняет существующие ID и обработчики. */
+    /* Единая горизонтальная компоновка панели для ПК и мобильных устройств. */
     #party-route-panel {
       display: none;
       position: fixed;
@@ -3814,15 +3814,15 @@ function createRoutePanel() {
       bottom: max(12px, env(safe-area-inset-bottom));
       transform: translateX(-50%);
       z-index: 3000;
-      width: min(680px, calc(100vw - 24px));
+      width: min(790px, calc(100vw - 24px));
       max-width: calc(100vw - 24px);
       box-sizing: border-box;
-      padding: 9px 11px 10px;
-      grid-template-columns: 132px minmax(170px, 1fr) minmax(180px, 1fr);
-      grid-template-rows: auto auto auto auto;
-      column-gap: 10px;
-      row-gap: 8px;
-      align-items: center;
+      padding: 8px 10px 9px;
+      grid-template-columns: minmax(126px, .92fr) minmax(174px, 1.18fr) minmax(250px, 1.9fr) 36px;
+      grid-template-rows: auto 54px;
+      column-gap: 9px;
+      row-gap: 7px;
+      align-items: stretch;
       background: linear-gradient(145deg, rgba(53,47,40,.98), rgba(27,26,25,.99) 48%, rgba(15,16,17,.99));
       color: #d4c6a9;
       border: 1px solid rgba(164,132,91,.78);
@@ -3830,39 +3830,41 @@ function createRoutePanel() {
       box-shadow: 0 12px 30px rgba(0,0,0,.68), 0 2px 8px rgba(0,0,0,.5), inset 0 1px 0 rgba(218,195,157,.12), inset 0 0 0 2px rgba(0,0,0,.28);
       font-family: Georgia, "Times New Roman", serif;
     }
-
     #party-route-panel .route-heading {
       grid-column: 1 / -1;
+      grid-row: 1;
       margin: 0;
-      padding: 0 0 6px;
+      padding: 0 0 5px;
       border-bottom: 1px solid rgba(164,132,91,.38);
       color: #e2c58f;
       text-align: center;
-      font-size: 14px;
-      line-height: 1.2;
+      font-size: 13px;
+      line-height: 1.15;
       letter-spacing: .025em;
       text-shadow: 0 1px 2px rgba(0,0,0,.8);
     }
-
     #party-route-panel button { cursor: pointer; font-family: inherit; }
+
+    /* Темпы: три равных по размеру кнопки, общая высота — 54px. */
     #party-route-panel .route-speeds {
       grid-column: 1;
-      grid-row: 2 / span 2;
+      grid-row: 2;
       display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 4px;
+      justify-content: stretch;
+      align-items: stretch;
+      gap: 5px;
       min-width: 0;
+      height: 100%;
       margin: 0;
       padding: 0;
     }
     #party-route-panel .route-speed {
       flex: 1 1 0;
-      width: 40px;
+      width: auto;
       min-width: 0;
-      height: 42px;
+      height: 100%;
       box-sizing: border-box;
-      padding: 2px;
+      padding: 3px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -3874,10 +3876,10 @@ function createRoutePanel() {
     }
     #party-route-panel .route-speed-image {
       display: block;
-      width: 36px;
-      height: 36px;
+      width: 43px;
+      height: 43px;
       max-width: 100%;
-      flex: 0 1 36px;
+      flex: 0 1 43px;
       object-fit: contain;
       margin: 0;
       transform: translateY(1px);
@@ -3889,22 +3891,23 @@ function createRoutePanel() {
       box-shadow: inset 0 0 0 1px rgba(230,199,125,.3), 0 0 8px rgba(214,180,106,.2);
     }
 
+    /* Два переключателя делят ту же высоту, что темпы и статистика. */
     #party-route-panel .route-reduced-speed,
     #party-route-panel .route-forced-march {
       grid-column: 2;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      justify-content: flex-start;
+      gap: 5px;
       width: 100%;
       min-width: 0;
-      height: 30px;
+      height: calc((100% - 4px) / 2);
       box-sizing: border-box;
       margin: 0;
-      padding: 4px 8px;
-      color: #e4d5b8;
-      background: linear-gradient(180deg, #403529, #29231d);
-      border: 1px solid #806746;
+      padding: 4px 7px;
+      color: #d9cbb0 !important;
+      background: linear-gradient(180deg, #29251f, #1d1b18) !important;
+      border: 1px solid rgba(128,103,70,.72) !important;
       border-radius: 4px;
       font-family: inherit;
       font-size: 11px;
@@ -3912,26 +3915,32 @@ function createRoutePanel() {
       text-align: left;
       transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
     }
-    #party-route-panel .route-reduced-speed { grid-row: 2; }
-    #party-route-panel .route-forced-march { grid-row: 3; }
+    #party-route-panel .route-reduced-speed { grid-row: 2; align-self: start; }
+    #party-route-panel .route-forced-march { grid-row: 2; align-self: end; }
+    #party-route-panel .route-reduced-speed span:first-child,
+    #party-route-panel .route-forced-march span:first-child {
+      flex: 1 1 auto;
+      min-width: 0;
+      white-space: nowrap;
+    }
     #party-route-panel .route-reduced-speed.active {
-      color: #f0dfb8;
-      background: linear-gradient(180deg, #59472c, #382d1e);
-      border-color: #c0a06a;
+      color: #f0dfb8 !important;
+      background: linear-gradient(180deg, #59472c, #382d1e) !important;
+      border-color: #c0a06a !important;
       box-shadow: inset 0 0 0 1px rgba(192,160,106,.16);
     }
     #party-route-panel .route-forced-march.active {
-      color: #f4d5c7;
-      background: linear-gradient(180deg, #603b30, #38251f);
-      border-color: #d58b70;
+      color: #f4d5c7 !important;
+      background: linear-gradient(180deg, #603b30, #38251f) !important;
+      border-color: #d58b70 !important;
       box-shadow: inset 0 0 0 1px rgba(213,139,112,.18);
     }
     #party-route-panel .route-toggle {
       position: relative;
       display: inline-block;
-      width: 27px;
-      height: 15px;
-      flex: 0 0 27px;
+      width: 25px;
+      height: 14px;
+      flex: 0 0 25px;
       box-sizing: border-box;
       background: #171512;
       border: 1px solid #806746;
@@ -3943,8 +3952,8 @@ function createRoutePanel() {
       position: absolute;
       top: 2px;
       left: 2px;
-      width: 9px;
-      height: 9px;
+      width: 8px;
+      height: 8px;
       background: #b9a98c;
       border-radius: 50%;
       transition: transform .18s ease, background .18s ease;
@@ -3954,7 +3963,7 @@ function createRoutePanel() {
       border-color: #c0a06a;
     }
     #party-route-panel .route-reduced-speed.active .route-toggle::after {
-      transform: translateX(12px);
+      transform: translateX(10px);
       background: #e2c58f;
     }
     #party-route-panel .route-forced-march.active .route-toggle {
@@ -3962,17 +3971,19 @@ function createRoutePanel() {
       border-color: #d58b70;
     }
     #party-route-panel .route-forced-march.active .route-toggle::after {
-      transform: translateX(12px);
+      transform: translateX(10px);
       background: #e4a58a;
     }
 
+    /* Статистика растянута ровно на всю высоту управляющего ряда. */
     #party-route-panel .route-info {
       grid-column: 3;
-      grid-row: 2 / span 2;
+      grid-row: 2;
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 5px;
       min-width: 0;
+      height: 100%;
       margin: 0;
       color: #cbbd9f;
       font-size: 9px;
@@ -3980,7 +3991,13 @@ function createRoutePanel() {
     }
     #party-route-panel .route-stat {
       min-width: 0;
-      padding: 5px 3px 4px;
+      height: 100%;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 3px;
       text-align: center;
       background: linear-gradient(180deg, rgba(65,54,41,.76), rgba(30,27,23,.82));
       border: 1px solid rgba(128,103,70,.55);
@@ -3988,7 +4005,7 @@ function createRoutePanel() {
     }
     #party-route-panel .route-stat-label {
       display: block;
-      margin-bottom: 3px;
+      margin-bottom: 4px;
       color: #a99570;
       font-size: 8px;
       line-height: 1;
@@ -3999,141 +4016,135 @@ function createRoutePanel() {
     #party-route-panel .route-stat-value {
       display: block;
       color: #ead9b5;
-      font-size: 13px;
+      font-size: 14px;
       line-height: 1.05;
       font-weight: 700;
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
 
+    /* Компактные вертикальные действия справа от статистики. */
     #party-route-panel .route-actions {
-      grid-column: 1 / -1;
-      grid-row: 4;
+      grid-column: 4;
+      grid-row: 2;
       display: flex;
-      gap: 6px;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: stretch;
+      gap: 3px;
       min-width: 0;
+      height: 100%;
       margin: 0;
     }
     #party-route-panel .route-action {
       flex: 1 1 0;
       min-width: 0;
-      min-height: 29px;
-      padding: 5px 7px;
+      min-height: 0;
+      width: 100%;
+      padding: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       border: 1px solid;
       border-radius: 4px;
-      font-size: 11px;
-      line-height: 1.1;
-      font-family: inherit;
-      text-shadow: 0 1px 1px rgba(0,0,0,.75);
+      line-height: 1;
       transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
     }
+    #party-route-panel .route-action svg {
+      display: block;
+      width: 17px;
+      height: 17px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
     #party-route-panel .route-undo {
-      color: #e4d5b8;
-      background: linear-gradient(180deg, #514332, #30271e);
-      border-color: #92764e;
+      color: #e4d5b8 !important;
+      background: linear-gradient(180deg, #514332, #30271e) !important;
+      border-color: #92764e !important;
     }
     #party-route-panel .route-confirm {
-      color: #e5eddc;
-      background: linear-gradient(180deg, #536044, #303a29);
-      border-color: #84956a;
+      color: #e5eddc !important;
+      background: linear-gradient(180deg, #536044, #303a29) !important;
+      border-color: #84956a !important;
     }
     #party-route-panel .route-cancel {
-      color: #f0d7cb;
-      background: linear-gradient(180deg, #654035, #3b2822);
-      border-color: #a16d58;
+      color: #f0d7cb !important;
+      background: linear-gradient(180deg, #654035, #3b2822) !important;
+      border-color: #a16d58 !important;
     }
     #party-route-panel .route-undo:hover:not(:disabled) {
-      background: linear-gradient(180deg, #695438, #3c3022);
-      border-color: #c0a06a;
+      background: linear-gradient(180deg, #695438, #3c3022) !important;
+      border-color: #c0a06a !important;
     }
     #party-route-panel .route-confirm:hover:not(:disabled) {
-      background: linear-gradient(180deg, #687b52, #3e5035);
-      border-color: #a8bd88;
-      box-shadow: 0 0 8px rgba(132,149,106,.22);
+      background: linear-gradient(180deg, #687b52, #3e5035) !important;
+      border-color: #a8bd88 !important;
+      box-shadow: 0 0 8px rgba(132,149,106,.22) !important;
     }
     #party-route-panel .route-cancel:hover:not(:disabled) {
-      background: linear-gradient(180deg, #7a4b3d, #4b3029);
-      border-color: #c18a72;
-      box-shadow: 0 0 8px rgba(161,109,88,.2);
+      background: linear-gradient(180deg, #7a4b3d, #4b3029) !important;
+      border-color: #c18a72 !important;
+      box-shadow: 0 0 8px rgba(161,109,88,.2) !important;
     }
     #party-route-panel button:disabled { opacity: .42; cursor: not-allowed; }
     #party-route-panel button:focus-visible { outline: 1px solid #d6b77d; outline-offset: 2px; }
 
-    /* На узких экранах сохраняем горизонтальную логику, уплотняя только размеры. */
-    @media (max-width: 520px) {
+    /* На телефоне сохраняем ту же последовательность и одну горизонтальную строку. */
+    @media (max-width: 600px) {
       #party-route-panel {
-        width: min(430px, calc(100vw - 16px));
-        max-width: calc(100vw - 16px);
-        bottom: max(7px, env(safe-area-inset-bottom));
-        padding: 7px 8px 8px;
-        grid-template-columns: minmax(104px, .82fr) minmax(0, 1.45fr);
-        grid-template-rows: auto auto auto auto auto;
-        column-gap: 7px;
-        row-gap: 6px;
+        width: calc(100vw - 12px);
+        max-width: calc(100vw - 12px);
+        bottom: max(6px, env(safe-area-inset-bottom));
+        padding: 5px 6px 6px;
+        grid-template-columns: minmax(0, .88fr) minmax(0, 1.22fr) minmax(0, 1.8fr) 25px;
+        grid-template-rows: auto 46px;
+        column-gap: 4px;
+        row-gap: 4px;
       }
-      #party-route-panel .route-heading { font-size: 12px; padding-bottom: 5px; }
-      #party-route-panel .route-speeds { grid-column: 1; grid-row: 2 / span 2; gap: 3px; }
-      #party-route-panel .route-speed { height: 38px; }
-      #party-route-panel .route-speed-image { width: 33px; height: 33px; flex-basis: 33px; }
+      #party-route-panel .route-heading { font-size: 11px; padding-bottom: 3px; }
+      #party-route-panel .route-speeds { gap: 2px; }
+      #party-route-panel .route-speed { height: 46px; padding: 1px; border-radius: 3px; }
+      #party-route-panel .route-speed-image { width: 29px; height: 29px; flex-basis: 29px; }
       #party-route-panel .route-reduced-speed,
       #party-route-panel .route-forced-march {
-        grid-column: 2;
-        height: 27px;
-        padding: 3px 6px;
-        gap: 5px;
-        font-size: 10px;
+        height: 21px;
+        padding: 2px 3px;
+        gap: 2px;
+        font-size: clamp(6px, 1.8vw, 9px);
+        line-height: 1.05;
       }
-      #party-route-panel .route-reduced-speed { grid-row: 2; }
-      #party-route-panel .route-forced-march { grid-row: 3; }
-      #party-route-panel .route-info {
-        grid-column: 1 / -1;
-        grid-row: 4;
-        gap: 5px;
-      }
-      #party-route-panel .route-stat { padding: 4px 3px; }
-      #party-route-panel .route-stat-label { font-size: 7px; margin-bottom: 2px; }
-      #party-route-panel .route-stat-value { font-size: 12px; }
-      #party-route-panel .route-actions { grid-row: 5; gap: 5px; }
-      #party-route-panel .route-action { min-height: 27px; padding: 4px 4px; font-size: 10px; }
+      #party-route-panel .route-reduced-speed span:first-child,
+      #party-route-panel .route-forced-march span:first-child { white-space: normal; }
+      #party-route-panel .route-toggle { width: 18px; height: 11px; flex-basis: 18px; }
+      #party-route-panel .route-toggle::after { width: 7px; height: 7px; top: 1px; left: 1px; }
+      #party-route-panel .route-reduced-speed.active .route-toggle::after,
+      #party-route-panel .route-forced-march.active .route-toggle::after { transform: translateX(7px); }
+      #party-route-panel .route-info { gap: 2px; }
+      #party-route-panel .route-stat { padding: 2px 1px; }
+      #party-route-panel .route-stat-label { font-size: clamp(5px, 1.55vw, 7px); margin-bottom: 3px; letter-spacing: 0; }
+      #party-route-panel .route-stat-value { font-size: clamp(8px, 2.4vw, 11px); }
+      #party-route-panel .route-actions { gap: 2px; }
+      #party-route-panel .route-action { padding: 1px; border-radius: 3px; }
+      #party-route-panel .route-action svg { width: 14px; height: 14px; }
     }
 
-    /* В коротком альбомном viewport панель становится одной компактной полосой. */
-    @media screen and (max-height: 600px) and (orientation: landscape) and (pointer: coarse) {
+    /* Очень узкие портретные экраны: ещё компактнее, но без перестройки панели. */
+    @media (max-width: 380px) {
       #party-route-panel {
-        width: min(610px, calc(100vw - 12px));
-        max-width: calc(100vw - 12px);
-        max-height: calc(100dvh - 10px);
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        bottom: max(5px, env(safe-area-inset-bottom));
-        padding: 5px 7px 6px;
-        grid-template-columns: 104px minmax(145px, 1fr) minmax(160px, 1.1fr);
-        column-gap: 7px;
-        row-gap: 5px;
+        grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr) minmax(0, 1.7fr) 22px;
+        column-gap: 3px;
+        padding-left: 4px;
+        padding-right: 4px;
       }
-      #party-route-panel .route-heading { font-size: 11px; padding-bottom: 4px; }
-      #party-route-panel .route-speeds { grid-column: 1; grid-row: 2 / span 2; gap: 2px; }
-      #party-route-panel .route-speed { height: 34px; padding: 1px; }
-      #party-route-panel .route-speed-image { width: 30px; height: 30px; flex-basis: 30px; }
+      #party-route-panel .route-speed-image { width: 25px; height: 25px; flex-basis: 25px; }
       #party-route-panel .route-reduced-speed,
-      #party-route-panel .route-forced-march {
-        grid-column: 2;
-        height: 24px;
-        padding: 2px 5px;
-        font-size: 9px;
-      }
-      #party-route-panel .route-reduced-speed { grid-row: 2; }
-      #party-route-panel .route-forced-march { grid-row: 3; }
-      #party-route-panel .route-toggle { width: 23px; height: 13px; flex-basis: 23px; }
-      #party-route-panel .route-toggle::after { width: 7px; height: 7px; top: 2px; left: 2px; }
-      #party-route-panel .route-reduced-speed.active .route-toggle::after,
-      #party-route-panel .route-forced-march.active .route-toggle::after { transform: translateX(9px); }
-      #party-route-panel .route-info { grid-column: 3; grid-row: 2 / span 2; gap: 3px; }
-      #party-route-panel .route-stat { padding: 4px 2px; }
-      #party-route-panel .route-stat-label { font-size: 7px; }
-      #party-route-panel .route-stat-value { font-size: 11px; }
-      #party-route-panel .route-actions { grid-row: 4; gap: 4px; }
-      #party-route-panel .route-action { min-height: 23px; padding: 3px 3px; font-size: 9px; }
+      #party-route-panel .route-forced-march { font-size: 6px; }
+      #party-route-panel .route-stat-value { font-size: 8px; }
+      #party-route-panel .route-action svg { width: 12px; height: 12px; }
     }
 
     /* Постоянные эффекты линий и маркеров маршрута — без изменений. */
@@ -4197,9 +4208,15 @@ function createRoutePanel() {
     </div>
 
     <div class="route-actions">
-      <button class="route-action route-undo" id="route-undo" type="button">Вернуть</button>
-      <button class="route-action route-confirm" id="route-confirm" type="button">Подтвердить</button>
-      <button class="route-action route-cancel" id="route-cancel" type="button">Сброс</button>
+      <button class="route-action route-undo" id="route-undo" type="button" aria-label="Вернуть" title="Вернуть">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 7 7v2"/></svg>
+      </button>
+      <button class="route-action route-confirm" id="route-confirm" type="button" aria-label="Подтвердить" title="Подтвердить">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v10H4V10h3Z"/><path d="M7 10 11 4a2 2 0 0 1 2 2l-1 4h6a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 1H7"/></svg>
+      </button>
+      <button class="route-action route-cancel" id="route-cancel" type="button" aria-label="Сброс" title="Сброс">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
     </div>
   `;
 
