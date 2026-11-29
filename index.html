@@ -1019,9 +1019,14 @@ map.panInsideBounds(bounds, { animate: false });
     // Внешняя бронзовая рамка шире контейнера карты на 13px со всех сторон.
     // Поэтому её clip-path рассчитывается относительно wrapper, но по тем же
     // фактическим границам изображения, что и обрезка света/внутренней рамки.
-    const frameLeft = Math.max(0, imageRect.left - wrapperRect.left);
+    // На минимальном зуме изображение может быть уже контейнера карты.
+    // В этом единственном состоянии не обрезаем внешнюю рамку по бокам:
+    // иначе её левые и правые границы исчезают вместе с боковыми полями.
+    // На остальных зумах сохраняем прежнюю привязку к фактическим границам.
+    const isMinimumZoom = map.getZoom() <= map.getMinZoom() + 0.001;
+    const frameLeft = isMinimumZoom ? 0 : Math.max(0, imageRect.left - wrapperRect.left);
     const frameTop = Math.max(0, imageRect.top - wrapperRect.top);
-    const frameRight = Math.max(0, wrapperRect.right - imageRect.right);
+    const frameRight = isMinimumZoom ? 0 : Math.max(0, wrapperRect.right - imageRect.right);
     const frameBottom = Math.max(0, wrapperRect.bottom - imageRect.bottom);
     if (wrapper) {
       wrapper.style.setProperty(
@@ -1306,7 +1311,7 @@ map.on('click', function(e) {
               window.partyPlaybackState.status === "paused") {
             window.openCityMenu(cityForMenu);
           }
-        }, 350);
+        }, 250);
       }
       return;
     }
