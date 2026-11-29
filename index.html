@@ -4476,6 +4476,20 @@ function createRoutePanel() {
         flex-basis: 32px !important;
       }
     }
+
+    /* v24: proportionally scale the complete route panel on phones, preserving its layout. */
+    @media (max-width: 600px) {
+      #party-route-panel {
+        transform: translateX(-50%) scale(.90) !important;
+        transform-origin: center bottom !important;
+      }
+    }
+    @media (max-width: 380px) {
+      #party-route-panel {
+        transform: translateX(-50%) scale(.86) !important;
+        transform-origin: center bottom !important;
+      }
+    }
   `;
 
   document.head.appendChild(style);
