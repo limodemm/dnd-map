@@ -4600,6 +4600,65 @@ function createRoutePanel() {
         padding: 1px !important;
         white-space: nowrap !important;
       }
+
+      /* v27: альбомная мобильная панель — шире, но почти без увеличения высоты.
+         Три верхних блока и три нижние кнопки используют одну и ту же сетку. */
+      #party-route-panel {
+        width: 410px !important;
+        max-width: calc(100vw - 12px) !important;
+        grid-template-columns: minmax(0, 110fr) minmax(0, 140fr) minmax(0, 138fr) !important;
+        grid-template-rows: auto 36px 18px !important;
+        column-gap: 5px !important;
+        row-gap: 3px !important;
+        padding: 5px !important;
+        transform: translateX(-50%) scale(.60) !important;
+        transform-origin: center bottom !important;
+      }
+      #party-route-panel .route-speeds,
+      #party-route-panel .route-speed,
+      #party-route-panel .route-info,
+      #party-route-panel .route-stat {
+        height: 36px !important;
+      }
+      #party-route-panel .route-speed-image {
+        width: 34px !important;
+        height: 34px !important;
+        flex-basis: 34px !important;
+      }
+      #party-route-panel .route-reduced-speed,
+      #party-route-panel .route-forced-march {
+        height: 17px !important;
+        font-size: 7px !important;
+        gap: 7px !important;
+        padding-left: 5px !important;
+        padding-right: 5px !important;
+      }
+      #party-route-panel .route-reduced-speed .route-toggle,
+      #party-route-panel .route-forced-march .route-toggle {
+        flex: 0 0 14px !important;
+        width: 14px !important;
+        margin-left: auto !important;
+      }
+      #party-route-panel .route-info {
+        width: 100% !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 3px !important;
+      }
+      #party-route-panel .route-stat {
+        width: 100% !important;
+        padding: 1px 2px !important;
+      }
+      #party-route-panel .route-actions {
+        grid-template-columns: minmax(0, 110fr) minmax(0, 140fr) minmax(0, 138fr) !important;
+        column-gap: 5px !important;
+        height: 18px !important;
+      }
+      #party-route-panel .route-action {
+        height: 18px !important;
+        min-height: 18px !important;
+        font-size: 8px !important;
+        padding: 0 2px !important;
+      }
     }
   `;
 
