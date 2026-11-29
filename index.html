@@ -1016,17 +1016,16 @@ map.panInsideBounds(bounds, { animate: false });
     const right = Math.max(0, Math.min(width, mapRect.right - imageRect.right));
     const bottom = Math.max(0, Math.min(height, mapRect.bottom - imageRect.bottom));
 
-    // Внешняя бронзовая рамка шире контейнера карты на 13px со всех сторон.
-    // Поэтому её clip-path рассчитывается относительно wrapper, но по тем же
-    // фактическим границам изображения, что и обрезка света/внутренней рамки.
-    // На минимальном зуме изображение может быть уже контейнера карты.
-    // В этом единственном состоянии не обрезаем внешнюю рамку по бокам:
-    // иначе её левые и правые границы исчезают вместе с боковыми полями.
-    // На остальных зумах сохраняем прежнюю привязку к фактическим границам.
+    // Внешняя рамка шире контейнера карты на 13px со всех сторон.
+    // Всегда привязываем её к фактическим границам map.jpg, чтобы на
+    // минимальном зуме рамка не расширялась до ширины всего контейнера.
+    // На минимальном зуме лишь слегка расширяем область видимости по бокам
+    // на 2px: этого достаточно, чтобы не срезать тонкую внешнюю золотую кромку.
     const isMinimumZoom = map.getZoom() <= map.getMinZoom() + 0.001;
-    const frameLeft = isMinimumZoom ? 0 : Math.max(0, imageRect.left - wrapperRect.left);
+    const edgeReveal = isMinimumZoom ? 2 : 0;
+    const frameLeft = Math.max(0, imageRect.left - wrapperRect.left - edgeReveal);
     const frameTop = Math.max(0, imageRect.top - wrapperRect.top);
-    const frameRight = isMinimumZoom ? 0 : Math.max(0, wrapperRect.right - imageRect.right);
+    const frameRight = Math.max(0, wrapperRect.right - imageRect.right - edgeReveal);
     const frameBottom = Math.max(0, wrapperRect.bottom - imageRect.bottom);
     if (wrapper) {
       wrapper.style.setProperty(
