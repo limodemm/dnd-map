@@ -3806,7 +3806,7 @@ function createRoutePanel() {
   const style = document.createElement("style");
 
   style.textContent = `
-    /* Единая горизонтальная компоновка панели для ПК и мобильных устройств. */
+    /* Панель путешествия: единая компактная компоновка, действия возвращены вниз. */
     #party-route-panel {
       display: none;
       position: fixed;
@@ -3818,9 +3818,10 @@ function createRoutePanel() {
       max-width: calc(100vw - 24px);
       box-sizing: border-box;
       padding: 8px 10px 9px;
-      grid-template-columns: minmax(126px, .92fr) minmax(174px, 1.18fr) minmax(250px, 1.9fr) 36px;
-      grid-template-rows: auto 54px;
-      column-gap: 9px;
+      display: none;
+      grid-template-columns: minmax(145px, 1fr) minmax(180px, 1.15fr) repeat(3, 54px);
+      grid-template-rows: auto 54px 34px;
+      column-gap: 8px;
       row-gap: 7px;
       align-items: stretch;
       background: linear-gradient(145deg, rgba(53,47,40,.98), rgba(27,26,25,.99) 48%, rgba(15,16,17,.99));
@@ -3845,7 +3846,7 @@ function createRoutePanel() {
     }
     #party-route-panel button { cursor: pointer; font-family: inherit; }
 
-    /* Темпы: три равных по размеру кнопки, общая высота — 54px. */
+    /* Темпы: три равные кнопки, выровненные по высоте с переключателями и статистикой. */
     #party-route-panel .route-speeds {
       grid-column: 1;
       grid-row: 2;
@@ -3854,7 +3855,7 @@ function createRoutePanel() {
       align-items: stretch;
       gap: 5px;
       min-width: 0;
-      height: 100%;
+      height: 54px;
       margin: 0;
       padding: 0;
     }
@@ -3891,20 +3892,20 @@ function createRoutePanel() {
       box-shadow: inset 0 0 0 1px rgba(230,199,125,.3), 0 0 8px rgba(214,180,106,.2);
     }
 
-    /* Два переключателя делят ту же высоту, что темпы и статистика. */
+    /* Переключатели занимают две половины высоты ряда; тумблеры ближе к тексту. */
     #party-route-panel .route-reduced-speed,
     #party-route-panel .route-forced-march {
       grid-column: 2;
       display: flex;
       align-items: center;
       justify-content: flex-start;
-      gap: 5px;
+      gap: 2px;
       width: 100%;
       min-width: 0;
-      height: calc((100% - 4px) / 2);
+      height: 25px;
       box-sizing: border-box;
       margin: 0;
-      padding: 4px 7px;
+      padding: 3px 5px;
       color: #d9cbb0 !important;
       background: linear-gradient(180deg, #29251f, #1d1b18) !important;
       border: 1px solid rgba(128,103,70,.72) !important;
@@ -3919,7 +3920,7 @@ function createRoutePanel() {
     #party-route-panel .route-forced-march { grid-row: 2; align-self: end; }
     #party-route-panel .route-reduced-speed span:first-child,
     #party-route-panel .route-forced-march span:first-child {
-      flex: 1 1 auto;
+      flex: 0 1 auto;
       min-width: 0;
       white-space: nowrap;
     }
@@ -3975,29 +3976,30 @@ function createRoutePanel() {
       background: #e4a58a;
     }
 
-    /* Статистика растянута ровно на всю высоту управляющего ряда. */
+    /* Три карточки статистики квадратные, без растягивания по горизонтали. */
     #party-route-panel .route-info {
-      grid-column: 3;
+      grid-column: 3 / 6;
       grid-row: 2;
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(3, 54px);
       gap: 5px;
       min-width: 0;
-      height: 100%;
+      height: 54px;
       margin: 0;
       color: #cbbd9f;
       font-size: 9px;
       line-height: 1.15;
     }
     #party-route-panel .route-stat {
+      width: 54px;
+      height: 54px;
       min-width: 0;
-      height: 100%;
       box-sizing: border-box;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 4px 3px;
+      padding: 4px 2px;
       text-align: center;
       background: linear-gradient(180deg, rgba(65,54,41,.76), rgba(30,27,23,.82));
       border: 1px solid rgba(128,103,70,.55);
@@ -4009,57 +4011,48 @@ function createRoutePanel() {
       color: #a99570;
       font-size: 8px;
       line-height: 1;
-      letter-spacing: .045em;
+      letter-spacing: .025em;
       text-transform: uppercase;
       white-space: nowrap;
     }
     #party-route-panel .route-stat-value {
       display: block;
       color: #ead9b5;
-      font-size: 14px;
+      font-size: 12px;
       line-height: 1.05;
       font-weight: 700;
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
 
-    /* Компактные вертикальные действия справа от статистики. */
+    /* Действия — отдельный нижний ряд, как в предыдущей компоновке. */
     #party-route-panel .route-actions {
-      grid-column: 4;
-      grid-row: 2;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      align-items: stretch;
-      gap: 3px;
+      grid-column: 1 / -1;
+      grid-row: 3;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
       min-width: 0;
-      height: 100%;
+      height: 34px;
       margin: 0;
     }
     #party-route-panel .route-action {
-      flex: 1 1 0;
       min-width: 0;
       min-height: 0;
       width: 100%;
-      padding: 2px;
+      height: 34px;
+      padding: 4px 8px;
       display: flex;
       align-items: center;
       justify-content: center;
       border: 1px solid;
       border-radius: 4px;
+      color: #e4d5b8;
+      font-family: inherit;
+      font-size: 11px;
       line-height: 1;
+      white-space: nowrap;
       transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
-    }
-    #party-route-panel .route-action svg {
-      display: block;
-      width: 17px;
-      height: 17px;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      pointer-events: none;
     }
     #party-route-panel .route-undo {
       color: #e4d5b8 !important;
@@ -4093,58 +4086,67 @@ function createRoutePanel() {
     #party-route-panel button:disabled { opacity: .42; cursor: not-allowed; }
     #party-route-panel button:focus-visible { outline: 1px solid #d6b77d; outline-offset: 2px; }
 
-    /* На телефоне сохраняем ту же последовательность и одну горизонтальную строку. */
+    /* На телефоне та же схема: квадратная статистика и нижняя строка действий. */
     @media (max-width: 600px) {
       #party-route-panel {
         width: calc(100vw - 12px);
         max-width: calc(100vw - 12px);
         bottom: max(6px, env(safe-area-inset-bottom));
         padding: 5px 6px 6px;
-        grid-template-columns: minmax(0, .88fr) minmax(0, 1.22fr) minmax(0, 1.8fr) 25px;
-        grid-template-rows: auto 46px;
+        grid-template-columns: minmax(75px, .9fr) minmax(105px, 1.2fr) repeat(3, 42px);
+        grid-template-rows: auto 42px 30px;
         column-gap: 4px;
         row-gap: 4px;
       }
       #party-route-panel .route-heading { font-size: 11px; padding-bottom: 3px; }
-      #party-route-panel .route-speeds { gap: 2px; }
-      #party-route-panel .route-speed { height: 46px; padding: 1px; border-radius: 3px; }
-      #party-route-panel .route-speed-image { width: 29px; height: 29px; flex-basis: 29px; }
+      #party-route-panel .route-speeds { gap: 2px; height: 42px; }
+      #party-route-panel .route-speed { height: 42px; padding: 1px; border-radius: 3px; }
+      #party-route-panel .route-speed-image { width: 34px; height: 34px; flex-basis: 34px; }
       #party-route-panel .route-reduced-speed,
       #party-route-panel .route-forced-march {
-        height: 21px;
+        height: 20px;
         padding: 2px 3px;
-        gap: 2px;
+        gap: 1px;
         font-size: clamp(6px, 1.8vw, 9px);
         line-height: 1.05;
       }
       #party-route-panel .route-reduced-speed span:first-child,
-      #party-route-panel .route-forced-march span:first-child { white-space: normal; }
+      #party-route-panel .route-forced-march span:first-child { white-space: nowrap; }
       #party-route-panel .route-toggle { width: 18px; height: 11px; flex-basis: 18px; }
       #party-route-panel .route-toggle::after { width: 7px; height: 7px; top: 1px; left: 1px; }
       #party-route-panel .route-reduced-speed.active .route-toggle::after,
       #party-route-panel .route-forced-march.active .route-toggle::after { transform: translateX(7px); }
-      #party-route-panel .route-info { gap: 2px; }
-      #party-route-panel .route-stat { padding: 2px 1px; }
-      #party-route-panel .route-stat-label { font-size: clamp(5px, 1.55vw, 7px); margin-bottom: 3px; letter-spacing: 0; }
-      #party-route-panel .route-stat-value { font-size: clamp(8px, 2.4vw, 11px); }
-      #party-route-panel .route-actions { gap: 2px; }
-      #party-route-panel .route-action { padding: 1px; border-radius: 3px; }
-      #party-route-panel .route-action svg { width: 14px; height: 14px; }
+      #party-route-panel .route-info { grid-template-columns: repeat(3, 42px); gap: 3px; height: 42px; }
+      #party-route-panel .route-stat { width: 42px; height: 42px; padding: 2px 1px; }
+      #party-route-panel .route-stat-label { font-size: 6px; margin-bottom: 3px; letter-spacing: 0; }
+      #party-route-panel .route-stat-value { font-size: 9px; }
+      #party-route-panel .route-actions { height: 30px; gap: 4px; }
+      #party-route-panel .route-action { height: 30px; padding: 3px 4px; font-size: 10px; }
     }
 
-    /* Очень узкие портретные экраны: ещё компактнее, но без перестройки панели. */
     @media (max-width: 380px) {
       #party-route-panel {
-        grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr) minmax(0, 1.7fr) 22px;
+        grid-template-columns: minmax(66px, .9fr) minmax(90px, 1.2fr) repeat(3, 36px);
+        grid-template-rows: auto 36px 28px;
         column-gap: 3px;
         padding-left: 4px;
         padding-right: 4px;
       }
-      #party-route-panel .route-speed-image { width: 25px; height: 25px; flex-basis: 25px; }
+      #party-route-panel .route-speeds,
+      #party-route-panel .route-speed { height: 36px; }
+      #party-route-panel .route-speed-image { width: 29px; height: 29px; flex-basis: 29px; }
       #party-route-panel .route-reduced-speed,
-      #party-route-panel .route-forced-march { font-size: 6px; }
+      #party-route-panel .route-forced-march { height: 17px; font-size: 6px; padding: 1px 2px; }
+      #party-route-panel .route-toggle { width: 15px; height: 10px; flex-basis: 15px; }
+      #party-route-panel .route-toggle::after { width: 6px; height: 6px; }
+      #party-route-panel .route-reduced-speed.active .route-toggle::after,
+      #party-route-panel .route-forced-march.active .route-toggle::after { transform: translateX(5px); }
+      #party-route-panel .route-info { grid-template-columns: repeat(3, 36px); height: 36px; gap: 2px; }
+      #party-route-panel .route-stat { width: 36px; height: 36px; }
+      #party-route-panel .route-stat-label { font-size: 5px; margin-bottom: 2px; }
       #party-route-panel .route-stat-value { font-size: 8px; }
-      #party-route-panel .route-action svg { width: 12px; height: 12px; }
+      #party-route-panel .route-actions { height: 28px; gap: 3px; }
+      #party-route-panel .route-action { height: 28px; font-size: 9px; padding: 2px; }
     }
 
     /* Постоянные эффекты линий и маркеров маршрута — без изменений. */
@@ -4208,15 +4210,9 @@ function createRoutePanel() {
     </div>
 
     <div class="route-actions">
-      <button class="route-action route-undo" id="route-undo" type="button" aria-label="Вернуть" title="Вернуть">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 7 7v2"/></svg>
-      </button>
-      <button class="route-action route-confirm" id="route-confirm" type="button" aria-label="Подтвердить" title="Подтвердить">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v10H4V10h3Z"/><path d="M7 10 11 4a2 2 0 0 1 2 2l-1 4h6a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 1H7"/></svg>
-      </button>
-      <button class="route-action route-cancel" id="route-cancel" type="button" aria-label="Сброс" title="Сброс">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-      </button>
+      <button class="route-action route-undo" id="route-undo" type="button">Вернуть</button>
+      <button class="route-action route-confirm" id="route-confirm" type="button">Подтвердить</button>
+      <button class="route-action route-cancel" id="route-cancel" type="button">Сброс</button>
     </div>
   `;
 
