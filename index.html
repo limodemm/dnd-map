@@ -4490,6 +4490,41 @@ function createRoutePanel() {
         transform-origin: center bottom !important;
       }
     }
+
+    /* v25: в альбомной ориентации телефона панель маршрута сопоставима по
+       высоте с панелью «Отряд в пути» и занимает меньше места по ширине. */
+    @media screen and (max-height: 600px) and (max-width: 900px) and (orientation: landscape) and (pointer: coarse) {
+      #party-route-panel {
+        width: min(340px, calc(100vw - 16px)) !important;
+        max-width: min(340px, calc(100vw - 16px)) !important;
+        padding: 4px !important;
+        grid-template-columns: minmax(58px, .9fr) minmax(78px, 1.2fr) repeat(3, 32px) !important;
+        grid-template-rows: auto 34px 22px !important;
+        column-gap: 3px !important; row-gap: 3px !important;
+        bottom: max(6px, env(safe-area-inset-bottom)) !important;
+        transform: translateX(-50%) scale(.60) !important;
+        transform-origin: center bottom !important;
+      }
+      #party-route-panel .route-heading { font-size: 9px !important; padding-bottom: 2px !important; }
+      #party-route-panel .route-speeds, #party-route-panel .route-speed { height: 34px !important; }
+      #party-route-panel .route-speeds { gap: 2px !important; }
+      #party-route-panel .route-speed { padding: 1px !important; }
+      #party-route-panel .route-speed-image { width: 29px !important; height: 29px !important; flex-basis: 29px !important; }
+      #party-route-panel .route-reduced-speed, #party-route-panel .route-forced-march {
+        height: 16px !important; padding: 1px 2px !important; gap: 5px !important;
+        font-size: 7px !important; line-height: 1 !important;
+      }
+      #party-route-panel .route-toggle { width: 14px !important; height: 9px !important; flex-basis: 14px !important; }
+      #party-route-panel .route-toggle::after { width: 5px !important; height: 5px !important; top: 1px !important; left: 1px !important; }
+      #party-route-panel .route-reduced-speed.active .route-toggle::after,
+      #party-route-panel .route-forced-march.active .route-toggle::after { transform: translateX(5px) !important; }
+      #party-route-panel .route-info { grid-template-columns: repeat(3, 32px) !important; gap: 2px !important; height: 34px !important; }
+      #party-route-panel .route-stat { width: 32px !important; height: 32px !important; padding: 1px !important; }
+      #party-route-panel .route-stat-label { font-size: 5px !important; margin-bottom: 2px !important; }
+      #party-route-panel .route-stat-value { font-size: 8px !important; }
+      #party-route-panel .route-actions { height: 22px !important; gap: 3px !important; }
+      #party-route-panel .route-action { height: 22px !important; padding: 2px !important; font-size: 8px !important; }
+    }
   `;
 
   document.head.appendChild(style);
