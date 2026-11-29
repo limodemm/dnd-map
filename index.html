@@ -4444,14 +4444,15 @@ function createRoutePanel() {
       }
     }
 
-    /* v20: refined, light fantasy typography across the route panel.
-       The heading is deliberately excluded to preserve its existing appearance. */
+    /* v21: more distinctive old-world fantasy typography. Philosopher has
+       graceful, slightly calligraphic forms while remaining clear in Cyrillic.
+       The top heading is deliberately excluded. */
     #party-route-panel,
     #party-route-panel button,
     #party-route-panel .route-stat-label,
     #party-route-panel .route-stat-value {
-      font-family: "Cormorant Garamond", "PT Serif", Georgia, serif !important;
-      font-weight: 300 !important;
+      font-family: "Philosopher", "Palatino Linotype", "Book Antiqua", Georgia, serif !important;
+      font-weight: 400 !important;
       font-synthesis: none !important;
       text-rendering: optimizeLegibility;
     }
@@ -4463,18 +4464,18 @@ function createRoutePanel() {
     #party-route-panel .route-forced-march,
     #party-route-panel .route-action,
     #party-route-panel .route-stat-label {
-      font-weight: 300 !important;
-      letter-spacing: .025em !important;
+      font-weight: 400 !important;
+      letter-spacing: .015em !important;
     }
     #party-route-panel .route-stat-value {
       font-weight: 400 !important;
-      letter-spacing: .015em !important;
+      letter-spacing: .01em !important;
     }
   `;
 
   const routeFont = document.createElement("link");
   routeFont.rel = "stylesheet";
-  routeFont.href = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&display=swap";
+  routeFont.href = "https://fonts.googleapis.com/css2?family=Philosopher:wght@400&display=swap";
   document.head.appendChild(routeFont);
   document.head.appendChild(style);
 
