@@ -1016,13 +1016,16 @@ map.panInsideBounds(bounds, { animate: false });
     const right = Math.max(0, Math.min(width, mapRect.right - imageRect.right));
     const bottom = Math.max(0, Math.min(height, mapRect.bottom - imageRect.bottom));
 
-    // Внешнюю рамку оставляем с исходной привязкой к map.jpg.
-    // Не расширяем её clip-path: это приводило к тому, что рамка
-    // становилась шире самой карты на минимальном зуме.
-    const frameLeft = Math.max(0, imageRect.left - wrapperRect.left);
-    const frameTop = Math.max(0, imageRect.top - wrapperRect.top);
-    const frameRight = Math.max(0, wrapperRect.right - imageRect.right);
-    const frameBottom = Math.max(0, wrapperRect.bottom - imageRect.bottom);
+    // clip-path у #map-wrapper::before считается от собственного border-box
+    // псевдоэлемента, который начинается на 13px левее/выше wrapper (inset:-13px).
+    // Раньше координаты считались от wrapper, из-за чего при минимальном зуме
+    // боковые края внешней рамки отсекались со смещением.
+    const frameBleed = 13;
+    const frameReveal = 2;
+    const frameLeft = Math.max(0, imageRect.left - (wrapperRect.left - frameBleed) - frameReveal);
+    const frameTop = Math.max(0, imageRect.top - (wrapperRect.top - frameBleed));
+    const frameRight = Math.max(0, (wrapperRect.right + frameBleed) - imageRect.right - frameReveal);
+    const frameBottom = Math.max(0, (wrapperRect.bottom + frameBleed) - imageRect.bottom);
     if (wrapper) {
       wrapper.style.setProperty(
         "--map-frame-clip",
@@ -1046,6 +1049,8 @@ map.panInsideBounds(bounds, { animate: false });
     // при этом остаётся прежней ширины. Освещение продолжает использовать
     // точную обрезку по изображению.
     const isMinimumZoom = map.getZoom() <= map.getMinZoom() + 0.001;
+    // Небольшой запас по 2px нужен только на минимальном зуме:
+    // дробные CSS-координаты Leaflet иначе могут срезать крайний пиксель обводки.
     const innerEdgeReveal = isMinimumZoom ? 2 : 0;
     const clip = `inset(${top}px ${Math.max(0, right - innerEdgeReveal)}px ${bottom}px ${Math.max(0, left - innerEdgeReveal)}px)`;
     const lightClip = `inset(${top}px ${right}px ${bottom}px ${left}px)`;
