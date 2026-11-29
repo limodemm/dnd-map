@@ -4404,7 +4404,6 @@ function createRoutePanel() {
         width: max-content !important;
         grid-template-columns: 198px 198px 198px !important;
         column-gap: 8px !important;
-        font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif !important;
       }
       #party-route-panel .route-reduced-speed,
       #party-route-panel .route-forced-march {
@@ -4413,7 +4412,6 @@ function createRoutePanel() {
         gap: 18px !important;
         padding-left: 10px !important;
         padding-right: 10px !important;
-        font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif !important;
         font-size: 12px !important;
         letter-spacing: .01em !important;
       }
@@ -4433,23 +4431,51 @@ function createRoutePanel() {
       }
       #party-route-panel .route-action {
         width: 100% !important;
-        font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif !important;
         font-size: 13px !important;
-        font-weight: 600 !important;
+        font-weight: 400 !important;
         letter-spacing: .015em !important;
       }
       #party-route-panel .route-stat-label {
-        font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif !important;
         letter-spacing: .04em !important;
       }
       #party-route-panel .route-stat-value {
-        font-family: Georgia, "Times New Roman", serif !important;
         font-size: 12px !important;
-        font-weight: 700 !important;
+        font-weight: 400 !important;
       }
+    }
+
+    /* v20: refined, light fantasy typography across the route panel.
+       The heading is deliberately excluded to preserve its existing appearance. */
+    #party-route-panel,
+    #party-route-panel button,
+    #party-route-panel .route-stat-label,
+    #party-route-panel .route-stat-value {
+      font-family: "Cormorant Garamond", "PT Serif", Georgia, serif !important;
+      font-weight: 300 !important;
+      font-synthesis: none !important;
+      text-rendering: optimizeLegibility;
+    }
+    #party-route-panel .route-heading {
+      font-family: Georgia, "Times New Roman", serif !important;
+      font-weight: 400 !important;
+    }
+    #party-route-panel .route-reduced-speed,
+    #party-route-panel .route-forced-march,
+    #party-route-panel .route-action,
+    #party-route-panel .route-stat-label {
+      font-weight: 300 !important;
+      letter-spacing: .025em !important;
+    }
+    #party-route-panel .route-stat-value {
+      font-weight: 400 !important;
+      letter-spacing: .015em !important;
     }
   `;
 
+  const routeFont = document.createElement("link");
+  routeFont.rel = "stylesheet";
+  routeFont.href = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&display=swap";
+  document.head.appendChild(routeFont);
   document.head.appendChild(style);
 
   routePanel = document.createElement("div");
