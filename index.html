@@ -4444,39 +4444,40 @@ function createRoutePanel() {
       }
     }
 
-    /* v21: more distinctive old-world fantasy typography. Philosopher has
-       graceful, slightly calligraphic forms while remaining clear in Cyrillic.
-       The top heading is deliberately excluded. */
+    /* v22: restore the original panel typography used by the heading. */
     #party-route-panel,
     #party-route-panel button,
     #party-route-panel .route-stat-label,
     #party-route-panel .route-stat-value {
-      font-family: "Philosopher", "Palatino Linotype", "Book Antiqua", Georgia, serif !important;
-      font-weight: 400 !important;
+      font-family: Georgia, "Times New Roman", serif !important;
       font-synthesis: none !important;
-      text-rendering: optimizeLegibility;
     }
     #party-route-panel .route-heading {
       font-family: Georgia, "Times New Roman", serif !important;
-      font-weight: 400 !important;
     }
-    #party-route-panel .route-reduced-speed,
-    #party-route-panel .route-forced-march,
-    #party-route-panel .route-action,
-    #party-route-panel .route-stat-label {
-      font-weight: 400 !important;
-      letter-spacing: .015em !important;
+
+    /* Enlarge pace artwork evenly while keeping a visible inset for the active glow. */
+    #party-route-panel .route-speed-image {
+      width: 49px !important;
+      height: 49px !important;
+      flex-basis: 49px !important;
     }
-    #party-route-panel .route-stat-value {
-      font-weight: 400 !important;
-      letter-spacing: .01em !important;
+    @media (max-width: 600px) {
+      #party-route-panel .route-speed-image {
+        width: 44px !important;
+        height: 44px !important;
+        flex-basis: 44px !important;
+      }
+    }
+    @media (max-width: 400px) {
+      #party-route-panel .route-speed-image {
+        width: 33px !important;
+        height: 33px !important;
+        flex-basis: 33px !important;
+      }
     }
   `;
 
-  const routeFont = document.createElement("link");
-  routeFont.rel = "stylesheet";
-  routeFont.href = "https://fonts.googleapis.com/css2?family=Philosopher:wght@400&display=swap";
-  document.head.appendChild(routeFont);
   document.head.appendChild(style);
 
   routePanel = document.createElement("div");
