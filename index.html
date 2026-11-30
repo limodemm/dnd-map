@@ -7075,7 +7075,12 @@ function tickPartyPlayback() {
   // Дорожные проверки учитывают только время фактического движения маркера.
   // Остановки, отдых, ожидание и пребывание на месте не увеличивают счётчик.
   const baseTravelHours = Math.max(0, Number(state.travelElapsedHours) || 0);
-  const currentTravelHours = window.getPartyTravelElapsedHours(state, now);
+  // Проверяем расписание только до фактически допустимой точки этого кадра.
+  // Если кадр перескочил за маркер привала, время после привала нельзя
+  // использовать для срабатывания дорожного события до самой остановки.
+  const currentTravelHours = baseTravelHours + getRouteTravelTimeUnitsBetweenDistances(
+    routePoints, playbackStartDistance, distance
+  ) * 8;
   const isTravelEventMaster = Boolean(window.dndFirebase && window.dndFirebase.ready && window.dndFirebase.isGameMaster);
   let travelSchedule = {
     travelEventBlockStartHour: Number(state.travelEventBlockStartHour),
@@ -7123,8 +7128,33 @@ function tickPartyPlayback() {
       travelEventDistance = high;
     }
   }
+
+  // Проверка дорожного события не может приходиться на точку обязательного
+  // привала. Если событие должно было сработать в тот же момент (или за
+  // несколько секунд до остановки), сначала останавливаем отряд на привале,
+  // а саму проверку переносим на минуту реального движения после него.
+  // Это сохраняет проверку, но не позволяет событию и привалу конкурировать
+  // за одну и ту же точку/кадр воспроизведения.
+  const restTravelElapsedHours = reachedRestStop
+    ? baseTravelHours + getRouteTravelTimeUnitsBetweenDistances(
+        routePoints, playbackStartDistance, nextRestStop
+      ) * 8
+    : null;
+  const travelEventDeferredForRest = Boolean(isTravelEventMaster && travelEventDue &&
+    reachedRestStop && Number.isFinite(restTravelElapsedHours) &&
+    travelSchedule.nextTravelEventAtHour <= restTravelElapsedHours + 0.0001 &&
+    restTravelElapsedHours - travelSchedule.nextTravelEventAtHour <= 0.05);
+  if (travelEventDeferredForRest) {
+    travelSchedule.nextTravelEventAtHour = restTravelElapsedHours + (1 / 60);
+    state.travelEventBlockStartHour = travelSchedule.travelEventBlockStartHour;
+    state.travelEventChecksCount = travelSchedule.travelEventChecksCount;
+    state.travelEventCheckIndex = travelSchedule.travelEventCheckIndex;
+    state.nextTravelEventAtHour = travelSchedule.nextTravelEventAtHour;
+  }
+
   const intermediateEntryDistance = intermediateTransit ? Math.max(0, Number(intermediateTransit.start) || 0) : Infinity;
-  if (isTravelEventMaster && travelEventDue && travelEventDistance <= intermediateEntryDistance + 0.001 &&
+  if (isTravelEventMaster && travelEventDue && !travelEventDeferredForRest &&
+      travelEventDistance <= intermediateEntryDistance + 0.001 &&
       typeof window.createDndTravelEvent === "function") {
     const travelEvent = window.createDndTravelEvent(now);
     const eventTravelElapsedHours = travelSchedule.nextTravelEventAtHour;
@@ -7176,7 +7206,8 @@ function tickPartyPlayback() {
       intermediateSettlementExitDistance: exitDistance,
       intermediateSettlementExitPendingId: null,
       worldTimeHours: window.getPartyGameTimeHours(state, now),
-      travelElapsedHours: window.getPartyTravelElapsedHours(state, now)
+      travelElapsedHours: Number.isFinite(restTravelElapsedHours)
+        ? restTravelElapsedHours : currentTravelHours
     };
     window.partyPlaybackState = pausedState;
     renderPartyPlaybackState(pausedState);
@@ -7197,7 +7228,8 @@ function tickPartyPlayback() {
         intermediateSettlementExitPendingId: null,
         campHoursElapsed: Math.max(0, Number(state.campHoursElapsed) || 0),
         worldTimeHours: window.getPartyGameTimeHours(state, now),
-        travelElapsedHours: window.getPartyTravelElapsedHours(state, now),
+        travelElapsedHours: Number.isFinite(restTravelElapsedHours)
+          ? restTravelElapsedHours : currentTravelHours,
         restResetDistances: routeRestResetDistances.slice()
       }).catch(error => console.error("Не удалось автоматически остановить отряд у промежуточного города:", error));
     }
@@ -13732,6 +13764,14 @@ window.dndTravelData = {"mainTable":[{"range":"1–2","result":"Неудачно
       if (next > base + 0.0001) return {
         travelEventBlockStartHour: blockStart, travelEventChecksCount: count,
         travelEventCheckIndex: index, nextTravelEventAtHour: next
+      };
+      // Если ведущий вручную остановил отряд/разбил лагерь ровно в момент
+      // назначенной проверки, не теряем её и не запускаем одновременно
+      // с действием отдыха. Оставляем тот же бросок расписания, сдвигая
+      // проверку на первую минуту последующего движения.
+      return {
+        travelEventBlockStartHour: blockStart, travelEventChecksCount: count,
+        travelEventCheckIndex: index, nextTravelEventAtHour: base + (1 / 60)
       };
     }
     blockStart = Math.floor(base / 8) * 8;
