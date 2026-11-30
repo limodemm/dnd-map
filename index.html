@@ -6325,7 +6325,10 @@ window.getPartyTravelElapsedHours = function(state = window.partyPlaybackState, 
   if (state.status !== "playing" || !Array.isArray(routePoints) || routePoints.length < 2) return baseHours;
   const currentDistance = window.getPartyPlaybackDistance(state, now);
   const startDistance = Math.max(0, Number(state.startDistance) || 0);
-  const travelUnits = getRoutePlaybackTimeUnitsBetweenDistances(routePoints, startDistance, currentDistance);
+  // Дорожные проверки используют ту же модель фактического времени пути,
+  // что и расчёт расстояния до привала. Визуально ускоренный проход через
+  // поселение не должен сокращать накопленное время для дорожных событий.
+  const travelUnits = getRouteTravelTimeUnitsBetweenDistances(routePoints, startDistance, currentDistance);
   return baseHours + travelUnits * 8;
 };
 
@@ -7093,7 +7096,7 @@ function tickPartyPlayback() {
       let low = playbackStartDistance, high = distance;
       for (let step = 0; step < 34; step++) {
         const middle = (low + high) / 2;
-        const units = getRoutePlaybackTimeUnitsBetweenDistances(routePoints, playbackStartDistance, middle);
+        const units = getRouteTravelTimeUnitsBetweenDistances(routePoints, playbackStartDistance, middle);
         if (units < unitsUntilEvent) low = middle; else high = middle;
       }
       travelEventDistance = high;
