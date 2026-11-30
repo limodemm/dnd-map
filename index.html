@@ -6519,6 +6519,27 @@ function getPartyPlaybackDistance(state, now) {
 // которые могут выполняться из вложенных областей видимости.
 window.getPartyPlaybackDistance = getPartyPlaybackDistance;
 
+// Во время жестов карты Leaflet временно масштабирует/сдвигает слои через CSS.
+// В этот момент экранные координаты SVG нельзя безопасно преобразовывать
+// обратно в координаты карты: маркер может визуально обгонять линию или отставать.
+// После завершения жеста возвращаем точное следование отрисованному SVG-маршруту.
+let partyMapMoveTransformActive = false;
+let partyMapZoomTransformActive = false;
+let partyMapTransformRefreshFrame = null;
+
+function schedulePartyMapTransformRefresh() {
+  if (partyMapTransformRefreshFrame !== null) {
+    cancelAnimationFrame(partyMapTransformRefreshFrame);
+  }
+  partyMapTransformRefreshFrame = requestAnimationFrame(() => {
+    partyMapTransformRefreshFrame = requestAnimationFrame(() => {
+      partyMapTransformRefreshFrame = null;
+      if (partyMapMoveTransformActive || partyMapZoomTransformActive) return;
+      refreshPartyPlaybackDuringMapMove();
+    });
+  });
+}
+
 // Переводит игровую дистанцию маршрута в точку на фактически нарисованной
 // линии. Скорость остаётся рассчитанной по исходному маршруту, а координата
 // берётся с визуальной геометрии, чтобы маркер не срезал неровности.
@@ -6530,7 +6551,7 @@ function getPartyPlaybackDisplayPosition(distance) {
   // повторять невидимые на текущем масштабе мелкие неровности исходной линии.
   const entries = getPartyRenderedRouteSegments();
   const entry = getPartyRenderedRouteSegmentAtDistance(entries, Number(distance) || 0);
-  if (entry && map) {
+  if (entry && map && !partyMapMoveTransformActive && !partyMapZoomTransformActive) {
     const progress = Math.max(0, Math.min(1,
       ((Number(distance) || 0) - entry.start) / Math.max(0.000001, entry.end - entry.start)
     ));
@@ -9934,8 +9955,21 @@ function refreshPartyPlaybackDuringMapMove() {
   if (position) window.setPartyMarkerPlaybackPosition(position);
   updatePartyPlaybackRouteLine(distance);
 }
+map.on("movestart", function() {
+  partyMapMoveTransformActive = true;
+});
 map.on("move", refreshPartyPlaybackDuringMapMove);
-map.on("moveend", refreshPartyPlaybackDuringMapMove);
+map.on("moveend", function() {
+  partyMapMoveTransformActive = false;
+  schedulePartyMapTransformRefresh();
+});
+map.on("zoomstart", function() {
+  partyMapZoomTransformActive = true;
+});
+map.on("zoomend", function() {
+  partyMapZoomTransformActive = false;
+  schedulePartyMapTransformRefresh();
+});
 
 // При изменении масштаба пересобираем группы крестиков,
 // чтобы они не накладывались друг на друга.
