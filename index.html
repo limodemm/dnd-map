@@ -13874,7 +13874,7 @@ window.dndTravelData = {"mainTable":[{"range":"1–2","result":"Неудачно
     if (event.kind === 'trader') return event.item && event.item.name === 'Стычка караванщиков' ? 'На дороге происходит стычка караванщиков' : 'На пути появились бродячие торговцы';
     if (event.kind === 'bad') return 'В пути произошло неприятное событие';
     if (event.kind === 'good') return 'В пути произошло удачное событие';
-    if (event.kind === 'continue') return 'Проверка завершена: происшествий нет. Отряд остановился и может продолжить путь по команде ведущего.';
+    if (event.kind === 'continue') return 'Продолжение движения';
     return event.title || 'Событие в пути';
   }
   function renderDetails(body, event) {
