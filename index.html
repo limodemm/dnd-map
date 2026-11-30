@@ -13805,7 +13805,12 @@ window.dndTravelData = {"mainTable":[{"range":"1–2","result":"Неудачно
       #dnd-travel-event-footer button{border:1px solid #806b4c;border-radius:8px;padding:9px 16px;background:#403629;color:#f0e5d2;font:600 13px system-ui,sans-serif;cursor:pointer}
       #dnd-travel-event-footer button.primary{background:#755b36;border-color:#a88b5d}
       #dnd-travel-event-footer button:hover{filter:brightness(1.15)}
-      @media(max-width:600px){#dnd-travel-event-overlay{padding:8px}#dnd-travel-event-dialog{width:96vw;max-height:90vh}#dnd-travel-event-header{padding:15px 16px 10px}#dnd-travel-event-title{font-size:20px}#dnd-travel-event-body{padding:13px 16px}#dnd-travel-event-footer{padding:10px 12px 13px}}
+      /* Игрокам показывается только короткое уведомление в рамке — по образцу окна долгого отдыха. */
+      #dnd-travel-event-dialog.player-notice{width:min(380px,calc(100vw - 32px));max-width:380px;max-height:none;overflow:visible;padding:16px 18px;box-sizing:border-box;border:2px solid #b99b62;border-radius:12px;background:linear-gradient(160deg,#29221b,#171411);box-shadow:0 12px 40px #000d}
+      #dnd-travel-event-dialog.player-notice #dnd-travel-event-header{padding:0;border:0}
+      #dnd-travel-event-dialog.player-notice #dnd-travel-event-title{margin:0;color:#e4c27b;font-size:18px;line-height:1.22;text-align:center;text-wrap:balance}
+      #dnd-travel-event-dialog.player-notice #dnd-travel-event-meta,#dnd-travel-event-dialog.player-notice #dnd-travel-event-body,#dnd-travel-event-dialog.player-notice #dnd-travel-event-footer{display:none!important}
+      @media(max-width:600px){#dnd-travel-event-overlay{padding:8px}#dnd-travel-event-dialog{width:96vw;max-height:90vh}#dnd-travel-event-header{padding:15px 16px 10px}#dnd-travel-event-title{font-size:20px}#dnd-travel-event-body{padding:13px 16px}#dnd-travel-event-footer{padding:10px 12px 13px}#dnd-travel-event-dialog.player-notice{width:min(380px,calc(100vw - 32px));max-height:none;padding:16px 18px}#dnd-travel-event-dialog.player-notice #dnd-travel-event-header{padding:0}#dnd-travel-event-dialog.player-notice #dnd-travel-event-title{font-size:18px}}
     `;
     document.head.appendChild(style);
     root = document.createElement('div'); root.id = 'dnd-travel-event-overlay';
@@ -13935,6 +13940,8 @@ window.dndTravelData = {"mainTable":[{"range":"1–2","result":"Неудачно
     const body = el.querySelector('#dnd-travel-event-body');
     const action = el.querySelector('#dnd-travel-event-action');
     const reroll = el.querySelector('#dnd-travel-event-reroll');
+    const dialog = el.querySelector('#dnd-travel-event-dialog');
+    dialog.classList.toggle('player-notice', !gm);
     body.replaceChildren();
     title.textContent = gm ? (event.title || 'Событие в пути') : playerHeadline(event);
     meta.textContent = gm ? 'Для Мастера · проверка во время движения · d100: ' + event.mainRoll : '';
