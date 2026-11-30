@@ -1744,6 +1744,8 @@ let partyIcon = createPartyIcon();
         window.pendingSharedPartyMovement = data.movement;
         if (data.movement.campEncounter && typeof window.showCampEncounterResult === "function") {
           window.showCampEncounterResult(data.movement.campEncounter);
+        } else if (typeof window.closeCampEncounterOverlay === "function") {
+          window.closeCampEncounterOverlay();
         }
         if (typeof window.applyPartyPlaybackState === "function") {
           window.applyPartyPlaybackState(data.movement);
@@ -13509,23 +13511,69 @@ window.dndCampAttackScenarios = [{"id":"CA001","name":"Волчья стая у 
       #camp-encounter-dialog.player-notice { width: min(380px, calc(100vw - 32px)); max-width: 380px; max-height: none; overflow: visible; padding: 16px 18px 16px; }
       #camp-encounter-dialog.player-notice h2 { margin: 0; font-size: 18px; line-height: 1.22; text-wrap: balance; }
       #camp-encounter-dialog.player-notice .camp-encounter-meta, #camp-encounter-dialog.player-notice .camp-encounter-body { display: none !important; }
-      #camp-encounter-dialog.player-notice .camp-encounter-close { display: block !important; min-width: 108px; margin: 20px auto 0; padding: 7px 16px; font-size: 12px; }
+      #camp-encounter-dialog.player-notice .camp-encounter-actions { display: none !important; }
+      #camp-encounter-dialog .camp-encounter-actions { display: flex; justify-content: center; gap: 9px; margin-top: 16px; }
+      #camp-encounter-dialog .camp-encounter-actions button { min-width: 112px; margin: 0; padding: 9px 16px; border: 1px solid #c7a86c; border-radius: 7px; background: #443522; color: #f3e5c4; font: 600 14px Georgia,serif; cursor: pointer; }
+      #camp-encounter-dialog .camp-encounter-actions button.primary { background: #755b36; border-color: #b99b62; }
+      #camp-encounter-dialog .camp-encounter-actions button:hover { background: #59452a; }
       #camp-encounter-dialog .camp-encounter-meta { color: #cbbd9e; font-size: 13px; text-align: center; margin-bottom: 14px; }
       #camp-encounter-dialog .camp-encounter-group { border: 1px solid #695638; border-radius: 8px; padding: 12px; background: #100e0c88; }
       #camp-encounter-dialog .camp-encounter-group h3 { margin: 0 0 8px; color: #e8d2a4; font-size: 17px; }
       #camp-encounter-dialog .camp-encounter-line { margin: 7px 0; line-height: 1.4; overflow-wrap: anywhere; }
       #camp-encounter-dialog .camp-encounter-label { color: #c6a96f; }
-      #camp-encounter-dialog .camp-encounter-close { display: block; min-width: 120px; margin: 16px auto 0; padding: 9px 22px; border: 1px solid #c7a86c; border-radius: 7px; background: #443522; color: #f3e5c4; font: 600 15px Georgia,serif; cursor: pointer; }
-      #camp-encounter-dialog .camp-encounter-close:hover { background: #59452a; }
+      
     `;
     document.head.appendChild(style);
     overlay = document.createElement('div');
     overlay.id = 'camp-encounter-overlay';
-    overlay.innerHTML = '<div id="camp-encounter-dialog" role="dialog" aria-modal="true" aria-labelledby="camp-encounter-title"><h2 id="camp-encounter-title"></h2><div class="camp-encounter-meta"></div><div class="camp-encounter-body"></div><button type="button" class="camp-encounter-close">Понятно</button></div>' 
+    overlay.innerHTML = '<div id="camp-encounter-dialog" role="dialog" aria-modal="true" aria-labelledby="camp-encounter-title"><h2 id="camp-encounter-title"></h2><div class="camp-encounter-meta"></div><div class="camp-encounter-body"></div><div class="camp-encounter-actions"><button type="button" class="camp-encounter-reroll">Перебросить</button><button type="button" class="camp-encounter-close primary">Завершить событие</button></div></div>'
     document.body.appendChild(overlay);
-    overlay.querySelector('.camp-encounter-close').addEventListener('click', function() { overlay.style.display = 'none'; });
-    overlay.addEventListener('click', function(event) { if (event.target === overlay) overlay.style.display = 'none'; });
-    document.addEventListener('keydown', function(event) { if (event.key === 'Escape' && overlay.style.display === 'flex') overlay.style.display = 'none'; });
+    overlay.querySelector('.camp-encounter-close').addEventListener('click', async function() {
+      if (!window.dndFirebase || !window.dndFirebase.isGameMaster) return;
+      overlay.style.display = 'none';
+      const state = window.partyPlaybackState || {};
+      const next = { ...state, campEncounter: null };
+      window.partyPlaybackState = next;
+      try {
+        if (typeof window.publishPartyPlaybackState === 'function') await window.publishPartyPlaybackState({
+          status: next.status || 'paused', startDistance: Math.max(0, Number(next.startDistance) || 0),
+          startedAt: next.startedAt || null, routeStartedAt: Number(next.routeStartedAt || window.routePlaybackRouteStartedAt) || null,
+          campRequired: Boolean(next.campRequired), campHoursElapsed: Math.max(0, Number(next.campHoursElapsed) || 0),
+          worldTimeHours: Number(next.worldTimeHours) || 0, campEncounter: null,
+          restResetDistances: Array.isArray(next.restResetDistances) ? next.restResetDistances : []
+        });
+      } catch (error) { console.error('Не удалось закрыть событие долгого отдыха:', error); }
+    });
+    overlay.querySelector('.camp-encounter-reroll').addEventListener('click', async function() {
+      if (!window.dndFirebase || !window.dndFirebase.isGameMaster) return;
+      const state = window.partyPlaybackState || {};
+      const current = state.campEncounter;
+      if (!current || !current.attacked) return;
+      const pool = Array.isArray(window.dndCampAttackScenarios) ? window.dndCampAttackScenarios : [];
+      if (!pool.length) return;
+      let scenario = pool[Math.floor(Math.random() * pool.length)];
+      if (pool.length > 1 && current.scenario && scenario.id === current.scenario.id) {
+        const alternatives = pool.filter(item => item.id !== current.scenario.id);
+        scenario = alternatives[Math.floor(Math.random() * alternatives.length)];
+      }
+      const now = window.getRouteSynchronizedNow ? window.getRouteSynchronizedNow() : Date.now();
+      const rerolled = { ...current, id: String(now) + '_reroll_' + Math.random().toString(36).slice(2, 8),
+        scenario, attacked: true, rerolled: true, createdAt: now };
+      const next = { ...state, campEncounter: rerolled };
+      window.partyPlaybackState = next;
+      window.showCampEncounterResult(rerolled);
+      try {
+        if (typeof window.publishPartyPlaybackState === 'function') await window.publishPartyPlaybackState({
+          status: next.status || 'paused', startDistance: Math.max(0, Number(next.startDistance) || 0),
+          startedAt: next.startedAt || null, routeStartedAt: Number(next.routeStartedAt || window.routePlaybackRouteStartedAt) || null,
+          campRequired: Boolean(next.campRequired), campHoursElapsed: Math.max(0, Number(next.campHoursElapsed) || 0),
+          worldTimeHours: Number(next.worldTimeHours) || 0, campEncounter: rerolled,
+          restResetDistances: Array.isArray(next.restResetDistances) ? next.restResetDistances : []
+        });
+      } catch (error) { console.error('Не удалось сохранить переброс события долгого отдыха:', error); }
+    });
+    overlay.addEventListener('click', function(event) { if (event.target === overlay && window.dndFirebase && window.dndFirebase.isGameMaster) overlay.querySelector('.camp-encounter-close').click(); });
+    document.addEventListener('keydown', function(event) { if (event.key === 'Escape' && overlay.style.display === 'flex' && window.dndFirebase && window.dndFirebase.isGameMaster) overlay.querySelector('.camp-encounter-close').click(); });
     return overlay;
   }
   function addLine(parent, label, value) {
@@ -13606,8 +13654,14 @@ window.dndCampAttackScenarios = [{"id":"CA001","name":"Волчья стая у 
         meta.textContent = '';
       }
     }
+    const rerollButton = root.querySelector('.camp-encounter-reroll');
+    const closeButton = root.querySelector('.camp-encounter-close');
+    rerollButton.style.display = isGameMaster && Boolean(result.attacked && scenario) ? '' : 'none';
+    closeButton.style.display = isGameMaster ? '' : 'none';
+    closeButton.textContent = 'Завершить событие';
     root.style.display = 'flex';
   };
+  window.closeCampEncounterOverlay = function() { if (overlay) overlay.style.display = 'none'; };
 })();
 </script>
 
@@ -13670,8 +13724,9 @@ window.dndTravelData = {"mainTable":[{"range":"1–2","result":"Неудачно
   };
   data.enemyGroupMap = Object.fromEntries(groupMap.entries());
   data.roadScenarioMap = Object.fromEntries((data.roadScenarios || []).map(item => [item.id, item]));
-  window.createDndTravelEvent = function(now) {
-    const mainRoll = int(100);
+  window.createDndTravelEvent = function(now, fixedMainRoll) {
+    const suppliedRoll = Number(fixedMainRoll);
+    const mainRoll = Number.isInteger(suppliedRoll) && suppliedRoll >= 1 && suppliedRoll <= 100 ? suppliedRoll : int(100);
     const event = { id: String(now || Date.now()) + '_' + Math.random().toString(36).slice(2, 9), mainRoll, createdAt: Number(now) || Date.now() };
     if (mainRoll <= 2) {
       const subRoll = int(100);
@@ -13711,7 +13766,10 @@ window.dndTravelData = {"mainTable":[{"range":"1–2","result":"Неудачно
     if (!item) return { ...event, kind: 'continue', title: 'Продолжение движения', description: 'Проверка не выявила происшествий.' };
     return { ...event, kind: 'good', title: item.name, subRoll, item };
   };
-  window.rerollDndTravelEvent = function(now) { return window.createDndTravelEvent(now); };
+  window.rerollDndTravelEvent = function(previousEvent, now) {
+    if (!previousEvent || !Number.isInteger(Number(previousEvent.mainRoll))) return null;
+    return window.createDndTravelEvent(now, Number(previousEvent.mainRoll));
+  };
 })();
 </script>
 <script id="dnd-travel-event-ui">
@@ -13754,7 +13812,7 @@ window.dndTravelData = {"mainTable":[{"range":"1–2","result":"Неудачно
     root.innerHTML = '<div id="dnd-travel-event-dialog" role="dialog" aria-modal="true" aria-labelledby="dnd-travel-event-title"><div id="dnd-travel-event-header"><h2 id="dnd-travel-event-title"></h2><div id="dnd-travel-event-meta"></div></div><div id="dnd-travel-event-body"></div><div id="dnd-travel-event-footer"><button type="button" id="dnd-travel-event-reroll">Перебросить</button><button type="button" class="primary" id="dnd-travel-event-action">Понятно</button></div></div>';
     document.body.appendChild(root);
     root.querySelector('#dnd-travel-event-action').addEventListener('click', async function() {
-      if (!isGM()) { window.closeDndTravelEventOverlay(); return; }
+      if (!isGM()) return;
       const state = window.partyPlaybackState;
       if (!state || !state.travelEvent) { window.closeDndTravelEventOverlay(); return; }
       const next = { ...state, travelEvent: null };
@@ -13779,7 +13837,7 @@ window.dndTravelData = {"mainTable":[{"range":"1–2","result":"Неудачно
       if (!isGM()) return;
       const state = window.partyPlaybackState;
       if (!state || !state.travelEvent || typeof window.createDndTravelEvent !== 'function') return;
-      const rerolled = window.createDndTravelEvent(window.getSynchronizedRouteNow ? window.getSynchronizedRouteNow() : Date.now());
+      const rerolled = window.rerollDndTravelEvent(state.travelEvent, window.getSynchronizedRouteNow ? window.getSynchronizedRouteNow() : Date.now());
       const next = { ...state, travelEvent: rerolled || null };
       window.partyPlaybackState = next;
       if (rerolled) window.showDndTravelEventResult(rerolled);
@@ -13885,7 +13943,8 @@ window.dndTravelData = {"mainTable":[{"range":"1–2","result":"Неудачно
       section(body, 'Проверка завершена');
       addLine(body, 'Результат', 'Ничего не произошло. Отряд остановился; после подтверждения ведущего движение продолжится.');
     }
-    action.textContent = gm ? 'Завершить событие' : 'Понятно';
+    action.textContent = 'Завершить событие';
+    action.style.display = gm ? '' : 'none';
     reroll.style.display = gm ? '' : 'none';
     el.style.display = 'flex';
   };
