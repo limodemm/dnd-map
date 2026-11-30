@@ -13390,24 +13390,10 @@ window.dndCampAttackScenarios = [{"id":"CA001","name":"Волчья стая у 
       #camp-encounter-dialog { width: min(560px, 100%); max-height: min(82vh, 760px); overflow: auto; box-sizing: border-box; padding: 20px; border: 2px solid #b99b62; border-radius: 12px; background: linear-gradient(160deg,#29221b,#171411); color: #eee2c8; box-shadow: 0 12px 40px #000d; font-family: Georgia,serif; }
       #camp-encounter-dialog h2 { margin: 0 0 12px; color: #e4c27b; font-size: 22px; text-align: center; }
       /* Компактное окно предназначено только для игроков; карточка мастера сохраняет прежний размер. */
-      #camp-encounter-dialog.player-notice { width: min(440px, calc(100vw - 28px)); max-width: 440px; max-height: none; overflow: visible; padding: 16px 22px 16px; }
-      #camp-encounter-dialog.player-notice h2 { margin: 0; font-size: 19px; line-height: 1.25; text-wrap: balance; }
+      #camp-encounter-dialog.player-notice { width: min(400px, calc(100vw - 28px)); max-width: 400px; max-height: none; overflow: visible; padding: 14px 18px 14px; }
+      #camp-encounter-dialog.player-notice h2 { margin: 0; font-size: 18px; line-height: 1.22; text-wrap: balance; }
       #camp-encounter-dialog.player-notice .camp-encounter-meta, #camp-encounter-dialog.player-notice .camp-encounter-body { display: none !important; }
-      #camp-encounter-dialog.player-notice .camp-encounter-close { display: block !important; min-width: 126px; margin: 10px auto 0; padding: 8px 20px; }
-      .camp-crossed-swords { display: none; width: 82px; height: 48px; margin: 5px auto 0; overflow: visible; opacity: .9; }
-      #camp-encounter-dialog.player-notice.has-attack .camp-crossed-swords { display: block; }
-      .camp-crossed-swords path, .camp-crossed-swords line { stroke: #f5f4ee; stroke-linecap: round; stroke-linejoin: round; }
-      .camp-crossed-swords .blade { stroke-width: 3.2; }
-      .camp-crossed-swords .blade-edge { stroke-width: .8; opacity: .55; }
-      .camp-crossed-swords .guard { stroke-width: 3; }
-      .camp-crossed-swords .grip { stroke-width: 3.5; }
-      .camp-crossed-swords .pommel { stroke-width: 2.8; }
-      .camp-sleep-z { display: none; width: 72px; height: 48px; margin: 4px auto 0; position: relative; color: #f5f4ee; font-family: Georgia,serif; font-weight: bold; line-height: 1; }
-      #camp-encounter-dialog.player-notice.has-sleep .camp-sleep-z { display: block; }
-      .camp-sleep-z span { position: absolute; text-shadow: 0 0 7px rgba(245,244,238,.18); }
-      .camp-sleep-z .sleep-big { font-size: 25px; left: 7px; top: 13px; opacity: .9; }
-      .camp-sleep-z .sleep-mid { font-size: 18px; left: 35px; top: 5px; opacity: .68; }
-      .camp-sleep-z .sleep-small { font-size: 12px; left: 55px; top: 0; opacity: .45; }
+      #camp-encounter-dialog.player-notice .camp-encounter-close { display: block !important; min-width: 108px; margin: 9px auto 0; padding: 7px 16px; font-size: 12px; }
       #camp-encounter-dialog .camp-encounter-meta { color: #cbbd9e; font-size: 13px; text-align: center; margin-bottom: 14px; }
       #camp-encounter-dialog .camp-encounter-group { border: 1px solid #695638; border-radius: 8px; padding: 12px; background: #100e0c88; }
       #camp-encounter-dialog .camp-encounter-group h3 { margin: 0 0 8px; color: #e8d2a4; font-size: 17px; }
@@ -13419,7 +13405,7 @@ window.dndCampAttackScenarios = [{"id":"CA001","name":"Волчья стая у 
     document.head.appendChild(style);
     overlay = document.createElement('div');
     overlay.id = 'camp-encounter-overlay';
-    overlay.innerHTML = '<div id="camp-encounter-dialog" role="dialog" aria-modal="true" aria-labelledby="camp-encounter-title"><h2 id="camp-encounter-title"></h2><svg class="camp-crossed-swords" viewBox="0 0 100 58" aria-hidden="true"><g fill="none"><path class="blade" d="M17 49 L76 8"/><path class="blade-edge" d="M20 47 L75 9"/><path class="blade" d="M83 49 L24 8"/><path class="blade-edge" d="M80 47 L25 9"/><path class="guard" d="M8 37 L25 54"/><path class="guard" d="M92 37 L75 54"/><path class="grip" d="M7 39 L16 48"/><path class="grip" d="M93 39 L84 48"/><path class="pommel" d="M4 36 L9 41"/><path class="pommel" d="M96 36 L91 41"/></g></svg><div class="camp-sleep-z" aria-hidden="true"><span class="sleep-big">Z</span><span class="sleep-mid">z</span><span class="sleep-small">z</span></div><div class="camp-encounter-meta"></div><div class="camp-encounter-body"></div><button type="button" class="camp-encounter-close">Понятно</button></div>' 
+    overlay.innerHTML = '<div id="camp-encounter-dialog" role="dialog" aria-modal="true" aria-labelledby="camp-encounter-title"><h2 id="camp-encounter-title"></h2><div class="camp-encounter-meta"></div><div class="camp-encounter-body"></div><button type="button" class="camp-encounter-close">Понятно</button></div>' 
     document.body.appendChild(overlay);
     overlay.querySelector('.camp-encounter-close').addEventListener('click', function() { overlay.style.display = 'none'; });
     overlay.addEventListener('click', function(event) { if (event.target === overlay) overlay.style.display = 'none'; });
