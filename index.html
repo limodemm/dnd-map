@@ -2100,10 +2100,14 @@ window.handleSettlementCityDoubleClick = function(latlng) {
     // состояние прибытия могло потерять специальные флаги, но маркер остался
     // внутри города. Для команды двойного клика этого достаточно.
     const markerPosition = partyMarker.getLatLng();
+    // Используем тот же расширенный кликабельный контур, что и одиночный
+    // клик по занятому городу. Это устраняет расхождение, когда меню города
+    // открывается, а двойной клик не распознаёт то же поселение.
     targetArea = (window.settlementAreas || []).find(area =>
-      Array.isArray(area.points) && area.points.length >= 3 &&
-      typeof window.pointInSettlement === "function" &&
-      window.pointInSettlement(markerPosition, area.points)
+      isPointInsideSettlementClickPolygon(
+        markerPosition,
+        getSettlementClickPolygon(area, 4)
+      )
     ) || null;
   }
 
@@ -11978,20 +11982,21 @@ map.on("zoomend", function() {
   // внутри которого отряд находится в данный момент. Ранее пройденные
   // поселения повторно не создаём.
   window.restoreStaticSettlementOutlinesAfterReload = function(state = null) {
-    if (!Array.isArray(routePoints) || routePoints.length < 2) {
-      window._restoreStaticSettlementOutlinesPending = true;
-      return;
-    }
     if (!window.settlementAreasLoaded) {
       window._restoreStaticSettlementOutlinesPending = true;
       return;
     }
 
     const movement = state || window.partyPlaybackState;
-    const distance = movement && typeof window.getPartyPlaybackDistance === "function"
+    const hasUsableRoute = Array.isArray(routePoints) && routePoints.length >= 2;
+    const distance = hasUsableRoute && movement && typeof window.getPartyPlaybackDistance === "function"
       ? window.getPartyPlaybackDistance(movement, window.getSynchronizedRouteNow())
       : Math.max(0, Number(partyPlaybackDistance) || 0);
-    const intervals = getRouteSettlementTransitIntervals(routePoints);
+    // Маршрут может быть пустым/сброшенным после лагеря или синхронизации,
+    // хотя отряд фактически остаётся в городе. В таком случае всё равно
+    // восстанавливаем контур по позиции жетона ниже.
+    const intervals = Array.isArray(routePoints) && routePoints.length >= 2
+      ? getRouteSettlementTransitIntervals(routePoints) : [];
     const currentInterval = intervals.find(interval => {
       const start = Math.max(0, Number(interval.start) || 0);
       const end = Math.max(start, Number(interval.end) || start);
@@ -13096,8 +13101,12 @@ map.on("zoomend", function() {
       if (typeof window.updateTerminalMarkerHideDistance === "function") {
         window.updateTerminalMarkerHideDistance();
       }
-      if (window._restoreStaticSettlementOutlinesPending &&
+      if ((window._restoreStaticSettlementOutlinesPending ||
+           (window.partyPlaybackState && window.partyPlaybackState.status === "paused")) &&
           typeof window.restoreStaticSettlementOutlinesAfterReload === "function") {
+        // Восстанавливаем контур и для уже загруженного состояния паузы:
+        // после лагерных/синхронизационных обновлений флаг pending мог потеряться,
+        // хотя жетон всё ещё находится внутри города.
         window.restoreStaticSettlementOutlinesAfterReload(window.partyPlaybackState);
       }
       refreshSettlementContourEditorOptions();
@@ -13390,10 +13399,10 @@ window.dndCampAttackScenarios = [{"id":"CA001","name":"Волчья стая у 
       #camp-encounter-dialog { width: min(560px, 100%); max-height: min(82vh, 760px); overflow: auto; box-sizing: border-box; padding: 20px; border: 2px solid #b99b62; border-radius: 12px; background: linear-gradient(160deg,#29221b,#171411); color: #eee2c8; box-shadow: 0 12px 40px #000d; font-family: Georgia,serif; }
       #camp-encounter-dialog h2 { margin: 0 0 12px; color: #e4c27b; font-size: 22px; text-align: center; }
       /* Компактное окно предназначено только для игроков; карточка мастера сохраняет прежний размер. */
-      #camp-encounter-dialog.player-notice { width: min(400px, calc(100vw - 28px)); max-width: 400px; max-height: none; overflow: visible; padding: 14px 18px 14px; }
+      #camp-encounter-dialog.player-notice { width: min(380px, calc(100vw - 32px)); max-width: 380px; max-height: none; overflow: visible; padding: 16px 18px 16px; }
       #camp-encounter-dialog.player-notice h2 { margin: 0; font-size: 18px; line-height: 1.22; text-wrap: balance; }
       #camp-encounter-dialog.player-notice .camp-encounter-meta, #camp-encounter-dialog.player-notice .camp-encounter-body { display: none !important; }
-      #camp-encounter-dialog.player-notice .camp-encounter-close { display: block !important; min-width: 108px; margin: 9px auto 0; padding: 7px 16px; font-size: 12px; }
+      #camp-encounter-dialog.player-notice .camp-encounter-close { display: block !important; min-width: 108px; margin: 20px auto 0; padding: 7px 16px; font-size: 12px; }
       #camp-encounter-dialog .camp-encounter-meta { color: #cbbd9e; font-size: 13px; text-align: center; margin-bottom: 14px; }
       #camp-encounter-dialog .camp-encounter-group { border: 1px solid #695638; border-radius: 8px; padding: 12px; background: #100e0c88; }
       #camp-encounter-dialog .camp-encounter-group h3 { margin: 0 0 8px; color: #e8d2a4; font-size: 17px; }
