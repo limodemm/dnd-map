@@ -1528,7 +1528,10 @@ document.addEventListener("keydown", function(e) {
   window.routeIntermediateSettlementUndoSnapshots = [];
 
 // UID ведущего. Используется только для разграничения прав.
-  const GAME_MASTER_UID = "qxdgnWhXmQeqHTLPMI3q8EK60Fi2";
+  const GAME_MASTER_UIDS = [
+    "qxdgnWhXmQeqHTLPMI3q8EK60Fi2", // ПК
+    "Aw1ZpgzM3yQohnAPqGSY2moXc1z1"  // Телефон
+  ];
 
 // =====================================
   // СИСТЕМА ОБЩЕГО МАРКЕРА ОТРЯДА
@@ -1848,7 +1851,7 @@ let partyIcon = createPartyIcon();
 
       // Если отряда ещё нет, начальную позицию создаёт только ведущий.
       // Игроки не должны перезаписывать положение отряда при открытии карты.
-      if (!snapshot.exists() && window.dndFirebase.uid === GAME_MASTER_UID) {
+      if (!snapshot.exists() && GAME_MASTER_UIDS.includes(window.dndFirebase.uid)) {
         await set(partyRef, {
           lat: partyStartPosition.lat,
           lng: partyStartPosition.lng
@@ -13486,35 +13489,7 @@ map.on("zoomend", function() {
     if (user) {
       window.dndFirebase.uid = user.uid;
       window.dndFirebase.ready = true;
-      window.dndFirebase.isGameMaster = user.uid === GAME_MASTER_UID;
-
-      // Временная диагностика: показываем UID только при открытии страницы
-      // с параметром ?showDeviceUid=1. На права и данные игры не влияет.
-      if (new URLSearchParams(window.location.search).get("showDeviceUid") === "1") {
-        let uidPanel = document.getElementById("device-uid-diagnostic");
-        if (!uidPanel) {
-          uidPanel = document.createElement("div");
-          uidPanel.id = "device-uid-diagnostic";
-          uidPanel.style.cssText = "position:fixed;left:12px;bottom:52px;z-index:100000;max-width:calc(100vw - 24px);padding:12px;background:#211d18;color:#e4d8c0;border:1px solid #c0a06a;border-radius:5px;font:13px Georgia,serif;box-shadow:0 4px 16px #000;overflow-wrap:anywhere;";
-          const heading = document.createElement("div");
-          heading.textContent = "UID этого устройства (временная диагностика)";
-          heading.style.cssText = "color:#e2c58f;margin-bottom:7px;font-weight:bold;";
-          const value = document.createElement("div");
-          value.id = "device-uid-diagnostic-value";
-          value.style.cssText = "user-select:text;-webkit-user-select:text;margin-bottom:8px;";
-          const copy = document.createElement("button");
-          copy.type = "button";
-          copy.textContent = "Копировать UID";
-          copy.style.cssText = "padding:6px 9px;background:#514332;color:#fff;border:1px solid #92764e;border-radius:3px;";
-          copy.addEventListener("click", async function() {
-            try { await navigator.clipboard.writeText(user.uid); copy.textContent = "Скопировано"; }
-            catch (error) { window.prompt("Скопируйте UID устройства:", user.uid); }
-          });
-          uidPanel.append(heading, value, copy);
-          document.body.appendChild(uidPanel);
-        }
-        document.getElementById("device-uid-diagnostic-value").textContent = user.uid;
-      }
+      window.dndFirebase.isGameMaster = GAME_MASTER_UIDS.includes(user.uid);
 
       status.textContent = window.dndFirebase.isGameMaster
         ? "Firebase: ведущий авторизован"
