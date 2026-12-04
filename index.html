@@ -1637,6 +1637,7 @@ let partyIcon = createPartyIcon();
         id: String(now) + "_" + window.dndFirebase.uid,
         action,
         ...(action === "camp" ? { campSafety: campSafety === "safe" ? "safe" : "unsafe" } : {}),
+        movementSnapshot: arguments.length > 2 && arguments[2] ? arguments[2] : null,
         status: "pending",
         createdAt: now,
         createdBy: window.dndFirebase.uid
@@ -2328,6 +2329,7 @@ let partyActionConfirmationOverlay = null;
 let partyActionConfirmationId = null;
 let partyActionConfirmationType = null;
 let partyActionConfirmationSafety = "unsafe";
+let partyActionConfirmationMovementSnapshot = null;
 let partyActionConfirmationSubmitting = false;
 let partyActionConfirmationExpiryTimer = null;
 
@@ -2454,7 +2456,7 @@ function ensurePartyActionConfirmationDialog() {
         }
         const accepted = await window.resolvePartyActionConfirmation(requestId, answer);
         if (accepted && answer === "yes") {
-          await performPartyRest(actionType, partyActionConfirmationSafety);
+          await performPartyRest(actionType, partyActionConfirmationSafety, partyActionConfirmationMovementSnapshot);
         }
       } catch (error) {
         console.error("Не удалось обработать подтверждение отдыха:", error);
@@ -2475,6 +2477,7 @@ function closePartyActionConfirmation() {
   if (partyActionConfirmationOverlay) partyActionConfirmationOverlay.style.display = "none";
   partyActionConfirmationId = null;
   partyActionConfirmationType = null;
+  partyActionConfirmationMovementSnapshot = null;
   partyActionConfirmationSubmitting = false;
   if (partyActionConfirmationOverlay) {
     partyActionConfirmationOverlay.querySelectorAll("button").forEach(button => { button.disabled = false; });
@@ -2502,6 +2505,8 @@ window.applyPartyActionConfirmation = function(confirmation) {
   partyActionConfirmationId = String(confirmation.id);
   partyActionConfirmationType = confirmation.action;
   partyActionConfirmationSafety = confirmation.campSafety === "safe" ? "safe" : "unsafe";
+  partyActionConfirmationMovementSnapshot = confirmation.movementSnapshot &&
+    typeof confirmation.movementSnapshot === "object" ? confirmation.movementSnapshot : null;
   const message = overlay.querySelector("#party-action-confirmation-text");
   const hoursInput = overlay.querySelector("#party-action-confirmation-hours");
   if (hoursInput) hoursInput.style.display = "none";
@@ -2525,8 +2530,21 @@ async function requestPartyActionConfirmation(action) {
   }
   const safetySlider = routeLaunchPanel && routeLaunchPanel.querySelector("#route-party-camp-safety-slider");
   const campSafety = safetySlider && safetySlider.value === "1" ? "safe" : "unsafe";
+  const state = window.partyPlaybackState || {};
+  const movementSnapshot = state.status === "paused" ? {
+    startDistance: Math.max(0, Number(state.startDistance) || 0),
+    worldTimeHours: window.getPartyGameTimeHours(state),
+    travelElapsedHours: window.getPartyTravelElapsedHours(state),
+    campHoursElapsed: Math.max(0, Number(state.campHoursElapsed) || 0),
+    restResetDistances: routeRestResetDistances.slice(),
+    restElapsedCarryUnits: Math.max(0, Number(routeRestElapsedCarryUnits) || 0),
+    forcedSegments: routeForcedSegments.map(segment => ({ ...segment })),
+    forcedMarchStartDistance: Math.max(0, Number(routeForcedMarchStartDistance) || 0),
+    forcedMarchStartUnits: Math.max(0, Number(routeForcedMarchStartUnits) || 0),
+    forcedMarchEpochStartDistance: Math.max(0, Number(routeForcedMarchEpochStartDistance) || 0)
+  } : null;
   try {
-    await window.publishPartyActionConfirmation(action, campSafety);
+    await window.publishPartyActionConfirmation(action, campSafety, movementSnapshot);
   } catch (error) {
     console.error("Не удалось запросить подтверждение отдыха:", error);
   }
@@ -2587,9 +2605,37 @@ async function performPartyElapsedTime(hours) {
   }
 }
 
-async function performPartyRest(action, campSafety = "unsafe") {
-  const state = window.partyPlaybackState;
-  if (!state || state.status !== "paused" || !["camp", "fire"].includes(action)) return;
+async function performPartyRest(action, campSafety = "unsafe", movementSnapshot = null) {
+  let state = window.partyPlaybackState;
+  if (!state || (state.status !== "paused" && !movementSnapshot) || !["camp", "fire"].includes(action)) return;
+  // Запрос палатки несёт снимок позиции и дневных границ именно того
+  // момента, когда игрок нажал кнопку. Это исключает гонку между записью
+  // паузы и отдельной записью запроса отдыха в Firebase.
+  if (movementSnapshot && Number.isFinite(Number(movementSnapshot.startDistance))) {
+    state = {
+      ...state,
+      status: "paused",
+      startedAt: null,
+      startDistance: Math.max(0, Number(movementSnapshot.startDistance) || 0),
+      worldTimeHours: Number(movementSnapshot.worldTimeHours) || Number(state.worldTimeHours) || 0,
+      travelElapsedHours: Number(movementSnapshot.travelElapsedHours) || 0,
+      campHoursElapsed: Math.max(0, Number(movementSnapshot.campHoursElapsed) || 0)
+    };
+    if (Array.isArray(movementSnapshot.restResetDistances)) {
+      routeRestResetDistances = movementSnapshot.restResetDistances
+        .map(Number).filter(distance => Number.isFinite(distance) && distance > 0.001).sort((a,b) => a-b);
+    }
+    if (Number.isFinite(Number(movementSnapshot.restElapsedCarryUnits))) {
+      routeRestElapsedCarryUnits = Math.max(0, Math.min(0.999999, Number(movementSnapshot.restElapsedCarryUnits) || 0));
+    }
+    if (Array.isArray(movementSnapshot.forcedSegments)) {
+      routeForcedSegments = movementSnapshot.forcedSegments.map(segment => ({ ...segment }));
+    }
+    if (Number.isFinite(Number(movementSnapshot.forcedMarchStartDistance))) routeForcedMarchStartDistance = Math.max(0, Number(movementSnapshot.forcedMarchStartDistance) || 0);
+    if (Number.isFinite(Number(movementSnapshot.forcedMarchStartUnits))) routeForcedMarchStartUnits = Math.max(0, Number(movementSnapshot.forcedMarchStartUnits) || 0);
+    if (Number.isFinite(Number(movementSnapshot.forcedMarchEpochStartDistance))) routeForcedMarchEpochStartDistance = Math.max(0, Number(movementSnapshot.forcedMarchEpochStartDistance) || 0);
+    window.partyPlaybackState = state;
+  }
   const hours = action === "camp" ? 8 : 1;
   const currentDistance = Math.max(0, Number(state.startDistance) || 0);
   let campEncounter = null;
@@ -2636,15 +2682,14 @@ async function performPartyRest(action, campSafety = "unsafe") {
     // Полноценный лагерь начинает новый игровой день в точке отряда.
     // Нулевая дистанция тоже является полноценной точкой сброса: это важно
     // после входа в редактор, где уже пройденная геометрия обрезана до маркера.
+    routeRestResetDistances = routeRestResetDistances
+      .filter(distance => Math.abs(distance - currentDistance) > 0.02);
     if (currentDistance > 0.001) {
-      routeRestResetDistances = routeRestResetDistances
-        .filter(distance => Math.abs(distance - currentDistance) > 0.02);
       routeRestResetDistances.push(currentDistance);
       routeRestResetDistances.sort((a, b) => a - b);
-    } else {
-      // При нулевой точке отсчёта сбрасываем сохранённый carry-in.
-      routeRestElapsedCarryUnits = 0;
     }
+    // В любой точке маршрута новый лагерь обнуляет накопленный carry-in.
+    routeRestElapsedCarryUnits = 0;
 
     const routeLength = getRouteTravelLength(routePoints);
 
@@ -3953,6 +3998,22 @@ function createRouteLaunchPanel() {
         typeof window.clearRouteDestinationSettlementTrace === "function") {
       window.clearRouteDestinationSettlementTrace(pendingExitId);
     }
+    const pausedState = {
+      ...state,
+      status: "paused",
+      startDistance: distance,
+      startedAt: null,
+      campRequired: false,
+      intermediateSettlementReached: false,
+      intermediateSettlementId: null,
+      intermediateSettlementExitPendingId: hasPendingExit ? pendingExitId : null,
+      intermediateSettlementExitDistance: hasPendingExit ? pendingExitDistance : null,
+      worldTimeHours: window.getPartyGameTimeHours(state),
+      travelElapsedHours: window.getPartyTravelElapsedHours(state),
+      restResetDistances: routeRestResetDistances.slice()
+    };
+    window.partyPlaybackState = pausedState;
+    if (typeof window.applyPartyPlaybackState === "function") window.applyPartyPlaybackState(pausedState);
     try {
       await window.publishPartyPlaybackState({
         status: "paused",
