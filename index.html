@@ -2432,6 +2432,13 @@ function ensurePartyActionConfirmationDialog() {
       const requestId = partyActionConfirmationId;
       const actionType = partyActionConfirmationType;
       const answer = button.dataset.answer;
+      // Firebase может прислать resolved-снимок до завершения await ниже.
+      // applyPartyActionConfirmation() тогда вызовет closePartyActionConfirmation()
+      // и очистит общие переменные. Сохраняем данные подтверждения локально,
+      // чтобы отдых не потерял movementSnapshot из-за этой гонки.
+      const actionSafety = partyActionConfirmationSafety;
+      const actionMovementSnapshot = partyActionConfirmationMovementSnapshot
+        ? JSON.parse(JSON.stringify(partyActionConfirmationMovementSnapshot)) : null;
       partyActionConfirmationSubmitting = true;
       overlay.querySelectorAll("button").forEach(item => { item.disabled = true; });
       try {
@@ -2456,7 +2463,7 @@ function ensurePartyActionConfirmationDialog() {
         }
         const accepted = await window.resolvePartyActionConfirmation(requestId, answer);
         if (accepted && answer === "yes") {
-          await performPartyRest(actionType, partyActionConfirmationSafety, partyActionConfirmationMovementSnapshot);
+          await performPartyRest(actionType, actionSafety, actionMovementSnapshot);
         }
       } catch (error) {
         console.error("Не удалось обработать подтверждение отдыха:", error);
