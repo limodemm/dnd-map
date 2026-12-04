@@ -13795,15 +13795,32 @@ window.dndLootData = {"bands":["0–4","5–10","11–16","17+"],"individual":[{
       if (!window.dndFirebase || !window.dndFirebase.isGameMaster) return;
       overlay.style.display = 'none';
       const state = window.partyPlaybackState || {};
-      const next = { ...state, campEncounter: null };
+      // Событие нападения появляется только после фиксации восьмичасового
+      // лагеря. Его завершение не должно возвращать отряд в состояние
+      // обязательного привала: отдых уже состоялся, даже если был бой.
+      const next = {
+        ...state,
+        status: 'paused',
+        startedAt: null,
+        campRequired: false,
+        campEncounter: null,
+        restResetDistances: Array.isArray(state.restResetDistances)
+          ? state.restResetDistances.slice() : []
+      };
       window.partyPlaybackState = next;
+      // Сразу обновляем локальный интерфейс и отметки дневного прогресса,
+      // не полагаясь только на обратный Firebase-снимок.
+      if (typeof window.applyPartyPlaybackState === 'function') {
+        window.applyPartyPlaybackState(next);
+      }
+      if (typeof window.updateRouteLine === 'function') window.updateRouteLine(null);
       try {
         if (typeof window.publishPartyPlaybackState === 'function') await window.publishPartyPlaybackState({
-          status: next.status || 'paused', startDistance: Math.max(0, Number(next.startDistance) || 0),
-          startedAt: next.startedAt || null, routeStartedAt: Number(next.routeStartedAt || window.routePlaybackRouteStartedAt) || null,
-          campRequired: Boolean(next.campRequired), campHoursElapsed: Math.max(0, Number(next.campHoursElapsed) || 0),
+          status: 'paused', startDistance: Math.max(0, Number(next.startDistance) || 0),
+          startedAt: null, routeStartedAt: Number(next.routeStartedAt || window.routePlaybackRouteStartedAt) || null,
+          campRequired: false, campHoursElapsed: Math.max(0, Number(next.campHoursElapsed) || 0),
           worldTimeHours: Number(next.worldTimeHours) || 0, campEncounter: null,
-          restResetDistances: Array.isArray(next.restResetDistances) ? next.restResetDistances : []
+          restResetDistances: next.restResetDistances
         });
       } catch (error) { console.error('Не удалось закрыть событие долгого отдыха:', error); }
     });
