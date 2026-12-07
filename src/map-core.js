@@ -58,9 +58,12 @@ var map = L.map('map', {
   crs: L.CRS.Simple,
   minZoom: -16,
   maxZoom: mapNativeZoom,
+  // Масштаб пальцами остаётся непрерывным, а кнопки и колесо
+  // имеют собственную, более высокую чувствительность.
   zoomSnap: 0,
-  zoomDelta: 0.25,
-  wheelPxPerZoomLevel: 120,
+  zoomDelta: 1,
+  wheelPxPerZoomLevel: 35,
+  wheelDebounceTime: 55,
   trackResize: false,
   maxBounds: bounds,
   maxBoundsViscosity: 1.0,
@@ -168,12 +171,18 @@ if (window.visualViewport) {
   };
 
   const syncClip = function(immediate = false) {
-    if (clipFrame) cancelAnimationFrame(clipFrame);
-    clipFrame = 0;
-    if (immediate) applyClip();
-    else clipFrame = requestAnimationFrame(function() {
+    if (immediate) {
+      if (clipFrame) cancelAnimationFrame(clipFrame);
       clipFrame = 0;
       applyClip();
+      return;
+    }
+    // Не пересоздаём запрос кадра на каждое событие move/zoom.
+    // Пока анимация отслеживается, её собственный цикл обновляет обрезку.
+    if (clipFrame || trackingFrame) return;
+    clipFrame = requestAnimationFrame(function() {
+      clipFrame = 0;
+      if (!trackingFrame) applyClip();
     });
   };
 
