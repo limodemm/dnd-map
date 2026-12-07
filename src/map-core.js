@@ -70,8 +70,51 @@ var map = L.map('map', {
   attributionControl: false,
 });
 
+// V58: a lightweight overview stays underneath the visible detail tiles.
+var mapTilesRoot = 'assets/map-tiles-v1';
 var imageUrl = 'map.jpg';
-var overlay = L.imageOverlay(imageUrl, bounds).addTo(map);
+var mapUsesOriginal = false;
+var overlay = L.imageOverlay(mapTilesRoot + '/overview.webp', bounds, {
+  pane: 'tilePane', zIndex: 1, interactive: false
+});
+var mapDetailLayer = null;
+
+function addMapDetailTiles() {
+  if (mapDetailLayer || mapUsesOriginal) return;
+  // High-density displays fetch one finer level where available. At native
+  // resolution both modes use exactly the same original 512px tile pixels.
+  var retina = window.devicePixelRatio >= 1.5;
+  var offset = retina ? 1 : 0;
+  var DetailLayer = L.TileLayer.extend({
+    getTileUrl: function(coords) {
+      return mapTilesRoot + '/' + (coords.z + offset) + '/' +
+        coords.x + '_' + (-coords.y - 1) + '.webp';
+    }
+  });
+  mapDetailLayer = new DetailLayer('', {
+    tileSize: retina ? 256 : 512,
+    minZoom: -2 - offset,
+    maxZoom: mapNativeZoom,
+    minNativeZoom: -2 - offset,
+    maxNativeZoom: -offset,
+    bounds: L.latLngBounds(bounds),
+    noWrap: true,
+    keepBuffer: 1,
+    updateWhenIdle: true,
+    updateWhenZooming: false,
+    zIndex: 2,
+    attribution: ''
+  }).addTo(map);
+}
+
+overlay.on('load', addMapDetailTiles);
+overlay.on('error', function() {
+  // Safe fallback for deployments in which generated tiles are not present.
+  if (mapUsesOriginal) return;
+  mapUsesOriginal = true;
+  overlay.setUrl(imageUrl);
+});
+overlay.addTo(map);
 var mapOverviewZoom = getMapOverviewZoom(map.getSize());
 if (mapOverviewZoom !== null) map.setMinZoom(mapOverviewZoom);
 map.setView(L.latLngBounds(bounds).getCenter(), mapOverviewZoom === null ? -16 : mapOverviewZoom, { animate: false });
