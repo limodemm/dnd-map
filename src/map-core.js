@@ -422,6 +422,9 @@ if (window.visualViewport) {
   });
   map.whenReady(function() { syncClip(true); });
   window.addEventListener("resize", function() { syncClip(false); }, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", function() { syncClip(false); }, {passive:true});
+  }
 })();
 
 map.on('popupclose', function() {

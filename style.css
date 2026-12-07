@@ -8,11 +8,11 @@ html {
 body {
   margin: 0;
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
+  top: var(--app-viewport-top, 0px);
+  left: var(--app-viewport-left, 0px);
+  width: var(--app-viewport-width, 100%);
   height: 100vh;
-  height: 100dvh;
+  height: var(--app-viewport-height, 100dvh);
   min-height: 0;
   overflow: hidden;
   overscroll-behavior: none;
@@ -63,13 +63,19 @@ body {
 }
 
 #map-wrapper {
-  height: 90%;
-  width: 90%;
+  /* The 13px external frame must fit even on a short landscape viewport. */
   margin: 0;
   position: absolute;
-  top: 5%;
-  left: 5%;
+  inset: max(5%, calc(17px + env(safe-area-inset-top, 0px)))
+         max(5%, calc(17px + env(safe-area-inset-right, 0px)))
+         max(5%, calc(17px + env(safe-area-inset-bottom, 0px)))
+         max(5%, calc(17px + env(safe-area-inset-left, 0px)));
   z-index: 0;
+}
+@media (pointer: coarse) and (max-height: 600px) {
+  #map-wrapper {
+    bottom: max(5%, calc(23px + env(safe-area-inset-bottom, 0px)));
+  }
 }
 
 #map::after {
