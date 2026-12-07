@@ -1,5 +1,5 @@
-/* V60.2 — hand-painted trial, independent centered images and panel trim.
-   CSS only: preserve the eight existing controls, their hitboxes and events. */
+/* V60.3 — raster hand-drawn controls. The original drawing, including each
+   button's frame, is rendered in a square. Do not change the hitboxes/layout. */
 body .leaflet-control-zoom.leaflet-bar {
   border-color: transparent !important;
   background: transparent !important;
@@ -8,98 +8,95 @@ body .leaflet-control-zoom.leaflet-bar {
 body .leaflet-control-zoom.leaflet-bar > a,
 body #party-route-launch-panel .launch-actions > button {
   position: relative;
-  background: #1a1713 url('assets/ui/v60-2/button-frame.svg') center / 100% 100% no-repeat !important;
+  background: transparent !important;
   border-color: transparent !important;
   border-radius: 4px !important;
-  box-shadow: 0 2px 3px #0009 !important;
-  color: #dec395 !important;
+  box-shadow: none !important;
   font-size: 0 !important;
   text-shadow: none !important;
-  transition: filter .12s ease, box-shadow .12s ease;
+  transition: filter .12s ease;
 }
 body #party-route-launch-panel .launch-actions > button > svg {
   display: none !important;
 }
-/* Independent square icons: no sprite coordinates or percentage-size mismatch. */
 body .leaflet-control-zoom.leaflet-bar > a::before,
 body #party-route-launch-panel .launch-actions > button::before {
   content: "";
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 26px;
-  height: 26px;
-  background: var(--painted-icon) center / contain no-repeat;
+  width: 40px;
+  height: 40px;
+  background-image: url('assets/ui/v60-3/graphite-buttons.webp');
+  background-size: 400% 200%;
+  background-position: var(--painted-x,0%) var(--painted-y,0%);
+  background-repeat: no-repeat;
   pointer-events: none;
+  filter: drop-shadow(0 1px 1px #0009);
 }
-body .leaflet-control-zoom.leaflet-bar > a::before {
-  width: 19px;
-  height: 19px;
-}
+body .leaflet-control-zoom.leaflet-bar > a::before { width: 30px; height: 30px; }
 @media (max-width: 480px) {
-  body #party-route-launch-panel .launch-actions > button::before {
-    width: 24px;
-    height: 24px;
-  }
+  body #party-route-launch-panel .launch-actions > button::before { width: 37px; height: 37px; }
 }
-body .leaflet-control-zoom .leaflet-control-zoom-in { --painted-icon: url('assets/ui/v60-2/plus.svg'); }
-body .leaflet-control-zoom .leaflet-control-zoom-out { --painted-icon: url('assets/ui/v60-2/minus.svg'); }
-body #route-party-pause { --painted-icon: url('assets/ui/v60-2/pause.svg'); }
-body #route-party-play { --painted-icon: url('assets/ui/v60-2/play.svg'); }
-body #route-party-edit { --painted-icon: url('assets/ui/v60-2/edit.svg'); }
-body #route-party-camp { --painted-icon: url('assets/ui/v60-2/camp.svg'); }
-body #route-party-short-rest { --painted-icon: url('assets/ui/v60-2/rest.svg'); }
-body #route-party-elapsed-time { --painted-icon: url('assets/ui/v60-2/time.svg'); }
+body .leaflet-control-zoom .leaflet-control-zoom-in { --painted-x: 0%; --painted-y: 0%; }
+body .leaflet-control-zoom .leaflet-control-zoom-out { --painted-x: 33.333333%; --painted-y: 0%; }
+body #route-party-pause { --painted-x: 66.666667%; --painted-y: 0%; }
+body #route-party-play { --painted-x: 100%; --painted-y: 0%; }
+body #route-party-edit { --painted-x: 0%; --painted-y: 100%; }
+body #route-party-camp { --painted-x: 33.333333%; --painted-y: 100%; }
+body #route-party-short-rest { --painted-x: 66.666667%; --painted-y: 100%; }
+body #route-party-elapsed-time { --painted-x: 100%; --painted-y: 100%; }
 @media (hover: hover) {
   body .leaflet-control-zoom.leaflet-bar > a:hover:not(.leaflet-disabled),
   body #party-route-launch-panel .launch-actions > button:hover:not(:disabled) {
-    background: #1a1713 url('assets/ui/v60-2/button-frame.svg') center / 100% 100% no-repeat !important;
-    filter: brightness(1.19);
-    box-shadow: 0 0 6px #b58c534f, 0 2px 3px #0009 !important;
+    background: transparent !important;
+    filter: brightness(1.16);
   }
 }
 body .leaflet-control-zoom.leaflet-bar > a:focus-visible,
 body #party-route-launch-panel .launch-actions > button:focus-visible {
-  outline: 2px solid #e6c891 !important;
+  outline: 2px solid #d6bd93 !important;
   outline-offset: 2px;
 }
 body .leaflet-control-zoom.leaflet-bar > a.leaflet-disabled,
 body #party-route-launch-panel .launch-actions > button:disabled:not(.active) {
-  filter: grayscale(.55) brightness(.78);
+  filter: grayscale(.48) brightness(.8);
   opacity: .48;
   box-shadow: none !important;
 }
 body #party-route-launch-panel .launch-actions > button.active,
 body #party-route-launch-panel .launch-actions > button.active:disabled {
   opacity: 1;
-  filter: brightness(1.22) saturate(1.15);
-  box-shadow: 0 0 0 1px #b99a61, 0 0 7px #caa05a65 !important;
+  filter: brightness(1.2);
+  box-shadow: none !important;
+}
+body #party-route-launch-panel .launch-actions > button.active::before {
+  filter: drop-shadow(0 0 2px #e0c296) drop-shadow(0 0 3px #a37c46a0);
 }
 body .leaflet-control-zoom.leaflet-bar > a:active:not(.leaflet-disabled),
 body #party-route-launch-panel .launch-actions > button:active:not(:disabled) {
   filter: brightness(.9);
 }
-
-/* Paint only the panel perimeter. The existing fixed/grid layout and pace
-   artwork remain intact. Absolute decoration does not consume any space. */
+/* Nine-slice raster frame: drawn corners stay proportional on both panels.
+   No layout changes; the transparent center does not obstruct the controls. */
 body #party-route-launch-panel,
 body #party-route-panel {
-  background: linear-gradient(140deg, #332c22, #201c17 48%, #171511) !important;
-  border-color: #675037 !important;
-  border-radius: 5px !important;
-  box-shadow: 0 6px 20px #000b, inset 0 0 0 3px #15110d !important;
+  background: linear-gradient(140deg, #332c25, #26221d 55%, #1c1916) !important;
+  border-color: #514133 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 6px 20px #000b, inset 0 0 0 3px #171310 !important;
 }
 body #party-route-launch-panel::after,
 body #party-route-panel::after {
   content: "";
   position: absolute;
-  inset: 0;
-  border: 9px solid transparent;
-  border-image: url('assets/ui/v60-2/panel-frame.svg') 28 / 9px stretch;
+  inset: -1px;
+  border: 12px solid transparent;
+  border-image: url('assets/ui/v60-3/graphite-panel-frame.webp') 20 / 12px stretch;
   pointer-events: none;
   z-index: 1;
 }
 body #party-route-launch-panel .launch-heading,
 body #party-route-panel .route-heading {
-  border-bottom-color: #84633d80 !important;
+  border-bottom-color: #8c765744 !important;
 }
