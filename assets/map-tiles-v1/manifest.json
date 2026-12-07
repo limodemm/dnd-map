@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "sourceSha256": "5ccbc8c438e71ded18469e25ee4aca8b0d7723a98024ed72fe2f9cfbf6506af8",
+  "width": 7016,
+  "height": 4960,
+  "tileSize": 512,
+  "overviewBytes": 562756,
+  "levels": {
+    "-2": {
+      "columns": 4,
+      "rows": 3,
+      "bytes": 2206518
+    },
+    "-1": {
+      "columns": 7,
+      "rows": 5,
+      "bytes": 8475866
+    },
+    "0": {
+      "columns": 14,
+      "rows": 10,
+      "bytes": 29103964
+    }
+  }
+}
