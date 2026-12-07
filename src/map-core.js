@@ -62,8 +62,8 @@ var map = L.map('map', {
   // имеют собственную, более высокую чувствительность.
   zoomSnap: 0,
   zoomDelta: 1,
-  wheelPxPerZoomLevel: 35,
-  wheelDebounceTime: 55,
+  zoomControl: false,
+  scrollWheelZoom: false,
   trackResize: false,
   maxBounds: bounds,
   maxBoundsViscosity: 1.0,
@@ -81,9 +81,44 @@ var overlay = L.imageOverlay(mapTilesRoot + '/overview.webp', bounds, {
 var mapTileLayers = [];
 var mapDetailLayer = null;
 
+// Cache only the versioned static map graphics, never Firebase or application code.
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('./map-tile-cache-sw.js', {scope:'./'})
+    .catch(function(error) { console.warn('Map tile cache unavailable:', error); });
+}
+
 function addMapDetailTiles() {
   if (mapTileLayers.length || mapUsesOriginal) return;
   var retina = window.devicePixelRatio >= 1.5;
+  var connection = navigator.connection;
+  var limited = Boolean(connection && (connection.saveData ||
+    /^(slow-2g|2g)$/.test(connection.effectiveType || ''))) ||
+    Boolean(navigator.deviceMemory && navigator.deviceMemory <= 2);
+  var lastCenter = map.project(map.getCenter(), 0);
+  var lastMove = performance.now();
+  var ahead = L.point(0,0);
+  var zooming = false;
+  function resetAhead() {
+    ahead = L.point(0,0);
+    lastCenter = map.project(map.getCenter(), 0);
+    lastMove = performance.now();
+  }
+  map.on('zoomstart', function() { zooming = true; resetAhead(); });
+  map.on('zoomend', function() { zooming = false; resetAhead(); });
+  map.on('moveend', resetAhead);
+  map.on('move', function() {
+    if (zooming || limited) return;
+    var current = map.project(map.getCenter(), 0);
+    var now = performance.now(), elapsed = Math.max(1, now-lastMove);
+    var delta = current.subtract(lastCenter).multiplyBy(map.getZoomScale(map.getZoom(),0));
+    if (elapsed > 350) { resetAhead(); return; }
+    if (Math.abs(delta.x)+Math.abs(delta.y) >= 4) {
+      ahead = L.point(Math.abs(delta.x)/elapsed > 0.18 ? Math.sign(delta.x) : 0,
+        Math.abs(delta.y)/elapsed > 0.18 ? Math.sign(delta.y) : 0);
+      lastCenter = current;
+      lastMove = now;
+    }
+  });
 
   var BufferedMapLayer = L.TileLayer.extend({
     getTileUrl: function(coords) {
@@ -95,7 +130,10 @@ function addMapDetailTiles() {
     _getTiledPixelBounds: function(center) {
       var pixelBounds = L.GridLayer.prototype._getTiledPixelBounds.call(this, center);
       var padding = this.getTileSize();
-      return L.bounds(pixelBounds.min.subtract(padding), pixelBounds.max.add(padding));
+      var forwardMin = L.point(ahead.x < 0 ? padding.x : 0, ahead.y < 0 ? padding.y : 0);
+      var forwardMax = L.point(ahead.x > 0 ? padding.x : 0, ahead.y > 0 ? padding.y : 0);
+      return L.bounds(pixelBounds.min.subtract(padding).subtract(forwardMin),
+        pixelBounds.max.add(padding).add(forwardMax));
     }
   });
 
@@ -111,10 +149,10 @@ function addMapDetailTiles() {
       maxNativeZoom: nativeZoom,
       bounds: L.latLngBounds(bounds),
       noWrap: true,
-      keepBuffer: preload ? 2 : 1,
+      keepBuffer: preload && !limited ? 2 : 1,
       updateWhenIdle: false,
       updateWhenZooming: true,
-      updateInterval: 80,
+      updateInterval: limited ? 120 : 80,
       className: 'dnd-map-detail',
       zIndex: zIndex,
       attribution: ''
@@ -144,6 +182,7 @@ var mapOverviewZoom = getMapOverviewZoom(map.getSize());
 if (mapOverviewZoom !== null) map.setMinZoom(mapOverviewZoom);
 map.setView(L.latLngBounds(bounds).getCenter(), mapOverviewZoom === null ? -16 : mapOverviewZoom, { animate: false });
 addMapDetailTiles();
+DndMapZoom.install(map, L);
 
 function isMapOverview() {
   return map.getZoom() <= map.getMinZoom() + mapOverviewEpsilon;
