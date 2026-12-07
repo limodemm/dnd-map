@@ -115,7 +115,7 @@ function getPartyIconSize() {
   const maxZoom = map.getMaxZoom();
   const zoom = map.getZoom();
 
-  const progress = (zoom - minZoom) / (maxZoom - minZoom);
+  const progress = maxZoom > minZoom ? (zoom - minZoom) / (maxZoom - minZoom) : 0;
 
   if (progress <= 1 / 3) return 31;
   if (progress <= 2 / 3) return 36;
@@ -1495,8 +1495,8 @@ window.routeLineDashAcceleration = routeLineDashAcceleration;
 window.routeLineMinimumDashDelay = routeLineMinimumDashDelay;
 window.settlementTraceDashInterval = settlementTraceDashInterval;
 
-// Средний масштаб карты — опорный для скорости анимации.
-// При текущих minZoom=-2 и maxZoom=0 это zoom=-1.
+// Прежний опорный масштаб -1 сохраняет скорость анимации между устройствами.
+// Минимальный масштаб теперь зависит от размера экрана.
 // Штрих имеет постоянный экранный размер, поэтому для одинаковой
 // скорости движения по самой карте временной интервал корректируется
 // обратно пропорционально масштабу относительно средней точки.
@@ -1511,7 +1511,7 @@ window.getRouteZoomProgress = getRouteZoomProgress;
 
 function getRouteZoomSpeedMultiplier() {
   if (!map || typeof map.getZoomScale !== "function") return 1;
-  const referenceZoom = (map.getMinZoom() + map.getMaxZoom()) / 2;
+  const referenceZoom = -1;
   const zoomScale = map.getZoomScale(map.getZoom(), referenceZoom);
   return Number.isFinite(zoomScale) && zoomScale > 0 ? 1 / zoomScale : 1;
 }
@@ -11856,7 +11856,7 @@ map.on("zoomend", function() {
     window.settlementDraft = [];
     window.settlementDrawingMode = null;
     window.settlementDrawingActive = false;
-    map.dragging.enable();
+    window.syncMapInteraction();
     map.doubleClickZoom.enable();
     map.getContainer().style.touchAction = "";
       setSettlementToolStatus(type === "city"
@@ -11873,7 +11873,7 @@ map.on("zoomend", function() {
     window.settlementDraft = [];
     if (window.settlementDraftLine && map.hasLayer(window.settlementDraftLine)) map.removeLayer(window.settlementDraftLine);
     window.settlementDraftLine = null;
-    if (map.dragging) map.dragging.enable();
+    window.syncMapInteraction();
     if (map.doubleClickZoom) map.doubleClickZoom.enable();
     if (map.getContainer) map.getContainer().style.touchAction = "";
     setSettlementToolStatus("Обводка отменена. Выбери город или деревню.");

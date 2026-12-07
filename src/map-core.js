@@ -42,35 +42,74 @@ var icons = {
   })
 };
 
-// размеры твоей карты (пока оставим так)
+// Исходные пиксельные координаты карты неизменны (CRS.Simple).
 var width = 7016;
 var height = 4960;
-
-// создаём карту
 var bounds = [[0,0], [height, width]];
+var mapNativeZoom = 0;
+var mapOverviewEpsilon = 1e-6;
+
+function getMapOverviewZoom(size) {
+  if (!size || size.x <= 0 || size.y <= 0) return null;
+  return Math.min(mapNativeZoom, Math.log2(Math.min(size.x / width, size.y / height)));
+}
 
 var map = L.map('map', {
   crs: L.CRS.Simple,
-  minZoom: -2,
-  maxZoom: 0,
+  minZoom: -16,
+  maxZoom: mapNativeZoom,
+  zoomSnap: 0,
+  zoomDelta: 0.25,
+  wheelPxPerZoomLevel: 120,
+  trackResize: false,
   maxBounds: bounds,
   maxBoundsViscosity: 1.0,
   attributionControl: false,
 });
 
-// загружаем картинку
 var imageUrl = 'map.jpg';
-
-var bounds = [[0,0], [height, width]];
 var overlay = L.imageOverlay(imageUrl, bounds).addTo(map);
+var mapOverviewZoom = getMapOverviewZoom(map.getSize());
+if (mapOverviewZoom !== null) map.setMinZoom(mapOverviewZoom);
+map.setView(L.latLngBounds(bounds).getCenter(), mapOverviewZoom === null ? -16 : mapOverviewZoom, { animate: false });
 
-map.fitBounds(bounds, {
-  padding: [0, 0],
-  animate: false
-});
+function isMapOverview() {
+  return map.getZoom() <= map.getMinZoom() + mapOverviewEpsilon;
+}
 
-map.setMaxBounds(bounds);
-map.panInsideBounds(bounds, { animate: false });
+// Сохраняем детализацию и центр при изменении viewport, а в режиме обзора
+// вписываем карту целиком заново. Координаты маркеров и маршрутов не меняются.
+var mapResizeFrame = 0;
+function scheduleMapViewportResize() {
+  if (mapResizeFrame) return;
+  mapResizeFrame = requestAnimationFrame(function() {
+    mapResizeFrame = 0;
+    var element = map.getContainer();
+    var nextSize = L.point(element.clientWidth, element.clientHeight);
+    var nextMin = getMapOverviewZoom(nextSize);
+    if (nextMin === null || nextSize.equals(map.getSize())) return;
+    var wasOverview = isMapOverview();
+    var previousZoom = map.getZoom();
+    var previousCenter = map.getCenter();
+    map.invalidateSize({ pan: false, animate: false });
+    map.setMinZoom(nextMin);
+    var nextZoom = wasOverview ? nextMin : Math.max(nextMin, Math.min(mapNativeZoom, previousZoom));
+    var nextCenter = wasOverview || nextZoom <= nextMin + mapOverviewEpsilon
+      ? L.latLngBounds(bounds).getCenter() : previousCenter;
+    map.setView(nextCenter, nextZoom, { animate: false });
+    map.panInsideBounds(bounds, { animate: false });
+    updateFrame();
+  });
+}
+
+if (typeof ResizeObserver !== 'undefined') {
+  var mapResizeObserver = new ResizeObserver(scheduleMapViewportResize);
+  mapResizeObserver.observe(map.getContainer());
+}
+window.addEventListener('resize', scheduleMapViewportResize, { passive: true });
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', scheduleMapViewportResize, { passive: true });
+}
 
 // Освещение остаётся привязанным к экрану внутри окна карты,
 // но его видимая область обрезается точно по фактическим границам map.jpg.
@@ -100,19 +139,18 @@ map.panInsideBounds(bounds, { animate: false });
     const right = Math.max(0, Math.min(width, mapRect.right - imageRect.right));
     const bottom = Math.max(0, Math.min(height, mapRect.bottom - imageRect.bottom));
 
-    // Внешняя бронзовая рамка шире контейнера карты на 13px со всех сторон.
-    // Поэтому её clip-path рассчитывается относительно wrapper, но по тем же
-    // фактическим границам изображения, что и обрезка света/внутренней рамки.
-    const frameLeft = Math.max(0, imageRect.left - wrapperRect.left);
-    const frameTop = Math.max(0, imageRect.top - wrapperRect.top);
-    const frameRight = Math.max(0, wrapperRect.right - imageRect.right);
-    const frameBottom = Math.max(0, wrapperRect.bottom - imageRect.bottom);
+    // Рамка следует за видимой частью карты, а не обрезается по краям
+    // пустого контейнера. Часы остаются на верхнем крае этой же области.
+    const frameLeft = mapRect.left + left - wrapperRect.left;
+    const frameTop = mapRect.top + top - wrapperRect.top;
+    const frameRight = wrapperRect.right - (mapRect.right - right);
+    const frameBottom = wrapperRect.bottom - (mapRect.bottom - bottom);
     if (wrapper) {
-      wrapper.style.setProperty(
-        "--map-frame-clip",
-        `inset(${frameTop}px ${frameRight}px ${frameBottom}px ${frameLeft}px)`
-      );
+      wrapper.style.setProperty("--map-frame-inset",
+        `${frameTop - 13}px ${frameRight - 13}px ${frameBottom - 13}px ${frameLeft - 13}px`);
+      wrapper.style.setProperty("--map-clock-top", `${frameTop}px`);
     }
+    mapElement.style.setProperty("--map-image-inset", `${top}px ${right}px ${bottom}px ${left}px`);
 
     if (imageRect.right <= mapRect.left || imageRect.left >= mapRect.right ||
         imageRect.bottom <= mapRect.top || imageRect.top >= mapRect.bottom) {
@@ -200,26 +238,19 @@ function updateFrame() {
   var mapEl = document.getElementById('map');
   var wrapper = document.getElementById('map-wrapper');
 
-  if (map.getZoom() === map.getMinZoom()) {
-    // минимальный зум
-    wrapper.classList.remove("zoomed");
-    mapEl.classList.remove("zoomed");
-
-    map.dragging.disable(); // ← блокируем
-
-  } else {
-    // зум есть
-    wrapper.classList.add("zoomed");
-    mapEl.classList.add("zoomed");
-
-    map.dragging.enable(); // ← ВОТ ЭТО ВАЖНО
-  }
+  var overview = isMapOverview();
+  wrapper.classList.toggle("zoomed", !overview);
+  mapEl.classList.toggle("zoomed", !overview);
+  // При рисовании областей нельзя включать перемещение карты даже после зума.
+  if (overview || window.settlementDrawingActive) map.dragging.disable();
+  else map.dragging.enable();
   // Пересчитываем обрезку света в том же проходе, что и рамку карты.
   if (typeof window.syncCelestialLightClip === "function") {
     window.syncCelestialLightClip();
   }
 }
 
+window.syncMapInteraction = updateFrame;
 updateFrame();
 map.on('zoomend', updateFrame);
 
