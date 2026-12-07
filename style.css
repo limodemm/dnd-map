@@ -1,0 +1,863 @@
+
+/* Возвращаем исходную текстуру пользователя: background.jpg рядом с HTML. */
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background: url('background.jpg') no-repeat center center fixed;
+  background-size: cover;
+  color: #d4c6a9;
+}
+
+#map {
+  height: 100%;
+  width: 100%;
+  background: transparent;
+  position: relative;
+  z-index: 1;
+}
+
+#map-wrapper::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -13px;
+  border: 1px solid rgba(139, 111, 76, .48);
+  background: linear-gradient(145deg, rgba(53,47,40,.96), rgba(27,26,25,.98) 48%, rgba(15,16,17,.98));
+  box-shadow: 0 14px 38px rgba(0,0,0,.62), 0 3px 10px rgba(0,0,0,.48), inset 0 1px 0 rgba(218,195,157,.10), inset 0 0 0 4px rgba(0,0,0,.32);
+  clip-path: var(--map-frame-clip, inset(0));
+  -webkit-clip-path: var(--map-frame-clip, inset(0));
+  pointer-events: none;
+}
+
+  .leaflet-container {
+  outline: none !important;
+  border: none !important;
+}
+
+.leaflet-pane img {
+  border: none !important;
+}
+
+.leaflet-marker-icon:focus {
+  outline: none !important;
+}
+
+.party-marker-icon {
+  background: transparent !important;
+  border: 0 !important;
+}
+/* Тень жетона отряда должна переживать повторное создание Leaflet-иконки. */
+.leaflet-marker-icon.party-marker-icon {
+  filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, 0.82)) !important;
+}
+
+#map-wrapper {
+  height: 90vh;
+  width: 90vw;
+  margin: 5vh auto;
+  position: relative;
+  z-index: 0;
+}
+
+#map::after {
+  content: "";
+  position: absolute;
+  z-index: 1050;
+  inset: 0;
+  border: 2px solid rgba(164, 132, 91, .68);
+  box-shadow: 0 0 0 3px rgba(12,12,12,.72), 0 0 26px rgba(0,0,0,.58), inset 0 0 18px rgba(0,0,0,.20);
+  clip-path: var(--map-image-clip, inset(0));
+  -webkit-clip-path: var(--map-image-clip, inset(0));
+  pointer-events: none;
+}
+
+.marker-popup {
+  background: #1b1b1b;
+  color: #f5f5f5;
+  padding: 10px;
+  border-radius: 8px;
+  font-family: sans-serif;
+  min-width: 200px;
+}
+
+.marker-title {
+  font-size: 16px;
+  font-weight: bold;
+  margin-bottom: 5px;
+}
+
+.marker-desc {
+  font-size: 13px;
+  opacity: 0.8;
+  margin-bottom: 10px;
+}
+
+.marker-buttons {
+  display: flex;
+  justify-content: space-between;
+}
+
+.marker-buttons button {
+  background: #333;
+  border: none;
+  color: white;
+  padding: 5px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.marker-buttons button:hover {
+  background: #555;
+}
+
+
+/* Фактура сухой кисти создаётся отдельными сужающимися мазками и щетинками. */
+.leaflet-settlement-dry-brush-pane-pane { pointer-events: none; }
+  
+/* Небесный диск: центр круга совпадает с верхней границей карты;
+   видна только нижняя половина, верхняя часть всегда обрезана. */
+/* Отдельный слой освещения карты. Он не перехватывает клики и не влияет на Leaflet. */
+#celestial-light {
+  position: absolute;
+  inset: 0;
+  z-index: 1100;
+  overflow: hidden;
+  pointer-events: none;
+}
+#celestial-light-night,
+#celestial-light-sunset,
+#celestial-light-dawn {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 900ms ease;
+}
+#celestial-light-night {
+  background: rgba(7, 13, 35, 0.78);
+  opacity: 0;
+}
+#celestial-light-sunset {
+  background: radial-gradient(ellipse 86% 118% at 0% 50%,
+    rgba(255, 112, 55, 0.82) 0%,
+    rgba(235, 91, 58, 0.43) 34%,
+    rgba(193, 77, 75, 0.12) 63%,
+    rgba(193, 77, 75, 0) 78%);
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+#celestial-light-dawn {
+  background: radial-gradient(ellipse 86% 118% at 100% 50%,
+    rgba(255, 190, 126, 0.76) 0%,
+    rgba(245, 155, 139, 0.40) 34%,
+    rgba(202, 132, 164, 0.12) 63%,
+    rgba(202, 132, 164, 0) 78%);
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+
+#celestial-clock {
+  position: absolute;
+  z-index: 1200;
+  top: 0;
+  left: 50%;
+  width: 150px;
+  height: 66px;
+  transform: translateX(-50%);
+  /* Сверху скрываем верхнюю половину круга; по бокам и снизу оставляем запас,
+     чтобы рамка и её круговая тень не обрезались прямыми границами контейнера. */
+  overflow: visible;
+  clip-path: inset(0 -10px -12px -10px);
+  pointer-events: none;
+  /* Не показываем условную полночь до получения настоящего состояния отряда. */
+  opacity: 0;
+}
+/* Тень задаётся самому PNG рамки: она точно повторяет её контур и прилегает к металлу. */
+#celestial-clock-disc,
+#celestial-clock-frame {
+  position: absolute;
+  left: 50%;
+  top: -66px;
+  width: 132px;
+  height: 132px;
+  object-fit: contain;
+  transform: translateX(-50%);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+#celestial-clock-disc {
+  transform: translateX(-50%) rotate(0deg);
+  transform-origin: 50% 50%;
+  /* Диаметр диска совмещён со средней линией внутреннего обода рамки. */
+  width: 120px;
+  height: 120px;
+  top: -60px;
+  clip-path: circle(50% at 50% 50%);
+  will-change: transform;
+}
+#celestial-clock-frame {
+  width: 132px;
+  height: 132px;
+  top: -66px;
+  z-index: 2;
+  filter: drop-shadow(0 2px 3.2px rgba(0, 0, 0, 0.72));
+}
+@media (max-width: 600px) {
+  #celestial-clock { width: 122px; height: 53.3333px; clip-path: inset(0 -8px -10px -8px); }
+  #celestial-clock-disc { width: 97px; height: 97px; top: -48.5px; }
+  #celestial-clock-frame { width: 106.6667px; height: 106.6667px; top: -53.3333px; }
+}
+/* Телефон в альбомной ориентации: весь циферблат уменьшается в 1,5 раза. */
+@media screen and (max-height: 600px) and (orientation: landscape) and (pointer: coarse) {
+  #celestial-clock { width: 100px; height: 44px; clip-path: inset(0 -7px -8px -7px); }
+  #celestial-clock-disc { width: 80px; height: 80px; top: -40px; }
+  #celestial-clock-frame { width: 88px; height: 88px; top: -44px; }
+}
+
+/* Постоянные эффекты маршрута. Эти правила находятся в основном style-блоке,
+   поэтому работают и после перезагрузки, даже до открытия редактора маршрута. */
+.leaflet-overlay-pane .route-line-raised {
+  filter: drop-shadow(0px 1px 0px rgba(0, 0, 0, 0.65)) !important;
+}
+.leaflet-overlay-pane .route-speed-tick {
+  filter: drop-shadow(0px 0px 1px rgba(238, 211, 158, 0.9)) !important;
+}
+.leaflet-route-rest-pane,
+.leaflet-route-rest-pane svg {
+  overflow: visible !important;
+}
+.leaflet-route-rest-pane .route-rest-raised,
+.leaflet-route-rest-pane path.route-rest-raised,
+path.route-rest-raised {
+  filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, 0.82))
+          drop-shadow(0px 0px 1px rgba(0, 0, 0, 0.65)) !important;
+}
+.leaflet-marker-icon.route-march-boundary,
+.leaflet-marker-icon.route-exhaustion-mark {
+  filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, 0.8)) !important;
+}
+.leaflet-marker-icon.route-end-flag {
+  filter: drop-shadow(1px 2px 3px rgba(0, 0, 0, 0.82)) !important;
+}
+.leaflet-marker-icon.party-marker-icon {
+  filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, 0.82)) !important;
+}
+.leaflet-marker-icon.route-preview-marker {
+  opacity: 0.58 !important;
+}
+.leaflet-route-rest-pane .route-rest-raised.route-preview-marker {
+  filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, 0.65)) !important;
+}
+  
+/* Единая отделка интерфейса в палитре рамки карты.
+   Не затрагивает кнопки темпов, циферблат суток и слои освещения. */
+#marker-form,
+#party-action-confirmation-dialog,
+#party-route-launch-panel,
+#party-route-panel,
+#settlement-tools {
+  color: #d4c6a9 !important;
+  background: linear-gradient(145deg, rgba(53,47,40,.98), rgba(27,26,25,.99) 48%, rgba(15,16,17,.99)) !important;
+  border: 1px solid rgba(164,132,91,.72) !important;
+  border-radius: 5px !important;
+  box-shadow: 0 12px 30px rgba(0,0,0,.68), 0 2px 8px rgba(0,0,0,.5), inset 0 1px 0 rgba(218,195,157,.12), inset 0 0 0 3px rgba(0,0,0,.28) !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+}
+
+#marker-form {
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 32px)) !important;
+  padding: 18px !important;
+  color: #d4c6a9 !important;
+}
+
+#marker-form h3,
+#party-action-confirmation-dialog h3,
+#party-route-launch-panel .launch-heading,
+#party-route-panel .route-heading,
+#settlement-tools > div:first-child {
+  color: #e2c58f !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+  letter-spacing: .025em;
+  text-shadow: 0 1px 2px rgba(0,0,0,.8);
+}
+
+#marker-form h3,
+#party-route-launch-panel .launch-heading,
+#party-route-panel .route-heading {
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(164,132,91,.38);
+}
+
+#marker-form input,
+#marker-form textarea,
+#marker-form select,
+#party-action-confirmation-dialog input,
+#party-route-launch-panel input:not([type="range"]),
+#party-route-panel input:not([type="range"]),
+#settlement-tools input:not([type="range"]),
+#settlement-tools select,
+#settlement-tools textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+  background: linear-gradient(180deg, #171614, #211e19) !important;
+  color: #e4d8c0 !important;
+  border: 1px solid #806746 !important;
+  border-radius: 3px !important;
+  box-shadow: inset 0 1px 4px rgba(0,0,0,.55) !important;
+  font: 14px Georgia, "Times New Roman", serif !important;
+  accent-color: #b99a61;
+}
+
+#marker-form input,
+#marker-form textarea,
+#marker-form select {
+  width: 100% !important;
+  margin-top: 6px;
+  padding: 8px 9px !important;
+}
+
+#marker-form textarea { min-height: 84px; resize: vertical; }
+#marker-form input::placeholder,
+#marker-form textarea::placeholder,
+#party-action-confirmation-dialog input::placeholder {
+  color: #9e9078;
+  opacity: 1;
+}
+
+#marker-form input:focus,
+#marker-form textarea:focus,
+#marker-form select:focus,
+#party-action-confirmation-dialog input:focus,
+#party-route-launch-panel input:focus,
+#party-route-panel input:focus,
+#settlement-tools select:focus,
+#settlement-tools textarea:focus {
+  outline: 1px solid #c5a36b !important;
+  border-color: #c5a36b !important;
+}
+
+/* Кнопки интерфейса. Кнопки .route-speed намеренно исключены: это три
+   изображения темпов, внешний вид которых должен остаться прежним. */
+#marker-form button,
+#party-action-confirmation-buttons button,
+#party-route-launch-panel button,
+#party-route-panel button:not(.route-speed):not(.route-action):not(.route-reduced-speed):not(.route-forced-march),
+#settlement-tools button,
+.marker-buttons button {
+  color: #e4d5b8 !important;
+  background: linear-gradient(180deg, #514332, #30271e) !important;
+  border: 1px solid #92764e !important;
+  border-radius: 3px !important;
+  box-shadow: inset 0 1px 0 rgba(255,235,194,.08), 0 2px 4px rgba(0,0,0,.42) !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+  text-shadow: 0 1px 1px rgba(0,0,0,.75);
+  transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+#marker-form button,
+#party-action-confirmation-buttons button,
+#settlement-tools button,
+.marker-buttons button {
+  padding: 7px 10px !important;
+  cursor: pointer;
+}
+
+#marker-form button:hover,
+#party-action-confirmation-buttons button:hover:not(:disabled),
+#party-route-launch-panel button:hover:not(:disabled),
+#party-route-panel button:not(.route-speed):not(.route-action):not(.route-reduced-speed):not(.route-forced-march):hover:not(:disabled),
+#settlement-tools button:hover:not(:disabled),
+.marker-buttons button:hover {
+  background: linear-gradient(180deg, #695438, #3c3022) !important;
+  border-color: #c0a06a !important;
+  box-shadow: inset 0 1px 0 rgba(255,235,194,.12), 0 0 8px rgba(190,153,91,.18), 0 2px 5px rgba(0,0,0,.5) !important;
+}
+
+#marker-form button:focus-visible,
+#party-action-confirmation-buttons button:focus-visible,
+#party-route-launch-panel button:focus-visible,
+#party-route-panel button:not(.route-speed):not(.route-action):not(.route-reduced-speed):not(.route-forced-march):focus-visible,
+#settlement-tools button:focus-visible {
+  outline: 1px solid #d6b77d !important;
+  outline-offset: 2px;
+}
+
+#marker-form button:disabled,
+#party-action-confirmation-buttons button:disabled,
+#party-route-launch-panel button:disabled,
+#party-route-panel button:not(.route-speed):not(.route-action):not(.route-reduced-speed):not(.route-forced-march):disabled,
+#settlement-tools button:disabled {
+  color: #897e6b !important;
+  background: #28231e !important;
+  border-color: #594a37 !important;
+  box-shadow: none !important;
+  cursor: not-allowed;
+  opacity: .7;
+}
+
+#party-action-confirmation-dialog { color: #d4c6a9 !important; }
+#party-action-confirmation-text,
+#party-action-confirmation-hours { color: #d4c6a9 !important; }
+#party-action-confirmation-buttons button[data-answer="yes"] {
+  background: linear-gradient(180deg, #536044, #303a29) !important;
+  border-color: #84956a !important;
+}
+
+#party-route-launch-panel .launch-heading,
+#party-route-panel .route-heading { color: #e2c58f !important; }
+#party-route-panel .route-reduced-speed,
+#party-route-panel .route-forced-march {
+  color: #e4d5b8 !important;
+  background: linear-gradient(180deg, #29251f, #1d1b18) !important;
+  border: 1px solid rgba(128,103,70,.72) !important;
+  border-radius: 3px !important;
+}
+#party-route-panel .route-reduced-speed.active {
+  color: #f0dfb8 !important;
+  background: linear-gradient(180deg, #59472c, #382d1e) !important;
+  border-color: #c0a06a !important;
+}
+#party-route-panel .route-forced-march.active {
+  color: #f4d5c7 !important;
+  background: linear-gradient(180deg, #603b30, #38251f) !important;
+  border-color: #d58b70 !important;
+}
+#party-route-panel .route-toggle {
+  background: #171512 !important;
+  border-color: #806746 !important;
+}
+#party-route-panel .route-toggle::after { background: #b9a98c !important; }
+#party-route-panel .route-reduced-speed.active .route-toggle {
+  background: #72572e !important;
+  border-color: #c0a06a !important;
+}
+#party-route-panel .route-reduced-speed.active .route-toggle::after { background: #e2c58f !important; }
+#party-route-panel .route-forced-march.active .route-toggle {
+  background: #744332 !important;
+  border-color: #d58b70 !important;
+}
+#party-route-panel .route-forced-march.active .route-toggle::after { background: #e4a58a !important; }
+#party-route-panel .route-info { color: #cbbd9f !important; }
+
+#settlement-tools { color: #d4c6a9 !important; }
+#settlement-tools > div { color: #cbbd9f; }
+#settlement-tools > div[style*="border-top"] {
+  border-top-color: rgba(164,132,91,.48) !important;
+  color: #e2c58f !important;
+}
+#settlement-tools select { padding: 7px !important; }
+
+.marker-popup {
+  color: #e4d8c0 !important;
+  background: linear-gradient(145deg, #302a22, #191817) !important;
+  border: 1px solid #92764e !important;
+  border-radius: 4px !important;
+  box-shadow: 0 6px 18px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,235,194,.08) !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+}
+.marker-title { color: #e2c58f !important; }
+.marker-desc { color: #cbbd9f !important; opacity: .9 !important; }
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  color: #e4d8c0 !important;
+  background: #211d18 !important;
+  border: 1px solid rgba(146,118,78,.75) !important;
+  box-shadow: 0 4px 14px rgba(0,0,0,.58) !important;
+}
+.leaflet-popup-content { margin: 11px 13px !important; }
+
+/* Небольшие уведомления подключения — в той же палитре, без изменения логики статуса. */
+body > div[style*="bottom: 12px"][style*="left: 12px"] {
+  color: #e4d8c0 !important;
+  background: linear-gradient(145deg, #302a22, #191817) !important;
+  border: 1px solid #806746 !important;
+  border-radius: 3px !important;
+  box-shadow: 0 4px 14px rgba(0,0,0,.55) !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+}
+
+@media (max-width: 600px) {
+  #marker-form { padding: 15px !important; }
+  #settlement-tools { max-width: min(250px, calc(100vw - 24px)) !important; }
+}
+
+
+/* v18: три согласованные колонки — темпы/Вернуть, переключатели/Подтвердить, статистика/Сброс. */
+#party-route-panel {
+  width: max-content !important;
+  max-width: calc(100vw - 24px) !important;
+  grid-template-columns: 198px 166px 1fr !important;
+  grid-template-rows: auto 62px 27px !important;
+  column-gap: 8px !important;
+  row-gap: 6px !important;
+  justify-items: stretch !important;
+}
+#party-route-panel .route-speeds {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+  width: 100% !important;
+  height: 62px !important;
+  gap: 5px !important;
+}
+#party-route-panel .route-speed {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 62px !important;
+  padding: 3px !important;
+  box-sizing: border-box !important;
+}
+#party-route-panel .route-speed-image {
+  width: 50px !important;
+  height: 50px !important;
+  flex: 0 1 50px !important;
+  max-width: 100% !important;
+}
+#party-route-panel .route-reduced-speed,
+#party-route-panel .route-forced-march {
+  grid-column: 2 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 28px !important;
+  padding: 3px 8px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 9px !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+}
+#party-route-panel .route-reduced-speed { grid-row: 2 !important; align-self: start !important; }
+#party-route-panel .route-forced-march { grid-row: 2 !important; align-self: end !important; }
+#party-route-panel .route-reduced-speed span:first-child,
+#party-route-panel .route-forced-march span:first-child {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+}
+#party-route-panel .route-reduced-speed .route-toggle,
+#party-route-panel .route-forced-march .route-toggle {
+  flex: 0 0 25px !important;
+  margin: 0 !important;
+}
+#party-route-panel .route-info {
+  grid-column: 3 !important;
+  grid-row: 2 !important;
+  width: max-content !important;
+  grid-template-columns: repeat(3, 62px) !important;
+  gap: 5px !important;
+  height: 62px !important;
+}
+#party-route-panel .route-stat {
+  width: 62px !important;
+  height: 62px !important;
+  justify-content: center !important;
+  padding: 4px 2px !important;
+}
+#party-route-panel .route-stat-label {
+  height: 9px !important;
+  line-height: 9px !important;
+  margin: 0 0 7px !important;
+}
+#party-route-panel .route-stat-value {
+  height: 13px !important;
+  line-height: 13px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-variant-numeric: tabular-nums !important;
+}
+#party-route-panel .route-actions {
+  grid-column: 1 / -1 !important;
+  grid-row: 3 !important;
+  display: grid !important;
+  grid-template-columns: 198px 166px 196px !important;
+  column-gap: 8px !important;
+  width: max-content !important;
+  height: 27px !important;
+}
+#party-route-panel .route-action {
+  width: 100% !important;
+  height: 27px !important;
+  min-height: 27px !important;
+  padding: 2px 6px !important;
+  font-size: 10px !important;
+  box-sizing: border-box !important;
+}
+#party-route-panel .route-undo { grid-column: 1 !important; }
+#party-route-panel .route-confirm { grid-column: 2 !important; }
+#party-route-panel .route-cancel { grid-column: 3 !important; }
+
+/* На телефоне сохраняем ту же сетку и совпадение колонок. */
+@media (max-width: 600px) {
+  #party-route-panel {
+    width: max-content !important;
+    max-width: calc(100vw - 12px) !important;
+    grid-template-columns: 150px 145px 1fr !important;
+    grid-template-rows: auto 48px 25px !important;
+    column-gap: 5px !important;
+    row-gap: 4px !important;
+    padding: 5px 6px 6px !important;
+  }
+  #party-route-panel .route-speeds,
+  #party-route-panel .route-speed { height: 48px !important; }
+  #party-route-panel .route-speed { padding: 2px !important; }
+  #party-route-panel .route-speed-image {
+    width: 39px !important;
+    height: 39px !important;
+    flex-basis: 39px !important;
+  }
+  #party-route-panel .route-reduced-speed,
+  #party-route-panel .route-forced-march {
+    height: 22px !important;
+    padding: 2px 5px !important;
+    gap: 6px !important;
+    font-size: 9px !important;
+  }
+  #party-route-panel .route-reduced-speed .route-toggle,
+  #party-route-panel .route-forced-march .route-toggle {
+    width: 20px !important;
+    height: 12px !important;
+    flex-basis: 20px !important;
+  }
+  #party-route-panel .route-info {
+    grid-template-columns: repeat(3, 48px) !important;
+    height: 48px !important;
+    gap: 3px !important;
+  }
+  #party-route-panel .route-stat {
+    width: 48px !important;
+    height: 48px !important;
+    padding: 2px 1px !important;
+  }
+  #party-route-panel .route-stat-label {
+    height: 7px !important;
+    line-height: 7px !important;
+    margin-bottom: 5px !important;
+    font-size: 6px !important;
+  }
+  #party-route-panel .route-stat-value {
+    height: 10px !important;
+    line-height: 10px !important;
+    font-size: 9px !important;
+  }
+  #party-route-panel .route-actions {
+    grid-template-columns: 150px 145px 150px !important;
+    column-gap: 5px !important;
+    height: 25px !important;
+  }
+  #party-route-panel .route-action {
+    height: 25px !important;
+    min-height: 25px !important;
+    font-size: 9px !important;
+    padding: 2px 4px !important;
+  }
+}
+@media (max-width: 400px) {
+  #party-route-panel {
+    grid-template-columns: 111px 125px 1fr !important;
+    grid-template-rows: auto 36px 23px !important;
+    column-gap: 3px !important;
+    row-gap: 3px !important;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+  }
+  #party-route-panel .route-speeds,
+  #party-route-panel .route-speed { height: 36px !important; }
+  #party-route-panel .route-speed { padding: 1px !important; }
+  #party-route-panel .route-speed-image {
+    width: 29px !important;
+    height: 29px !important;
+    flex-basis: 29px !important;
+  }
+  #party-route-panel .route-reduced-speed,
+  #party-route-panel .route-forced-march {
+    height: 17px !important;
+    padding: 1px 3px !important;
+    gap: 4px !important;
+    font-size: 7px !important;
+  }
+  #party-route-panel .route-toggle {
+    width: 15px !important;
+    height: 10px !important;
+    flex-basis: 15px !important;
+  }
+  #party-route-panel .route-info {
+    grid-template-columns: repeat(3, 36px) !important;
+    height: 36px !important;
+    gap: 2px !important;
+  }
+  #party-route-panel .route-stat {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  #party-route-panel .route-stat-label {
+    height: 5px !important;
+    line-height: 5px !important;
+    margin-bottom: 4px !important;
+    font-size: 5px !important;
+  }
+  #party-route-panel .route-stat-value {
+    height: 8px !important;
+    line-height: 8px !important;
+    font-size: 7px !important;
+  }
+  #party-route-panel .route-actions {
+    grid-template-columns: 111px 125px 112px !important;
+    column-gap: 3px !important;
+    height: 23px !important;
+  }
+  #party-route-panel .route-action {
+    height: 23px !important;
+    min-height: 23px !important;
+    font-size: 8px !important;
+    padding: 2px !important;
+  }
+}
+
+
+/* ============================================================
+   ЛОКАЛЬНОЕ МЕНЮ ГОРОДА — v31
+   Рамка сохраняет исходное соотношение сторон 3:2.
+   Все элементы меню позиционируются относительно самой рамки.
+   ============================================================ */
+#city-menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: none;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, rgba(18, 15, 12, .97), rgba(3, 3, 4, .985));
+  isolation: isolate;
+}
+#city-menu-overlay.is-open { display: block; }
+#city-menu-art {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(100vw, 150vh);
+  height: min(66.6667vw, 100vh);
+  aspect-ratio: 3 / 2;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+}
+#city-menu-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.city-menu-tab {
+  position: absolute;
+  top: 1.35%;
+  height: 9.0%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0;
+  padding: 0 1.1%;
+  background: transparent;
+  color: #e4d0a6;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(12px, 2.0vw, 27px);
+  font-weight: 700;
+  letter-spacing: .015em;
+  line-height: 1.1;
+  text-align: center;
+  text-shadow: 0 2px 3px #000, 0 0 8px rgba(0,0,0,.95);
+  cursor: pointer;
+  z-index: 6;
+  transition: color .16s ease, text-shadow .16s ease;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  box-shadow: none;
+}
+/* Не рисуем прямоугольную рамку фокуса поверх сложной формы деревянных вкладок. */
+.city-menu-tab:hover,
+.city-menu-tab:focus,
+.city-menu-tab:focus-visible {
+  color: #fff0c8;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+}
+.city-menu-tab[aria-pressed="true"] {
+  color: #fff0c8;
+  text-shadow: 0 1px 3px #000, 0 0 10px rgba(231, 177, 91, .42);
+}
+#city-menu-tab-map { left: 11.7%; width: 19.6%; }
+#city-menu-tab-quests { left: 36.35%; width: 27.3%; }
+#city-menu-tab-journal { left: 68.15%; width: 19.4%; }
+#city-menu-close {
+  position: absolute;
+  z-index: 7;
+  top: 1.15%;
+  right: 1.25%;
+  width: 4.6%;
+  height: 8.0%;
+  min-width: 24px;
+  min-height: 24px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: transparent;
+  color: #e5c27d;
+  font: 400 clamp(20px, 2.6vw, 34px)/1 Georgia, serif;
+  text-shadow: 0 2px 4px #000, 0 0 7px #000;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  box-shadow: none;
+}
+#city-menu-close:hover,
+#city-menu-close:focus,
+#city-menu-close:focus-visible {
+  color: #fff0c7;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+}
+#city-menu-close:active { transform: scale(.95); }
+#city-menu-content {
+  position: absolute;
+  z-index: 1;
+  left: 5.8%;
+  right: 5.8%;
+  top: 12.2%;
+  bottom: 8.2%;
+  color: #d8c8a9;
+  overflow: auto;
+}
+#city-menu-title {
+  position: absolute;
+  z-index: 6;
+  top: 10.7%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 60%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #c8b58f;
+  font: 600 clamp(11px, 1.25vw, 17px)/1.2 Georgia, serif;
+  text-shadow: 0 2px 4px #000;
+  pointer-events: none;
+}
+@media (max-width: 700px) {
+  .city-menu-tab { font-size: clamp(10px, 2.4vw, 17px); padding: 0 .35%; letter-spacing: 0; }
+  #city-menu-close { font-size: clamp(18px, 4.5vw, 27px); }
+  #city-menu-title { font-size: clamp(9px, 2.5vw, 13px); }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .city-menu-tab { font-size: clamp(10px, 2.2vh, 17px); }
+  #city-menu-close { font-size: clamp(18px, 5vh, 27px); }
+}

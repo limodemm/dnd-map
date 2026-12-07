@@ -1,0 +1,523 @@
+
+
+var currentLatLng = null;
+var editId = null;
+var popupJustClosed = false;
+var settlementJustDrew = false;
+window.settlementDrawingActive = false;
+var icons = {
+  camp: L.icon({
+    iconUrl: 'camp.png',
+    iconSize: [60, 60],
+    iconAnchor: [30, 60],
+    popupAnchor: [0, -50]
+  }),
+
+  cave: L.icon({
+    iconUrl: 'cave.png',
+    iconSize: [60, 60],
+    iconAnchor: [30, 60],
+    popupAnchor: [0, -50]
+  }),
+
+  note: L.icon({
+    iconUrl: 'note.png',
+    iconSize: [60, 60],
+    iconAnchor: [30, 60],
+    popupAnchor: [0, -50]
+  }),
+
+  interest: L.icon({
+    iconUrl: 'interest.png',
+    iconSize: [60, 60],
+    iconAnchor: [30, 60],
+    popupAnchor: [0, -50]
+  }),
+
+  quest: L.icon({
+    iconUrl: 'quest.png',
+    iconSize: [60, 60],
+    iconAnchor: [30, 60],
+    popupAnchor: [0, -50]
+  })
+};
+
+// размеры твоей карты (пока оставим так)
+var width = 7016;
+var height = 4960;
+
+// создаём карту
+var bounds = [[0,0], [height, width]];
+
+var map = L.map('map', {
+  crs: L.CRS.Simple,
+  minZoom: -2,
+  maxZoom: 0,
+  maxBounds: bounds,
+  maxBoundsViscosity: 1.0,
+  attributionControl: false,
+});
+
+// загружаем картинку
+var imageUrl = 'map.jpg';
+
+var bounds = [[0,0], [height, width]];
+var overlay = L.imageOverlay(imageUrl, bounds).addTo(map);
+
+map.fitBounds(bounds, {
+  padding: [0, 0],
+  animate: false
+});
+
+map.setMaxBounds(bounds);
+map.panInsideBounds(bounds, { animate: false });
+
+// Освещение остаётся привязанным к экрану внутри окна карты,
+// но его видимая область обрезается точно по фактическим границам map.jpg.
+(function bindCelestialLightToMapImageFrame() {
+  const light = document.getElementById("celestial-light");
+  const mapElement = map.getContainer();
+  if (!light || !mapElement) return;
+
+  let clipFrame = 0;
+  let trackingFrame = 0;
+  let trackingStartedAt = 0;
+  let lastRect = null;
+  let stableFrames = 0;
+
+  const applyClip = function() {
+    const image = overlay && overlay._image;
+    if (!image || !image.isConnected) return;
+
+    const mapRect = mapElement.getBoundingClientRect();
+    const wrapper = document.getElementById("map-wrapper");
+    const wrapperRect = wrapper ? wrapper.getBoundingClientRect() : mapRect;
+    const imageRect = image.getBoundingClientRect();
+    const width = mapRect.width;
+    const height = mapRect.height;
+    const left = Math.max(0, Math.min(width, imageRect.left - mapRect.left));
+    const top = Math.max(0, Math.min(height, imageRect.top - mapRect.top));
+    const right = Math.max(0, Math.min(width, mapRect.right - imageRect.right));
+    const bottom = Math.max(0, Math.min(height, mapRect.bottom - imageRect.bottom));
+
+    // Внешняя бронзовая рамка шире контейнера карты на 13px со всех сторон.
+    // Поэтому её clip-path рассчитывается относительно wrapper, но по тем же
+    // фактическим границам изображения, что и обрезка света/внутренней рамки.
+    const frameLeft = Math.max(0, imageRect.left - wrapperRect.left);
+    const frameTop = Math.max(0, imageRect.top - wrapperRect.top);
+    const frameRight = Math.max(0, wrapperRect.right - imageRect.right);
+    const frameBottom = Math.max(0, wrapperRect.bottom - imageRect.bottom);
+    if (wrapper) {
+      wrapper.style.setProperty(
+        "--map-frame-clip",
+        `inset(${frameTop}px ${frameRight}px ${frameBottom}px ${frameLeft}px)`
+      );
+    }
+
+    if (imageRect.right <= mapRect.left || imageRect.left >= mapRect.right ||
+        imageRect.bottom <= mapRect.top || imageRect.top >= mapRect.bottom) {
+      const hiddenClip = "inset(50% 50% 50% 50%)";
+      light.style.clipPath = hiddenClip;
+      light.style.webkitClipPath = hiddenClip;
+      mapElement.style.setProperty("--map-image-clip", hiddenClip);
+      return;
+    }
+
+    const clip = `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+    light.style.clipPath = clip;
+    light.style.webkitClipPath = clip;
+    mapElement.style.setProperty("--map-image-clip", clip);
+  };
+
+  const syncClip = function(immediate = false) {
+    if (clipFrame) cancelAnimationFrame(clipFrame);
+    clipFrame = 0;
+    if (immediate) applyClip();
+    else clipFrame = requestAnimationFrame(function() {
+      clipFrame = 0;
+      applyClip();
+    });
+  };
+
+  // Во время zoom Leaflet меняет transform изображения через CSS transition.
+  // Событие zoomanim приходит только в начале перехода, поэтому на время
+  // анимации отдельно считываем фактические границы изображения каждый кадр.
+  const trackClipDuringZoom = function() {
+    if (trackingFrame) cancelAnimationFrame(trackingFrame);
+    trackingStartedAt = performance.now();
+    lastRect = null;
+    stableFrames = 0;
+
+    const tick = function(now) {
+      applyClip();
+
+      const image = overlay && overlay._image;
+      if (image && image.isConnected) {
+        const r = image.getBoundingClientRect();
+        const current = [r.left, r.top, r.right, r.bottom];
+        if (lastRect && current.every((value, i) => Math.abs(value - lastRect[i]) < 0.15)) {
+          stableFrames++;
+        } else {
+          stableFrames = 0;
+        }
+        lastRect = current;
+      }
+
+      const elapsed = now - trackingStartedAt;
+      // Не прекращаем слежение слишком рано: CSS-переход может начаться
+      // после zoomstart, а после zoomend браузеру нужен ещё кадр на фиксацию.
+      if (elapsed < 700 || (stableFrames < 6 && elapsed < 2000)) {
+        trackingFrame = requestAnimationFrame(tick);
+      } else {
+        trackingFrame = 0;
+        applyClip();
+      }
+    };
+
+    trackingFrame = requestAnimationFrame(tick);
+  };
+
+  window.syncCelestialLightClip = function() { syncClip(true); };
+  map.on("move zoom resize viewreset", function() { syncClip(false); });
+  map.on("zoomstart zoomanim", trackClipDuringZoom);
+  map.on("zoomend", function() {
+    syncClip(true);
+    trackClipDuringZoom();
+  });
+  map.whenReady(function() { syncClip(true); });
+  window.addEventListener("resize", function() { syncClip(false); }, { passive: true });
+})();
+
+map.on('popupclose', function() {
+  popupJustClosed = true;
+
+  setTimeout(function() {
+    popupJustClosed = false;
+  }, 100);
+});
+
+function updateFrame() {
+  var mapEl = document.getElementById('map');
+  var wrapper = document.getElementById('map-wrapper');
+
+  if (map.getZoom() === map.getMinZoom()) {
+    // минимальный зум
+    wrapper.classList.remove("zoomed");
+    mapEl.classList.remove("zoomed");
+
+    map.dragging.disable(); // ← блокируем
+
+  } else {
+    // зум есть
+    wrapper.classList.add("zoomed");
+    mapEl.classList.add("zoomed");
+
+    map.dragging.enable(); // ← ВОТ ЭТО ВАЖНО
+  }
+  // Пересчитываем обрезку света в том же проходе, что и рамку карты.
+  if (typeof window.syncCelestialLightClip === "function") {
+    window.syncCelestialLightClip();
+  }
+}
+
+updateFrame();
+map.on('zoomend', updateFrame);
+
+// --- ЗАГРУЗКА СОХРАНЁННЫХ МЕТОК ---
+// Личные метки: локальный список остаётся резервной копией и источником
+// для однократного переноса в личное хранилище Firebase.
+var savedMarkers = JSON.parse(localStorage.getItem("markers") || "[]");
+
+savedMarkers.forEach(function(m) {
+  addMarker(m);
+});
+
+function persistPersonalMarkers() {
+  localStorage.setItem("markers", JSON.stringify(savedMarkers));
+
+  // Firebase может ещё авторизовывать пользователя. В таком случае
+  // локальная копия сохранится, а перенос будет выполнен после входа.
+  if (window.dndFirebase && typeof window.dndFirebase.savePersonalMarkers === "function") {
+    window.dndFirebase.savePersonalMarkers(savedMarkers).catch(function(error) {
+      console.error("Не удалось синхронизировать личные метки:", error);
+      alert("Не удалось сохранить метки в общей базе. Локальная резервная копия сохранена.");
+    });
+  }
+}
+
+// Вызывается Firebase после загрузки личных меток текущего UID.
+// Удаляются только обычные метки, но не маркер отряда и не другие слои карты.
+window.applyPersonalMarkers = function(markers) {
+  map.eachLayer(function(layer) {
+    if (layer instanceof L.Marker && layer._customId !== undefined) {
+      map.removeLayer(layer);
+    }
+  });
+
+  savedMarkers = Array.isArray(markers) ? markers : [];
+  savedMarkers.forEach(function(markerData) {
+    addMarker(markerData);
+  });
+  localStorage.setItem("markers", JSON.stringify(savedMarkers));
+};
+
+function addMarker(data) {
+  var marker = L.marker(
+  [data.lat, data.lng],
+  { icon: icons[data.type || "note"] }
+).addTo(map);
+
+function renderPopup() {
+  return `
+    <div class="marker-popup">
+      <div class="marker-title">${data.title}</div>
+      <div class="marker-desc">${data.description}</div>
+
+      <div class="marker-buttons">
+        <button onclick="editMarker(${data.id})">✏️</button>
+        <button onclick="deleteMarker(${data.id})">🗑</button>
+      </div>
+    </div>
+  `;
+}
+
+  marker.bindPopup(renderPopup());
+
+  marker._customId = data.id;
+}
+
+// Геометрия города может быть доступна раньше, чем завершится инициализация
+// слоя сухой кисти. Для обработки кликов используем её, если она уже готова,
+// иначе безопасно проверяем исходный полигон города.
+function getSettlementClickPolygon(area, extraPixels) {
+  if (!area) return [];
+  if (typeof window.getSettlementBrushErasePolygon === "function") {
+    try {
+      const polygon = window.getSettlementBrushErasePolygon(area, extraPixels || 0);
+      if (Array.isArray(polygon) && polygon.length >= 3) return polygon;
+    } catch (error) {
+      console.warn("Не удалось получить визуальный контур города для клика:", error);
+    }
+  }
+  return Array.isArray(area.points) ? area.points : [];
+}
+
+function isPointInsideSettlementClickPolygon(latlng, polygon) {
+  if (!latlng || !Array.isArray(polygon) || polygon.length < 3) return false;
+  if (typeof window.pointInSettlement === "function") {
+    return window.pointInSettlement(latlng, polygon);
+  }
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const xi = Number(polygon[i].lng), yi = Number(polygon[i].lat);
+    const xj = Number(polygon[j].lng), yj = Number(polygon[j].lat);
+    const intersects = ((yi > latlng.lat) !== (yj > latlng.lat)) &&
+      (latlng.lng < (xj - xi) * (latlng.lat - yi) / ((yj - yi) || 0.0000001) + xi);
+    if (intersects) inside = !inside;
+  }
+  return inside;
+}
+
+// --- ДОБАВЛЕНИЕ МЕТКИ ПО КЛИКУ ---
+// Открытие меню города откладывается, чтобы двойной клик успевал
+// обработаться как команда начала нового маршрута из занятого города.
+let pendingCityMenuOpenTimer = null;
+function cancelPendingCityMenuOpen() {
+  if (pendingCityMenuOpenTimer !== null) {
+    clearTimeout(pendingCityMenuOpenTimer);
+    pendingCityMenuOpenTimer = null;
+  }
+}
+
+map.on('click', function(e) {
+  // В режиме редактора клики по карте добавляют точки контура,
+  // а не создают метки и не прокладывают маршрут.
+  if (window.settlementContourEditorActive) {
+    if (typeof window.handleSettlementContourEditorMapClick === 'function') {
+      window.handleSettlementContourEditorMapClick(e.latlng);
+    }
+    return;
+  }
+  // Первый клик по занятому городу не открывает редактор, но временно
+  // подавляет стандартный dblclick-zoom, чтобы второй клик мог обработаться
+  // как команда открытия редактора.
+  const pausedState = window.partyPlaybackState;
+  const pausedIntermediateId = pausedState && pausedState.status === "paused" &&
+    pausedState.intermediateSettlementReached && pausedState.intermediateSettlementId != null
+      ? String(pausedState.intermediateSettlementId) : null;
+  const pausedTerminal = typeof isTerminalSettlementPaused === "function" &&
+    isTerminalSettlementPaused(pausedState);
+  let pausedCityArea = pausedIntermediateId
+    ? (window.settlementAreas || []).find(item => String(item.id) === pausedIntermediateId)
+    : null;
+  if (!pausedCityArea && pausedTerminal && typeof getTerminalDestinationSettlement === "function") {
+    const terminalDestination = getTerminalDestinationSettlement();
+    pausedCityArea = terminalDestination ? terminalDestination.area : null;
+  }
+  // Дополнительная страховка для конечного города: состояние паузы иногда
+  // уже обновлено другим обработчиком, но маркер всё ещё скрыт в центре.
+  // В таком случае определяем занятый город по фактической позиции маркера.
+  if (!pausedCityArea && pausedState && pausedState.status === "paused" && window.partyMarker) {
+    // После форсированного марша и разбития лагеря Firebase может не вернуть
+    // флаг terminal/intermediate, а маркер при этом уже стоит в городе.
+    // Определяем занятое поселение по фактической позиции независимо от opacity.
+    const markerPosition = window.partyMarker.getLatLng();
+    pausedCityArea = (window.settlementAreas || []).find(area =>
+      isPointInsideSettlementClickPolygon(markerPosition, getSettlementClickPolygon(area, 4))
+    ) || null;
+  }
+  // Пока прокладывается новый маршрут, клики должны доходить до
+  // обработчика маршрута даже внутри города, из которого отряд выходит.
+  // Иначе проверка занятого города перехватывает их раньше routeMode.
+  if (!window.routeMode && pausedCityArea) {
+    const cityPolygon = getSettlementClickPolygon(pausedCityArea, 4);
+    if (isPointInsideSettlementClickPolygon(e.latlng, cityPolygon)) {
+      if (map.doubleClickZoom) map.doubleClickZoom.disable();
+      setTimeout(function() {
+        if (!window.routeMode && map.doubleClickZoom) map.doubleClickZoom.enable();
+      }, 500);
+      // Одиночный клик открывает меню с небольшой задержкой. Если игрок
+      // успевает сделать двойной клик, обработчик dblclick отменит таймер
+      // и запустит маршрут из этого города вместо открытия меню.
+      cancelPendingCityMenuOpen();
+      if (typeof window.openCityMenu === "function") {
+        const cityForMenu = pausedCityArea;
+        pendingCityMenuOpenTimer = setTimeout(function() {
+          pendingCityMenuOpenTimer = null;
+          // Не открываем меню, если за время ожидания началась прокладка
+          // маршрута или отряд покинул паузу в этом городе.
+          if (!window.routeMode && window.partyPlaybackState &&
+              window.partyPlaybackState.status === "paused") {
+            window.openCityMenu(cityForMenu);
+          }
+        }, 350);
+      }
+      return;
+    }
+  }
+  // Любой клик вне занятого города отменяет ожидающее открытие меню.
+  cancelPendingCityMenuOpen();
+  if (popupJustClosed || window.settlementDrawingActive || settlementJustDrew) return;
+
+  if (window.routeMode) {
+  window.handlePartyRouteClick(e.latlng);
+  return;
+}
+  if (window.routePendingConfirmation) return;
+
+  currentLatLng = e.latlng;
+  editId = null;
+
+  document.getElementById("form-title").innerText = "Новая метка";
+  document.getElementById("marker-title").value = "";
+  document.getElementById("marker-desc").value = "";
+
+  document.getElementById("marker-form").style.display = "block";
+});
+
+function deleteMarker(id) {
+  var confirmDelete = confirm("Удалить метку?");
+  if (!confirmDelete) return;
+
+  // удаляем из массива
+  savedMarkers = savedMarkers.filter(m => m.id !== id);
+  persistPersonalMarkers();
+
+  // удаляем с карты БЕЗ перезагрузки
+  map.eachLayer(function(layer) {
+    if (layer instanceof L.Marker && layer._customId === id) {
+      map.removeLayer(layer);
+    }
+  });
+}
+
+function editMarker(id) {
+  var marker = savedMarkers.find(m => m.id === id);
+  if (!marker) return;
+
+  editId = id;
+  currentLatLng = { lat: marker.lat, lng: marker.lng };
+
+  document.getElementById("form-title").innerText = "Редактирование";
+  document.getElementById("marker-title").value = marker.title;
+  document.getElementById("marker-desc").value = marker.description;
+
+  document.getElementById("marker-form").style.display = "block";
+}
+
+function closeForm() {
+  document.getElementById("marker-form").style.display = "none";
+}
+
+function saveMarker() {
+  var title = document.getElementById("marker-title").value;
+  var desc = document.getElementById("marker-desc").value;
+  var type = document.getElementById("marker-type").value;
+
+  if (!title) return;
+
+  if (editId) {
+    var marker = savedMarkers.find(m => m.id === editId);
+    marker.title = title;
+    marker.description = desc;
+    marker.type = type;
+
+    // обновляем popup БЕЗ reload
+    map.eachLayer(function(layer) {
+      if (layer instanceof L.Marker && layer._customId === editId) {
+        layer.setIcon(icons[type]);
+        layer.setPopupContent(`
+          <div class="marker-popup">
+            <div class="marker-title">${title}</div>
+            <div class="marker-desc">${desc}</div>
+
+            <div class="marker-buttons">
+              <button onclick="editMarker(${editId})">✏️</button>
+              <button onclick="deleteMarker(${editId})">🗑</button>
+            </div>
+          </div>
+        `);
+      }
+    });
+
+  } else {
+    var newMarker = {
+      lat: currentLatLng.lat,
+      lng: currentLatLng.lng,
+      title: title,
+      description: desc,
+      type: type,
+      id: Date.now()
+    };
+
+    savedMarkers.push(newMarker);
+    addMarker(newMarker);
+  }
+
+  persistPersonalMarkers();
+  closeForm();
+}
+
+document.addEventListener("keydown", function(e) {
+  if (e.key === "Escape") {
+    // Во время прокладки или подтверждения маршрута Escape
+    // выполняет то же действие, что и кнопка «Отменить».
+    if (window.routeMode || window.routePendingConfirmation) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
+      window.dispatchEvent(new Event("cancel-party-route"));
+
+      // Убираем клавиатурный фокус с маркера отряда,
+      // чтобы браузер не оставлял вокруг него рамку.
+      if (document.activeElement && document.activeElement.blur) {
+        document.activeElement.blur();
+      }
+      return;
+    }
+
+    map.closePopup();
+    closeForm();
+  }
+});
+
