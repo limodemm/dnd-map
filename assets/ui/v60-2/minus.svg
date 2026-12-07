@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><defs>
+  <linearGradient id="parchment" x1="0" y1="0" x2=".22" y2="1"><stop stop-color="#f2d9a8"/><stop offset=".52" stop-color="#d8bb82"/><stop offset="1" stop-color="#b58c53"/></linearGradient>
+  <filter id="grain" x="-4%" y="-4%" width="108%" height="108%" color-interpolation-filters="sRGB">
+   <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" seed="12" result="noise"/>
+   <feColorMatrix in="noise" type="matrix" values="0 0 0 0 .19 0 0 0 0 .12 0 0 0 0 .06 0 0 0 .35 0" result="speckle"/>
+   <feComposite in="speckle" in2="SourceAlpha" operator="in" result="grain"/>
+   <feComposite in="grain" in2="SourceGraphic" operator="over"/>
+  </filter>
+  <style>.ink{fill:none;stroke:#654b2e;stroke-width:1.15;stroke-linecap:round;opacity:.68}.detail{fill:none;stroke:#7e603a;stroke-width:1.05;opacity:.8}</style>
+ </defs><g fill="url(#parchment)" filter="url(#grain)"><path d="M8 27 55 26 56 36 9 37Z"/><path class="ink" d="M13 30 50 29 M16 34 31 33"/></g></svg>
