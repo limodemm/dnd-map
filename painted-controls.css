@@ -1,0 +1,72 @@
+/* V60.1 — first visual trial. The actual pace artwork supplied the border.
+   CSS only: preserve the eight existing controls, their hitboxes and events. */
+body .leaflet-control-zoom.leaflet-bar {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body .leaflet-control-zoom.leaflet-bar > a,
+body #party-route-launch-panel .launch-actions > button {
+  position: relative;
+  background: #1a1713 url('assets/ui/painted-button-frame.webp') center / 100% 100% no-repeat !important;
+  border-color: transparent !important;
+  border-radius: 4px !important;
+  box-shadow: 0 2px 3px #0009 !important;
+  color: #dec395 !important;
+  font-size: 0 !important;
+  text-shadow: none !important;
+  transition: filter .12s ease, box-shadow .12s ease;
+}
+body #party-route-launch-panel .launch-actions > button > svg {
+  display: none !important;
+}
+body .leaflet-control-zoom.leaflet-bar > a::before,
+body #party-route-launch-panel .launch-actions > button::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 65%;
+  max-height: 65%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: url('assets/ui/painted-action-icons.svg') var(--painted-icon-x, 0%) center / 800% 100% no-repeat;
+  pointer-events: none;
+}
+body .leaflet-control-zoom .leaflet-control-zoom-in { --painted-icon-x: 0%; }
+body .leaflet-control-zoom .leaflet-control-zoom-out { --painted-icon-x: 14.285714%; }
+body #route-party-pause { --painted-icon-x: 28.571429%; }
+body #route-party-play { --painted-icon-x: 42.857143%; }
+body #route-party-edit { --painted-icon-x: 57.142857%; }
+body #route-party-camp { --painted-icon-x: 71.428571%; }
+body #route-party-short-rest { --painted-icon-x: 85.714286%; }
+body #route-party-elapsed-time { --painted-icon-x: 100%; }
+@media (hover: hover) {
+  body .leaflet-control-zoom.leaflet-bar > a:hover:not(.leaflet-disabled),
+  body #party-route-launch-panel .launch-actions > button:hover:not(:disabled) {
+    background: #1a1713 url('assets/ui/painted-button-frame.webp') center / 100% 100% no-repeat !important;
+    filter: brightness(1.19);
+    box-shadow: 0 0 6px #b58c534f, 0 2px 3px #0009 !important;
+  }
+}
+body .leaflet-control-zoom.leaflet-bar > a:focus-visible,
+body #party-route-launch-panel .launch-actions > button:focus-visible {
+  outline: 2px solid #e6c891 !important;
+  outline-offset: 2px;
+}
+body .leaflet-control-zoom.leaflet-bar > a.leaflet-disabled,
+body #party-route-launch-panel .launch-actions > button:disabled:not(.active) {
+  filter: grayscale(.55) brightness(.78);
+  opacity: .48;
+  box-shadow: none !important;
+}
+body #party-route-launch-panel .launch-actions > button.active,
+body #party-route-launch-panel .launch-actions > button.active:disabled {
+  opacity: 1;
+  filter: brightness(1.22) saturate(1.15);
+  box-shadow: 0 0 0 1px #b99a61, 0 0 7px #caa05a65 !important;
+}
+body .leaflet-control-zoom.leaflet-bar > a:active:not(.leaflet-disabled),
+body #party-route-launch-panel .launch-actions > button:active:not(:disabled) {
+  filter: brightness(.9);
+}
