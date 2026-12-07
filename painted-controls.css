@@ -177,75 +177,71 @@ body #party-route-launch-panel .launch-heading {
   padding-bottom: 3px !important;
   line-height: 1.15;
 }
+/* Compact two-position safety switch, with no end glyphs.
+   Native range input, value, direction and existing Firebase callbacks stay. */
 body #party-route-launch-panel .camp-safety {
-  height: 49px !important;
-  gap: 1px !important;
-  --safety-muted: #9e6d5f;
-  --safety-track: #45342d;
-  --safety-rim: #806351;
+  height: 42px !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  --safety-light: #ad7062;
+  --safety-deep: #70443b;
+  --safety-rim: #876451;
+  --safety-glow: #ad706255;
 }
 body #party-route-launch-panel .camp-safety[data-safety="safe"] {
-  --safety-muted: #b6a36e;
-  --safety-track: #4a4530;
-  --safety-rim: #8e7d57;
+  --safety-light: #c3a466;
+  --safety-deep: #82683c;
+  --safety-rim: #9c8050;
+  --safety-glow: #c3a46655;
 }
-body #party-route-launch-panel .camp-safety svg {
-  flex: 0 0 10px !important;
-  width: 10px !important;
-  height: 10px !important;
-  stroke: #8b7964 !important;
-}
-body #party-route-launch-panel .camp-safety[data-safety="unsafe"] svg:last-child,
-body #party-route-launch-panel .camp-safety[data-safety="safe"] svg:first-child {
-  stroke: var(--safety-muted) !important;
-}
+body #party-route-launch-panel .camp-safety svg { display: none !important; }
 body #party-route-launch-panel .camp-safety input {
-  width: 18px !important;
-  height: 27px !important;
-  flex: 0 0 27px !important;
+  width: 20px !important;
+  height: 36px !important;
+  flex: 0 0 36px !important;
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
-  /* Keep vertical-lr / rtl, min/max/step and value unchanged. */
   touch-action: none;
+  cursor: pointer;
 }
 body #party-route-launch-panel .camp-safety input::-webkit-slider-runnable-track {
   box-sizing: border-box;
-  width: 5px !important;
+  width: 7px !important;
   height: 100%;
   border: 1px solid var(--safety-rim);
-  border-radius: 3px;
-  background: var(--safety-track) !important;
-  box-shadow: inset 0 0 2px #15110e;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--safety-deep), var(--safety-light), var(--safety-deep)) !important;
+  box-shadow: inset 0 0 0 1px #211a1555, 0 0 4px var(--safety-glow);
 }
 body #party-route-launch-panel .camp-safety input::-webkit-slider-thumb {
   -webkit-appearance: none;
   box-sizing: border-box;
-  width: 13px !important;
-  height: 10px !important;
+  width: 15px !important;
+  height: 15px !important;
   margin-left: -5px !important;
-  border-radius: 3px;
+  border-radius: 50%;
   border: 1px solid #aa8d6a !important;
-  background: linear-gradient(155deg,#a88c6a,#70563d) !important;
-  box-shadow: inset 0 0 0 1px #544130, 0 1px 2px #0009;
+  background: radial-gradient(circle at 38% 30%, var(--safety-light) 0%, var(--safety-light) 35%, var(--safety-deep) 75%) !important;
+  box-shadow: inset 0 0 0 2px #30241c80, 0 0 5px var(--safety-glow), 0 1px 2px #000b;
 }
 body #party-route-launch-panel .camp-safety input::-moz-range-track {
   box-sizing: border-box;
-  width: 5px !important;
+  width: 7px !important;
   height: 100%;
   border: 1px solid var(--safety-rim);
-  border-radius: 3px;
-  background: var(--safety-track) !important;
-  box-shadow: inset 0 0 2px #15110e;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--safety-deep), var(--safety-light), var(--safety-deep)) !important;
+  box-shadow: inset 0 0 0 1px #211a1555, 0 0 4px var(--safety-glow);
 }
 body #party-route-launch-panel .camp-safety input::-moz-range-thumb {
   box-sizing: border-box;
-  width: 13px !important;
-  height: 10px !important;
-  border-radius: 3px;
+  width: 15px !important;
+  height: 15px !important;
+  border-radius: 50%;
   border: 1px solid #aa8d6a !important;
-  background: linear-gradient(155deg,#a88c6a,#70563d) !important;
-  box-shadow: inset 0 0 0 1px #544130, 0 1px 2px #0009;
+  background: radial-gradient(circle at 38% 30%, var(--safety-light) 0%, var(--safety-light) 35%, var(--safety-deep) 75%) !important;
+  box-shadow: inset 0 0 0 2px #30241c80, 0 0 5px var(--safety-glow), 0 1px 2px #000b;
 }
 body #party-route-launch-panel .camp-safety input:disabled { opacity: .65; cursor: default; }
 body #party-route-launch-panel .camp-safety input:focus-visible {
@@ -254,6 +250,45 @@ body #party-route-launch-panel .camp-safety input:focus-visible {
 }
 @media (max-width:480px) {
   body #party-route-launch-panel { padding: 4px 8px 5px !important; }
-  body #party-route-launch-panel .camp-safety { height: 46px !important; }
-  body #party-route-launch-panel .camp-safety input { height: 24px !important; flex-basis: 24px !important; }
+  body #party-route-launch-panel .camp-safety { height: 39px !important; }
+  body #party-route-launch-panel .camp-safety input { height: 33px !important; flex-basis: 0; flex: 0 0 33px !important; }
+}
+/* The replacement campfire is an independent transparent 80px raster,
+   optically centered, with distinct crossed logs. Other seven symbols unchanged. */
+body #party-route-launch-panel .launch-actions > #route-party-short-rest::before {
+  background: url('assets/ui/v60-6/campfire.webp') center / contain no-repeat;
+}
+/* Desktop only: put the zoom controls beside the visible map edge, not the
+   left edge of an oversized Leaflet container. Mobile position unchanged. */
+@media (pointer: fine) {
+  body #map .leaflet-control-zoom.leaflet-bar {
+    margin-left: var(--map-zoom-left, 10px) !important;
+    margin-top: var(--map-zoom-top, 10px) !important;
+  }
+}
+body #party-route-launch-panel,
+body #party-route-panel {
+  bottom: max(env(safe-area-inset-bottom, 0px), var(--map-panel-bottom, 18px)) !important;
+  transform-origin: center bottom !important;
+}
+/* Shared graphite/leather surface from the existing original texture.
+   Reuse the already loaded image; no new heavy background and no layout change.
+   The city-menu artwork remains independent. */
+body #party-route-launch-panel,
+body #party-route-panel,
+body #marker-form,
+body #party-action-confirmation-dialog,
+body #settlement-tools,
+body #camp-encounter-dialog,
+body #dnd-travel-event-dialog,
+body .leaflet-popup-content-wrapper,
+body .marker-popup {
+  background: radial-gradient(ellipse at 50% 0%, #53453822, transparent 70%),
+    linear-gradient(145deg, rgba(47,40,34,.82), rgba(24,22,20,.78)),
+    url('background.jpg') center / 420px auto repeat !important;
+  border-color: #78634c !important;
+}
+body #party-route-launch-panel .launch-heading,
+body #party-route-panel .route-heading {
+  text-shadow: 0 1px 2px #000d;
 }

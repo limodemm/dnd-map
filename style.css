@@ -216,7 +216,7 @@ body {
 @media (max-width: 600px) and (pointer: coarse),
        (max-height: 600px) and (pointer: coarse) {
   #celestial-clock {
-    --clock-diameter: clamp(62px, 21vmin, 84px);
+    --clock-diameter: clamp(68px, 23vmin, 92px);
     width: calc(var(--clock-diameter) * 1.13636);
     height: calc(var(--clock-diameter) * .5);
     clip-path: inset(0 -6px -8px -6px);
@@ -233,7 +233,7 @@ body {
   }
 }
 @media (max-height: 600px) and (orientation: landscape) and (pointer: coarse) {
-  #celestial-clock { --clock-diameter: clamp(56px, 17vmin, 72px); }
+  #celestial-clock { --clock-diameter: clamp(61px, 18.5vmin, 78px); }
 }
 
 /* Постоянные эффекты маршрута. Эти правила находятся в основном style-блоке,
@@ -886,3 +886,20 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
 
 /* V58.1: render decoded map tiles immediately, keeping the coarser layer underneath. */
 .dnd-map-detail .leaflet-tile-loaded { opacity: 1 !important; }
+
+/* Desktop startup: wait for the requested native-detail layer, not a
+   blurry intermediate preview. visibility preserves image geometry. */
+#map.dnd-sharp-start .leaflet-map-pane { visibility: hidden; }
+#map.dnd-sharp-start::before {
+  content: "Загрузка карты…";
+  position: absolute;
+  left: 50%; top: 50%; transform: translate(-50%, -50%);
+  z-index: 1151;
+  font: 14px Georgia, serif;
+  color: #bca588;
+  padding: 8px 12px;
+  background: #24211ee8;
+  border: 1px solid #78634c;
+  border-radius: 5px;
+  pointer-events: none;
+}

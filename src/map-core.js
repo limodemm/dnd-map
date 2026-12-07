@@ -167,21 +167,78 @@ function addMapDetailTiles() {
   var coarse = createLevel(-2, 2, false);
   var medium = createLevel(-1, 3, true);
   mapDetailLayer = createLevel(0, 4, true);
-  coarse.addTo(map);
+  var desktopAtStart = !window.matchMedia('(pointer: coarse)').matches;
+  var startup = desktopAtStart;
+  var startupTarget = null;
+  var startTimer = 0;
+  var startFrame = 0;
+  var mapElement = map.getContainer();
+  var levels = [coarse, medium, mapDetailLayer];
+  function finishStartup() {
+    startup = false;
+    clearTimeout(startTimer);
+    if (startFrame) cancelAnimationFrame(startFrame);
+    startFrame = 0;
+    mapElement.classList.remove('dnd-sharp-start');
+  }
+  function checkStartup() {
+    if (!startup || !startupTarget || !map.hasLayer(startupTarget) ||
+        startupTarget.isLoading() || startupTarget._dndTileError) return;
+    var container = startupTarget.getContainer();
+    if (!container || !container.querySelector('.leaflet-tile-loaded')) return;
+    if (startFrame) cancelAnimationFrame(startFrame);
+    startFrame = requestAnimationFrame(function() {
+      startFrame = 0;
+      if (startup && startupTarget && map.hasLayer(startupTarget) &&
+          !startupTarget.isLoading() && !startupTarget._dndTileError) finishStartup();
+    });
+  }
+  levels.forEach(function(layer) {
+    layer.on('loading', function() { layer._dndTileError = false; });
+    layer.on('tileerror', function() { layer._dndTileError = true; });
+    layer.on('load', checkStartup);
+  });
+  if (startup) {
+    mapElement.classList.add('dnd-sharp-start');
+    // Never leave a blank map indefinitely on a failed or slow connection.
+    startTimer = setTimeout(finishStartup, 9000);
+    overlay.once('error', finishStartup);
+  }
+  function ensureLayer(layer) {
+    if (!map.hasLayer(layer)) layer.addTo(map);
+  }
   function syncDetailLevels() {
-    if (mapUsesOriginal) return;
+    if (mapUsesOriginal) { finishStartup(); return; }
     var desktop = !window.matchMedia('(pointer: coarse)').matches;
     var desired = DndMapTileQuality.level(map.getZoom(), window.devicePixelRatio, desktop);
-    if (desired >= -1 && !map.hasLayer(medium)) medium.addTo(map);
-    if (desired >= 0 && !map.hasLayer(mapDetailLayer)) mapDetailLayer.addTo(map);
+    startupTarget = levels[desired + 2];
+    // On desktop first load, request the actual sharp layer FIRST.
+    // Lower levels are kept underneath, not presented as the final first view.
+    if (startup) ensureLayer(startupTarget);
+    ensureLayer(coarse);
+    if (desired >= -1) ensureLayer(medium);
+    if (desired >= 0) ensureLayer(mapDetailLayer);
     if (desired < 0 && map.hasLayer(mapDetailLayer)) map.removeLayer(mapDetailLayer);
     if (desired < -1 && map.hasLayer(medium)) map.removeLayer(medium);
+    checkStartup();
   }
   syncDetailLevels();
-  // Update after discrete zoom and pinch; resize also handles DPR changes.
+  // Reconcile initial layout after browser load/bfcache restore and resize.
+  // Never simulate a user zoom or mutate party coordinates.
+  function reconcileViewport() {
+    requestAnimationFrame(function() {
+      if (mapUsesOriginal) return;
+      var actual = L.point(mapElement.clientWidth, mapElement.clientHeight);
+      if (!actual.equals(map.getSize())) scheduleMapViewportResize();
+      else syncDetailLevels();
+    });
+  }
   map.on('zoomend resize', syncDetailLevels);
-  window.addEventListener('resize', syncDetailLevels, {passive:true});
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', syncDetailLevels, {passive:true});
+  window.addEventListener('load', reconcileViewport, {once:true});
+  window.addEventListener('pageshow', reconcileViewport);
+  window.addEventListener('resize', reconcileViewport, {passive:true});
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', reconcileViewport, {passive:true});
+  reconcileViewport();
 }
 
 overlay.on('error', function() {
@@ -277,6 +334,15 @@ if (window.visualViewport) {
       wrapper.style.setProperty("--map-clock-top", `${frameTop}px`);
     }
     mapElement.style.setProperty("--map-image-inset", `${top}px ${right}px ${bottom}px ${left}px`);
+    // Use the very same visible image/frame geometry for the interface.
+    // The outer decorative map frame extends 13px beyond the image.
+    const zoomControl = map.zoomControl && map.zoomControl.getContainer();
+    const zoomWidth = zoomControl ? zoomControl.offsetWidth : 36;
+    const placement = DndMapUiGeometry.place(left, top, bottom, mapRect.bottom,
+      document.body.getBoundingClientRect().bottom, zoomWidth);
+    mapElement.style.setProperty("--map-zoom-left", placement.zoomLeft + "px");
+    mapElement.style.setProperty("--map-zoom-top", placement.zoomTop + "px");
+    document.body.style.setProperty("--map-panel-bottom", placement.panelBottom + "px");
 
     if (imageRect.right <= mapRect.left || imageRect.left >= mapRect.right ||
         imageRect.bottom <= mapRect.top || imageRect.top >= mapRect.bottom) {
