@@ -10,7 +10,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: map-tiles
+  group: map-tiles-v58-retry
   cancel-in-progress: false
 jobs:
   build:
