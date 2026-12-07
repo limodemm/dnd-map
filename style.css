@@ -1,9 +1,21 @@
 
 /* Возвращаем исходную текстуру пользователя: background.jpg рядом с HTML. */
+html {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 body {
   margin: 0;
-  min-height: 100vh;
-  overflow-x: hidden;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
   background: url('background.jpg') no-repeat center center fixed;
   background-size: cover;
   color: #d4c6a9;
@@ -51,12 +63,12 @@ body {
 }
 
 #map-wrapper {
-  height: 90vh;
-  height: 90dvh;
-  width: 90vw;
-  margin: 5vh auto;
-  margin: 5dvh auto;
-  position: relative;
+  height: 90%;
+  width: 90%;
+  margin: 0;
+  position: absolute;
+  top: 5%;
+  left: 5%;
   z-index: 0;
 }
 
@@ -200,16 +212,28 @@ body {
   z-index: 2;
   filter: drop-shadow(0 2px 3.2px rgba(0, 0, 0, 0.72));
 }
-@media (max-width: 600px) {
-  #celestial-clock { width: 122px; height: 53.3333px; clip-path: inset(0 -8px -10px -8px); }
-  #celestial-clock-disc { width: 97px; height: 97px; top: -48.5px; }
-  #celestial-clock-frame { width: 106.6667px; height: 106.6667px; top: -53.3333px; }
+/* Mobile: shrink both original images about their shared center. */
+@media (max-width: 600px) and (pointer: coarse),
+       (max-height: 600px) and (pointer: coarse) {
+  #celestial-clock {
+    --clock-diameter: clamp(62px, 21vmin, 84px);
+    width: calc(var(--clock-diameter) * 1.13636);
+    height: calc(var(--clock-diameter) * .5);
+    clip-path: inset(0 -6px -8px -6px);
+  }
+  #celestial-clock-disc {
+    width: calc(var(--clock-diameter) * .9090909);
+    height: calc(var(--clock-diameter) * .9090909);
+    top: calc(var(--clock-diameter) * -.45454545);
+  }
+  #celestial-clock-frame {
+    width: var(--clock-diameter);
+    height: var(--clock-diameter);
+    top: calc(var(--clock-diameter) * -.5);
+  }
 }
-/* Телефон в альбомной ориентации: весь циферблат уменьшается в 1,5 раза. */
-@media screen and (max-height: 600px) and (orientation: landscape) and (pointer: coarse) {
-  #celestial-clock { width: 100px; height: 44px; clip-path: inset(0 -7px -8px -7px); }
-  #celestial-clock-disc { width: 80px; height: 80px; top: -40px; }
-  #celestial-clock-frame { width: 88px; height: 88px; top: -44px; }
+@media (max-height: 600px) and (orientation: landscape) and (pointer: coarse) {
+  #celestial-clock { --clock-diameter: clamp(56px, 17vmin, 72px); }
 }
 
 /* Постоянные эффекты маршрута. Эти правила находятся в основном style-блоке,

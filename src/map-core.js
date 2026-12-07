@@ -89,7 +89,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 
 function addMapDetailTiles() {
   if (mapTileLayers.length || mapUsesOriginal) return;
-  var retina = window.devicePixelRatio >= 1.5;
+  // Detail selection uses actual fractional zoom and current device pixel ratio.
   var connection = navigator.connection;
   var limited = Boolean(connection && (connection.saveData ||
     /^(slow-2g|2g)$/.test(connection.effectiveType || ''))) ||
@@ -137,13 +137,13 @@ function addMapDetailTiles() {
     }
   });
 
-  function addLevel(nativeZoom, visibleFrom, zIndex, preload) {
+  function createLevel(nativeZoom, zIndex, preload) {
     var Layer = preload ? BufferedMapLayer : L.TileLayer.extend({
       getTileUrl: BufferedMapLayer.prototype.getTileUrl
     });
     var layer = new Layer('', {
       tileSize: 512,
-      minZoom: visibleFrom,
+      minZoom: -16,
       maxZoom: mapNativeZoom,
       minNativeZoom: nativeZoom,
       maxNativeZoom: nativeZoom,
@@ -158,21 +158,36 @@ function addMapDetailTiles() {
       attribution: ''
     });
     mapTileLayers.push(layer);
-    layer.addTo(map);
     return layer;
   }
 
-  // At overview, the 1754×1240 level is always available, rather than
-  // stretching the 877×620 preview. The preview is only a quick first paint.
-  addLevel(-2, -16, 2, false);
-  addLevel(-1, retina ? -2 : -1, 3, true);
-  mapDetailLayer = addLevel(0, retina ? -1 : 0, 4, true);
+  // All three layers keep their fixed native coordinates. Attach only the
+  // detail levels needed for the real screen scale. Lower levels stay under
+  // sharper tiles while they decode; no rounded minZoom gating.
+  var coarse = createLevel(-2, 2, false);
+  var medium = createLevel(-1, 3, true);
+  mapDetailLayer = createLevel(0, 4, true);
+  coarse.addTo(map);
+  function syncDetailLevels() {
+    if (mapUsesOriginal) return;
+    var desktop = !window.matchMedia('(pointer: coarse)').matches;
+    var desired = DndMapTileQuality.level(map.getZoom(), window.devicePixelRatio, desktop);
+    if (desired >= -1 && !map.hasLayer(medium)) medium.addTo(map);
+    if (desired >= 0 && !map.hasLayer(mapDetailLayer)) mapDetailLayer.addTo(map);
+    if (desired < 0 && map.hasLayer(mapDetailLayer)) map.removeLayer(mapDetailLayer);
+    if (desired < -1 && map.hasLayer(medium)) map.removeLayer(medium);
+  }
+  syncDetailLevels();
+  // Update after discrete zoom and pinch; resize also handles DPR changes.
+  map.on('zoomend resize', syncDetailLevels);
+  window.addEventListener('resize', syncDetailLevels, {passive:true});
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', syncDetailLevels, {passive:true});
 }
 
 overlay.on('error', function() {
   if (mapUsesOriginal) return;
   mapUsesOriginal = true;
-  mapTileLayers.forEach(function(layer) { map.removeLayer(layer); });
+  mapTileLayers.forEach(function(layer) { if (map.hasLayer(layer)) map.removeLayer(layer); });
   mapTileLayers = [];
   mapDetailLayer = null;
   overlay.setUrl(imageUrl);
