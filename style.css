@@ -859,3 +859,6 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
   .city-menu-tab { font-size: clamp(10px, 2.2vh, 17px); }
   #city-menu-close { font-size: clamp(18px, 5vh, 27px); }
 }
+
+/* V58.1: render decoded map tiles immediately, keeping the coarser layer underneath. */
+.dnd-map-detail .leaflet-tile-loaded { opacity: 1 !important; }

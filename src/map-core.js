@@ -70,54 +70,80 @@ var map = L.map('map', {
   attributionControl: false,
 });
 
-// V58: a lightweight overview stays underneath the visible detail tiles.
+// V58.1: progressive map layers. Coarse and intermediate tiles stay visible
+// under the fine detail, including during panning and zoom transitions.
 var mapTilesRoot = 'assets/map-tiles-v1';
 var imageUrl = 'map.jpg';
 var mapUsesOriginal = false;
 var overlay = L.imageOverlay(mapTilesRoot + '/overview.webp', bounds, {
   pane: 'tilePane', zIndex: 1, interactive: false
 });
+var mapTileLayers = [];
 var mapDetailLayer = null;
 
 function addMapDetailTiles() {
-  if (mapDetailLayer || mapUsesOriginal) return;
-  // High-density displays fetch one finer level where available. At native
-  // resolution both modes use exactly the same original 512px tile pixels.
+  if (mapTileLayers.length || mapUsesOriginal) return;
   var retina = window.devicePixelRatio >= 1.5;
-  var offset = retina ? 1 : 0;
-  var DetailLayer = L.TileLayer.extend({
+
+  var BufferedMapLayer = L.TileLayer.extend({
     getTileUrl: function(coords) {
-      return mapTilesRoot + '/' + (coords.z + offset) + '/' +
+      return mapTilesRoot + '/' + coords.z + '/' +
         coords.x + '_' + (-coords.y - 1) + '.webp';
+    },
+    // Leaflet normally loads only tiles intersecting the viewport.
+    // Request an extra tile on each side so panning reveals ready pixels.
+    _getTiledPixelBounds: function(center) {
+      var pixelBounds = L.GridLayer.prototype._getTiledPixelBounds.call(this, center);
+      var padding = this.getTileSize();
+      return L.bounds(pixelBounds.min.subtract(padding), pixelBounds.max.add(padding));
     }
   });
-  mapDetailLayer = new DetailLayer('', {
-    tileSize: retina ? 256 : 512,
-    minZoom: -2 - offset,
-    maxZoom: mapNativeZoom,
-    minNativeZoom: -2 - offset,
-    maxNativeZoom: -offset,
-    bounds: L.latLngBounds(bounds),
-    noWrap: true,
-    keepBuffer: 1,
-    updateWhenIdle: true,
-    updateWhenZooming: false,
-    zIndex: 2,
-    attribution: ''
-  }).addTo(map);
+
+  function addLevel(nativeZoom, visibleFrom, zIndex, preload) {
+    var Layer = preload ? BufferedMapLayer : L.TileLayer.extend({
+      getTileUrl: BufferedMapLayer.prototype.getTileUrl
+    });
+    var layer = new Layer('', {
+      tileSize: 512,
+      minZoom: visibleFrom,
+      maxZoom: mapNativeZoom,
+      minNativeZoom: nativeZoom,
+      maxNativeZoom: nativeZoom,
+      bounds: L.latLngBounds(bounds),
+      noWrap: true,
+      keepBuffer: preload ? 2 : 1,
+      updateWhenIdle: false,
+      updateWhenZooming: true,
+      updateInterval: 80,
+      className: 'dnd-map-detail',
+      zIndex: zIndex,
+      attribution: ''
+    });
+    mapTileLayers.push(layer);
+    layer.addTo(map);
+    return layer;
+  }
+
+  // At overview, the 1754×1240 level is always available, rather than
+  // stretching the 877×620 preview. The preview is only a quick first paint.
+  addLevel(-2, -16, 2, false);
+  addLevel(-1, retina ? -2 : -1, 3, true);
+  mapDetailLayer = addLevel(0, retina ? -1 : 0, 4, true);
 }
 
-overlay.on('load', addMapDetailTiles);
 overlay.on('error', function() {
-  // Safe fallback for deployments in which generated tiles are not present.
   if (mapUsesOriginal) return;
   mapUsesOriginal = true;
+  mapTileLayers.forEach(function(layer) { map.removeLayer(layer); });
+  mapTileLayers = [];
+  mapDetailLayer = null;
   overlay.setUrl(imageUrl);
 });
 overlay.addTo(map);
 var mapOverviewZoom = getMapOverviewZoom(map.getSize());
 if (mapOverviewZoom !== null) map.setMinZoom(mapOverviewZoom);
 map.setView(L.latLngBounds(bounds).getCenter(), mapOverviewZoom === null ? -16 : mapOverviewZoom, { animate: false });
+addMapDetailTiles();
 
 function isMapOverview() {
   return map.getZoom() <= map.getMinZoom() + mapOverviewEpsilon;
