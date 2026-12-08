@@ -1,0 +1,121 @@
+{
+  "codexV1": {
+    "privateCharacters": {
+      ".read": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+      "$slot": {
+        ".write": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+        ".validate": "$slot.matches(/^([1-9]|[1-9][0-9]|100)$/) && newData.hasChildren(['name','role','location','description','portrait','revision','secret']) && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1))",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "role": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "location": {
+          ".validate": "newData.isString() && newData.val().length <= 160"
+        },
+        "description": {
+          ".validate": "newData.isString() && newData.val().length <= 8000"
+        },
+        "portrait": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "revision": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 2147483647"
+        },
+        "secret": {
+          ".validate": "newData.isString() && newData.val().length <= 12000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "publicCharacters": {
+      ".read": "auth != null",
+      "$slot": {
+        ".write": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+        ".validate": "$slot.matches(/^([1-9]|[1-9][0-9]|100)$/) && newData.hasChildren(['name','role','location','description','portrait','revision']) && newData.child('name').val().length > 0 && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1))",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "role": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "location": {
+          ".validate": "newData.isString() && newData.val().length <= 160"
+        },
+        "description": {
+          ".validate": "newData.isString() && newData.val().length <= 8000"
+        },
+        "portrait": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "revision": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 2147483647"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "privateImageIndex": {
+      ".read": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+      "$id": {
+        ".write": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+        ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.hasChildren(['name','width','height','createdAt'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "width": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1200"
+        },
+        "height": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1200"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "publicImageIndex": {
+      ".read": "auth != null",
+      "$id": {
+        ".write": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+        ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.hasChildren(['name','width','height','createdAt'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "width": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1200"
+        },
+        "height": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1200"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "privateImageFiles": {
+      "$id": {
+        ".read": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+        ".write": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+        ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.isString() && newData.val().length <= 450000 && newData.val().beginsWith('data:image/webp;base64,')"
+      }
+    },
+    "publicImageFiles": {
+      "$id": {
+        ".read": "auth != null",
+        ".write": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+        ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.isString() && newData.val().length <= 450000 && newData.val().beginsWith('data:image/webp;base64,')"
+      }
+    }
+  }
+}

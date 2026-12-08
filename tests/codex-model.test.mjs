@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {slotId,mediaId,validImage,publicCharacter,draftCharacter,imageMeta,readCharacters,readImages,parseReference} from '../src/codex-model.mjs';
+assert.equal(slotId(100),'100');assert.equal(slotId(101),null);assert.equal(slotId(0),null);
+assert.equal(mediaId('bad/path'),null);assert.equal(mediaId('a-1'),'a-1');
+assert.equal(validImage('data:image/webp;base64,AAAA'),true);assert.equal(validImage('data:image/svg+xml;base64,AAAA'),false);
+const d=draftCharacter({name:' NPC ',secret:'secret',portrait:'abc',revision:1});assert.equal(d.name,'NPC');assert.equal(d.secret,'secret');
+assert.equal(Object.hasOwn(publicCharacter(d),'secret'),false);
+assert.deepEqual(Object.keys(readCharacters({'1':d,'101':d,'2':{name:'',revision:1}})),['1']);
+assert.equal(imageMeta({name:'x',width:1201,height:10}),null);
+assert.deepEqual(Object.keys(readImages({a:{name:'x',width:50,height:50},'x/y':{name:'y',width:10,height:10}})),['a']);
+assert.deepEqual(parseReference('[[npc:100]]'),{type:'npc',id:'100'});assert.equal(parseReference('[[npc:101]]'),null);
+assert.deepEqual(parseReference('[[image:a-1]]'),{type:'image',id:'a-1'});assert.equal(parseReference('[[image:a/b]]'),null);

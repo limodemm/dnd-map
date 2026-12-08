@@ -244,3 +244,41 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   #dnd-journal .journal-menu-card{min-height:70px;border-width:5px;border-image-width:5px;gap:4px;}
   #dnd-journal .journal-menu-card strong{font-size:24px;}
 }
+
+/* V63.3: character folios and separate image library. */
+#dnd-journal button.journal-character-card {
+  display:block;width:100%;padding:0 0 5px;border:0;background:#292119;
+  box-shadow:0 2px 4px #0007;min-height:0;
+}
+#dnd-journal button.journal-character-card:hover{outline:1px solid #a68a62;}
+#dnd-journal .journal-nameplate{font:700 clamp(11px,1.3vw,19px)/1.1 var(--journal-display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d9bf92;}
+.codex-top-tools,.codex-grid-tools{display:flex;justify-content:flex-end;align-items:center;gap:6px;flex:none;color:#bba384;font-size:12px;}
+.codex-grid-tools{margin-bottom:5px;}
+.codex-profile{display:grid;grid-template-columns:minmax(90px,28%) minmax(0,1fr);gap:clamp(8px,2vw,24px);width:min(1100px,100%);margin:auto;align-items:start;}
+.codex-profile-portrait{position:sticky;top:0;}
+.codex-profile-page{display:flex;flex-direction:column;gap:9px;min-width:0;padding:clamp(9px,2vw,24px);border:8px solid transparent;border-image:url('assets/ui/v61-4/bronze-atlas.webp') 56 / 8px stretch;color:#392c20;background:linear-gradient(#e2d3b3ec,#c9b18aec),url('background.jpg') center/400px auto;}
+#dnd-journal .codex-profile-page h3{font:700 clamp(20px,3vw,36px)/1.1 var(--journal-display);text-align:center;}
+.codex-description{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;}
+.codex-field{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600;}
+#dnd-journal .codex-field :is(input,textarea,select){width:100%;min-width:0;padding:6px;color:#392c20;border:1px solid #a68a62;background:#ffedc344;font:400 15px/1.35 var(--journal-text);}
+#dnd-journal .codex-field textarea{min-height:80px;resize:vertical;}
+.codex-actions,.codex-upload,.codex-picker{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.codex-message{font-size:13px;overflow-wrap:anywhere;}
+.codex-publish-status{color:#785d3e;text-align:center;}
+#dnd-journal .codex-picker select,#dnd-journal .codex-upload input{font:14px var(--journal-text);min-width:0;max-width:100%;background:#272119;color:#dcc39a;border:1px solid #806647;padding:5px;}
+#dnd-journal .codex-picker select{flex:1;min-width:95px;}
+#dnd-journal .journal-inline-link{display:inline;padding:0 3px;border:0;color:#69421f;background:none;text-shadow:none;text-decoration:underline;min-height:0;}
+.journal-inline-image{display:block;margin:7px 0;}
+.journal-inline-image img{display:block;max-width:100%;max-height:420px;object-fit:contain;}
+.journal-inline-image small{display:block;font-style:italic;}
+.codex-gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px;}
+.codex-gallery-card{display:flex;flex-direction:column;gap:5px;padding:6px;min-width:0;border:1px solid #826b4f;background:#28211b;overflow-wrap:anywhere;}
+.codex-gallery-image{aspect-ratio:4/3;display:grid;place-items:center;background:#191613;overflow:hidden;}
+.codex-gallery-image img{width:100%;height:100%;object-fit:contain;}
+.codex-upload{margin-bottom:8px;}
+@media(max-width:650px) and (orientation:portrait){
+  .codex-profile{grid-template-columns:minmax(68px,26%) minmax(0,1fr);gap:5px;}
+  .codex-profile-page{padding:5px;border-width:4px;border-image-width:4px;gap:5px;}
+  #dnd-journal .codex-field :is(input,textarea,select){font-size:13px;padding:3px;}
+  .codex-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+}
