@@ -344,7 +344,7 @@ body #party-route-panel {
   background: linear-gradient(145deg, rgba(43,35,28,.66), rgba(21,19,17,.76)),
     url('background.jpg') center / cover fixed !important;
   border: 1px solid #67533f !important;
-  border-image: url('assets/ui/v61/atlas-frame.webp') 40 / 18px stretch !important;
+  border-image: url('assets/ui/v61-1/atlas-frame.webp') 64 / 18px round !important;
   border-radius: 6px 6px 0 0 !important;
   box-shadow: none !important;
   --atlas-joint-width: 0px;
