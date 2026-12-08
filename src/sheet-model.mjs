@@ -49,10 +49,11 @@ export function splitOverview(p){
       saves.push(...(match?.[1]||'').replace(/[.;]+$/,'').split(/[,;]\s*/).filter(Boolean));
       line=line.slice(match?.[0].length||line.length).trim();if(!line)continue;
     }
+    line=line.replace(passivePattern,' ').replace(initiativePattern,' ');
     const matches=[...line.matchAll(skillPattern)];
     for(const m of matches){const key=m[1].toLocaleLowerCase('ru');if(!seen.has(key)){seen.add(key);skills.push(m[1]+' '+scoreText(signedNumber(m[2])));}}
     const remaining=line.replace(skillPattern,' ').replace(/(?:^|\s)Навыки\s*:\s*/giu,' ').replace(passivePattern,' ').replace(initiativePattern,' ').replace(/^\s*[;,.•:\s]+|[;,.•:\s]+$/g,'').trim();
-    if(!remaining)continue;
+    if(!remaining||/^(?:Навыки|Владения)$/iu.test(remaining))continue;
     // Passive/initiative lines may also carry hit dice, inspiration or XP.
     if(matches.length&&/^[\s;,.•:+−–—-]*$/u.test(remaining))continue;
     if(/^(?:Пассивн|Инициатива|Вдохновение|Опыт|Кост[ьи]|\d+\/\d+\s*к\d+)/iu.test(remaining))extra.push(remaining);
@@ -68,13 +69,13 @@ export function splitOverview(p){
 }
 export function cleanFeatures(v){
   let s=text(v.features,30000);
-  const rain=isRain(v),ven=/^(?:вениамин|veniamin|venjamin|venjamin|venjamin)(?:\s|$|\()/iu.test(v.name||'');
+  const rain=isRain(v),ven=/^(?:вениамин|veniamin|venjamin)(?:\s|$|\()/iu.test(v.name||'');
   if(ven||rain){
     // Imported editorial notes are not game abilities. Preserve earlier actual character text.
     s=s.replace(/(?:^|\n)\s*Уточнения по исходному листу\s*:[\s\S]*$/iu,'');
   }
   if(rain){
-    s=s.replace(/Истощение\s*1\s*:\s*помеха\s+(?:на|при)\s+проверках?\s+характеристик(?:\s*\([^)]*\))?\.?\s*/giu,'')
+    s=s.replace(/Истощение\s*1\s*:\s*помеха\s+(?:на|при)\s+провер(?:ки|ках|ку|ка)\s+характеристик(?:\s*\([^)]*\))?\.?\s*/giu,'')
       .replace(/Кости хитов\s*(?::|\s+к\d+\s*,?)\s*(?:0 доступных|в листе записано, что осталось 0)[^.\n]*(?:\.(?=\s|$))?/giu,'')
       .replace(/(?:^|\n)\s*Плащ защиты отдан Анмору;[^\n]*/giu,'')
       .replace(/(?:^|\n)\s*(?:В листе 4 отметки магии договора II|Четыре ячейки магии договора II круга обозначены в листе|Магия договора: четыре ячейки II круга; короткий отдых)[^\n]*/giu,'');

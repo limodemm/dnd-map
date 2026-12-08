@@ -47,3 +47,6 @@ const detailed=M.cleanProfile({name:'Rain',className:'Колдун',abilities:{d
 const d=M.splitOverview(detailed);assert.deepEqual(d.skills,['Магия +0','Акробатика +2','Восприятие +3']);assert.equal(d.initiative,2);assert.equal(d.passivePerception,13);assert.deepEqual(d.proficiencies,['Языки: общий']);assert.deepEqual(d.extra,['Вдохновение отмечено']);
 assert.equal(M.cleanFeatures({name:'Вениамин',features:'Мрачная жатва.\n\nУточнения по исходному листу:\nЯчейки I: 4, II: 3.'}),'Мрачная жатва.');
 assert.equal(M.cleanFeatures({name:'Rain',className:'Колдун',features:'Проклятие ведьмовского клинка.\nИстощение 1: помеха на проверки характеристик. Кости хитов к8, в листе записано, что осталось 0, максимум нужно увеличить до 4.\nПлащ защиты отдан Анмору; свиток проклятья отдан Вениамину.\nВ листе 4 отметки магии договора II; по стандартной таблице колдуна 4-го уровня их 2.'}),'Проклятие ведьмовского клинка.');
+
+assert.deepEqual(M.splitOverview(M.cleanProfile({skills:'Пассивное восприятие 13. Инициатива +2.'})).skills,[]);
+assert.deepEqual(M.splitOverview(M.cleanProfile({skills:'Пассивное восприятие 13. Инициатива +2.'})).proficiencies,[]);
