@@ -10,14 +10,8 @@
   // Add only explicitly approved player UID; this does not grant GM access.
   const TACTICAL_PLAYER_UIDS=Object.freeze([]);
   const permitted=()=>M.canAccess(window.dndFirebase,TACTICAL_PLAYER_UIDS);
-  let lostMode=false, darknessStatus=null, movementStatus=null, lostToggle=null, rollButton=null, budgetInput=null;
-  function clearMovement(){lostMode=false;if(movementStatus)movementStatus.textContent='';}
-  function report(message){if(movementStatus)movementStatus.textContent=message;}
-  function reportTransition(i,wasInside){
-    if(i.type==='wall')return;
-    const inside=M.insideDarkness(items,i.x,i.y);
-    if(wasInside!==inside)report(inside?'Жетон вошёл в магическую тьму.':'Жетон вышел из магической тьмы.');
-  }
+  let directionNumbers=[1,2,3,4,5,6,7,8],sizeSelect=null,creationSize=1;
+  const directionNames=['вверх-вправо','вправо','вниз-вправо','вниз','вниз-влево','влево','вверх-влево','вверх'];
   const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(label)n.textContent=label;return n;};
   const se=(tag,attrs={})=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;};
   const key=()=> 'dnd-tactical-v1:'+uid;
@@ -25,7 +19,7 @@
   function load(){try{items=M.clean(JSON.parse(localStorage.getItem(key())||'[]'));}catch(e){items=[];}}
   function isOpen(){return root&&!root.hidden;}
   function active(){return items.find(i=>i.id===selected);}
-  function setTool(t,h=''){tool=t;hero=h;clearMovement();renderToolbar();}
+  function setTool(t,h=''){tool=t;hero=h;renderToolbar();}
   function renderToolbar(){
     if(!root)return;
     const i=active();
@@ -34,6 +28,10 @@
       b.setAttribute('aria-pressed',String(chosen));
       b.disabled=b.dataset.tool==='green'&&items.some(i=>i.type==='green'&&i.name===b.dataset.hero);
     });
+    const creating=tool==='red'||tool==='yellow';
+    const resizing=tool==='move'&&i&&['red','yellow'].includes(i.type);
+    sizeSelect.disabled=!creating&&!resizing;
+    sizeSelect.value=String(creating?creationSize:resizing?M.sizeFor(i.type,i.size):1);
     removeButton.disabled=!i;
     nameInput.disabled=!i||!['red','yellow'].includes(i.type);
     if(document.activeElement!==nameInput)nameInput.value=i?.name||'';
@@ -48,32 +46,23 @@
     tokenPreview.style.setProperty('--token-color',token?TOKEN_COLORS[token.type]:'#352c23');
     tokenPreview.style.color=token?.type==='yellow'?'#251f16':'#fff';
     tokenPreview.textContent=token?(token.name||({red:'Красный',yellow:'Жёлтый',green:'Зелёный'}[token.type])):'Выбери жетон';
-    tokenPreview.title=token?.name||'';
-    const inside=Boolean(token&&M.insideDarkness(items,token.x,token.y));
-    if(!inside)lostMode=false;
-    darknessStatus.textContent=!token?'Выбери персонажа':inside?'Внутри магической тьмы':'Вне магической тьмы';
-    darknessStatus.dataset.inside=String(inside);
-    lostToggle.disabled=!inside;lostToggle.checked=lostMode;
-    rollButton.disabled=!inside||!lostMode;budgetInput.disabled=!inside||!lostMode;
-    directionButtons.forEach((b,index)=>{b.disabled=!token||(!lostMode&&!M.step(token,index+1,items));});
+    tokenPreview.title=token?((token.name||'Жетон')+' · '+M.sizeFor(token.type,token.size)+'×'+M.sizeFor(token.type,token.size)):'';
+    directionButtons.forEach((b,index)=>{
+      const label=directionNumbers[index];
+      b.querySelector('.tactical-number').textContent=String(label);
+      b.setAttribute('aria-label',label+' — '+directionNames[index]);
+      b.title=label+' — '+directionNames[index]+(token&&!M.step(token,index+1,items)?' (препятствие)':'');
+      b.disabled=!token;
+    });
   }
   function moveDirection(n){
     if(!permitted()||!isOpen())return;
     const i=active();
-    if(lostMode){
-      const budget=budgetInput.value===''?undefined:Math.max(0,Math.floor(Number(budgetInput.value)||0));
-      const result=M.lostMove(items,i,n,budget);
-      if(!result||result.reason==='outside')return;
-      i.x=result.x;i.y=result.y;
-      const reason={collision:'столкновение — последняя свободная клетка',exit:'выход из тьмы',edge:'край поля',budget:'исчерпан лимит движения'}[result.reason];
-      lostMode=false;draw();save();
-      report('1к8: '+n+' · '+result.steps+' кл. · '+reason+'.');
-      return;
-    }
+    if(!i||i.type==='wall')return;
     const next=M.step(i,n,items);
-    if(!next)return;
-    const wasInside=M.insideDarkness(items,i.x,i.y);
-    Object.assign(i,next);draw();save();reportTransition(i,wasInside);
+    directionNumbers=M.shuffleDirections(directionNumbers);
+    if(next){Object.assign(i,next);draw();save();}
+    else {renderToolbar();hint.textContent='Движение заблокировано: занятая клетка или край поля.';}
   }
   function buildDirections(){
     directionPanel=el('aside',{class:'tactical-directions','aria-label':'Управление выбранным жетоном'});
@@ -89,20 +78,7 @@
     });
     tokenPreview=el('div',{class:'tactical-token-preview','aria-live':'polite'},'Выбери жетон');
     wheel.append(tokenPreview);
-    darknessStatus=el('p',{class:'tactical-darkness-status','aria-live':'polite'},'Выбери персонажа');
-    const lostLabel=el('label',{class:'tactical-lost-label'});
-    lostToggle=el('input',{type:'checkbox'});
-    lostLabel.append(lostToggle,el('span',{},'Потерялся · проверка < 10'));
-    lostToggle.addEventListener('change',()=>{
-      lostMode=lostToggle.checked;report(lostMode?'Выбери выпавшее направление или брось 1к8.':'');renderDirections(active());
-    });
-    const budgetLabel=el('label',{class:'tactical-lost-label'});
-    budgetInput=el('input',{type:'number',min:'0',max:'38',step:'1',placeholder:'—','aria-label':'Остаток движения в клетках'});
-    budgetLabel.append(el('span',{},'Лимит клеток'),budgetInput);
-    rollButton=el('button',{type:'button',class:'tactical-roll'},'Бросить 1к8');
-    rollButton.addEventListener('click',()=>{if(lostMode)moveDirection(1+Math.floor(Math.random()*8));});
-    movementStatus=el('p',{class:'tactical-movement-status','aria-live':'polite'});
-    directionPanel.append(wheel,el('p',{class:'tactical-direction-note'},'Обычный режим: 1 клетка за нажатие'),darknessStatus,lostLabel,budgetLabel,rollButton,movementStatus);
+    directionPanel.append(wheel,el('p',{class:'tactical-direction-note'},'1 клетка за нажатие · номера перемешиваются'));
     return directionPanel;
   }
   function buildRules(){
@@ -137,11 +113,12 @@
         g.append(se('circle',{cx:i.x+3,cy:i.y+3,r:3,fill:'none',stroke:'#74627f','stroke-width':.045,'stroke-dasharray':'.16 .12','pointer-events':'none'}));
         g.append(se('circle',{cx:i.x+3,cy:i.y+3,r:.10,fill:'#b68a3c',stroke:'#382e25','stroke-width':.035,'pointer-events':'none'}));
       }else{
-        const fill={red:'#a83b40',yellow:'#e1b83d',green:'#477b4a'}[i.type];
-        g.append(se('circle',{cx:i.x+.5,cy:i.y+.5,r:.435,fill,stroke:i.id===selected?'#2a2115':'#25221e','stroke-width':i.id===selected?.085:.045}));
-        if(i.id===selected)g.append(se('circle',{cx:i.x+.5,cy:i.y+.5,r:.49,fill:'none',stroke:'#ba8b37','stroke-width':.045,'pointer-events':'none'}));
+        const fill=TOKEN_COLORS[i.type],size=M.sizeFor(i.type,i.size),cx=i.x+size/2,cy=i.y+size/2;
+        if(size>1)g.append(se('rect',{x:i.x+.025,y:i.y+.025,width:size-.05,height:size-.05,fill, 'fill-opacity':.14,stroke:fill,'stroke-width':.045,'stroke-dasharray':'.12 .08'}));
+        g.append(se('circle',{cx,cy,r:.435*size,fill,stroke:i.id===selected?'#2a2115':'#25221e','stroke-width':i.id===selected?.085:.045}));
+        if(i.id===selected)g.append(se('circle',{cx,cy,r:.49*size,fill:'none',stroke:'#ba8b37','stroke-width':.045,'pointer-events':'none'}));
         if(i.name){
-          const t=se('text',{x:i.x+.5,y:i.y+.5,'text-anchor':'middle','dominant-baseline':'central','font-size':Math.min(.24,1.18/Math.max(1,i.name.length)),'font-weight':700,fill:i.type==='yellow'?'#251f16':'#fff','pointer-events':'none'});
+          const t=se('text',{x:cx,y:cy,'text-anchor':'middle','dominant-baseline':'central','font-size':Math.min(.24,1.18/Math.max(1,i.name.length))*size,'font-weight':700,fill:i.type==='yellow'?'#251f16':'#fff','pointer-events':'none'});
           t.textContent=i.name;g.append(t);
         }
       }
@@ -162,13 +139,12 @@
     if(tool!=='move'){
       const id=Date.now().toString(36)+'-'+(++serial).toString(36);
       const pos=tool==='wall'?M.darknessOrigin(p.x,p.y):{x:Math.floor(p.x),y:Math.floor(p.y)};
-      const i=M.add(items,tool,pos.x,pos.y,tool==='green'?hero:'',id);
+      const i=M.add(items,tool,pos.x,pos.y,tool==='green'?hero:'',id,creationSize);
       if(i){selected=i.id;tool='move';hero='';draw();save();if(i.type==='red'||i.type==='yellow')nameInput.focus();}
-      else if(tool!=='wall'&&M.occupied(items,Math.min(M.COLS-1,Math.floor(p.x)),Math.min(M.ROWS-1,Math.floor(p.y))))hint.textContent='Клетка занята. Выбери свободную.';
+      else if(tool!=='wall')hint.textContent='Нет свободного места для жетона этого размера.';
       return;
     }
     const nextSelected=hit?.dataset.piece||null;
-    if(nextSelected!==selected)clearMovement();
     selected=nextSelected;
     const i=active();draw();
     if(!i)return;
@@ -179,13 +155,13 @@
     if(!drag||e.pointerId!==drag.pointer||!permitted())return;
     const i=items.find(i=>i.id===drag.id), p=point(e);if(!i||!p)return;
     const pos=M.moveToward(items,i,p.x-drag.dx,p.y-drag.dy);
-    if(i.x!==pos.x||i.y!==pos.y){const wasInside=M.insideDarkness(items,i.x,i.y);lostMode=false;Object.assign(i,pos);draw();reportTransition(i,wasInside);}
+    if(i.x!==pos.x||i.y!==pos.y){Object.assign(i,pos);draw();}
   }
   function up(e){if(!drag||e.pointerId!==drag.pointer)return;drag=null;save();}
   function remove(){if(!permitted())return;items=items.filter(i=>i.id!==selected);selected=null;draw();save();}
   function close(restore=true){
     if(!root)return;
-    const wasOpen=!root.hidden;drag=null;clearMovement();root.hidden=true;
+    const wasOpen=!root.hidden;drag=null;root.hidden=true;
     document.body.classList.remove('dnd-tactical-open');
     if(wasOpen&&restore&&eye?.isConnected)eye.focus();
   }
@@ -213,7 +189,19 @@
     nameInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();nameInput.blur();}});
     removeButton=el('button',{type:'button',class:'tactical-remove'},'Удалить');removeButton.addEventListener('click',remove);
     hint=el('span',{class:'tactical-hint','aria-live':'polite'});
-    editRow.append(nameInput,removeButton,hint);toolbar.append(tools,closeButton,editRow);
+    sizeSelect=el('select',{'aria-label':'Размер красного или жёлтого жетона',class:'tactical-size'});
+    for(const [value,label] of [[1,'Маленький / Средний · 1×1'],[2,'Большой · 2×2'],[3,'Огромный · 3×3'],[4,'Гигантский · 4×4']]){
+      sizeSelect.append(el('option',{value:String(value)},label));
+    }
+    sizeSelect.addEventListener('change',()=>{
+      if(!permitted()||!isOpen())return;
+      const size=Number(sizeSelect.value);
+      if(tool==='red'||tool==='yellow'){creationSize=size;return;}
+      const i=active(),next=M.resize(items,i,size);
+      if(next){Object.assign(i,next);draw();save();}
+      else {renderToolbar();hint.textContent='Недостаточно свободных клеток для увеличения.';}
+    });
+    editRow.append(nameInput,sizeSelect,removeButton,hint);toolbar.append(tools,closeButton,editRow);
     svg=se('svg',{class:'tactical-grid',viewBox:'-.025 -.025 22.05 16.05',preserveAspectRatio:'xMidYMid meet','aria-label':'Белое поле: 22 столбца, 16 строк'});
     svg.append(se('rect',{x:0,y:0,width:M.COLS,height:M.ROWS,fill:'#fff'}));
     let d='';for(let x=0;x<=M.COLS;x++)d+='M'+x+' 0V'+M.ROWS;for(let y=0;y<=M.ROWS;y++)d+='M0 '+y+'H'+M.COLS;
@@ -228,13 +216,13 @@
     root.addEventListener('keydown',e=>{
       if(e.key==='Escape'){e.preventDefault();close();return;}
       if(e.key==='Tab'){
-        const f=[...root.querySelectorAll('button:not(:disabled),input:not(:disabled)')];const first=f[0],last=f[f.length-1];
+        const f=[...root.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled)')];const first=f[0],last=f[f.length-1];
         if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
         else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
       }
-      if(e.target.matches('input'))return;
+      if(e.target.matches('input,select'))return;
       if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();remove();}
-      if(/^[1-8]$/.test(e.key)&&active()?.type!=='wall'){e.preventDefault();moveDirection(Number(e.key));return;}
+      if(/^[1-8]$/.test(e.key)&&active()?.type!=='wall'){e.preventDefault();moveDirection(directionNumbers.indexOf(Number(e.key))+1);return;}
       const keys={ArrowLeft:6,ArrowRight:2,ArrowUp:8,ArrowDown:4};
       if(keys[e.key]&&active()){
         e.preventDefault();const i=active(),n=keys[e.key];

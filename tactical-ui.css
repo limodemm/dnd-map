@@ -136,14 +136,14 @@ body.dnd-tactical-open #marker-form {visibility:hidden!important;}
   .tactical-rule p {font-size:10px;}
 }
 
-/* Darkness status and explicit opt-in lost movement. Main map unchanged. */
-.tactical-darkness-status,.tactical-movement-status {margin:0;text-align:center;font-size:12px;line-height:1.35;color:#d4c6a9;overflow-wrap:anywhere;}
-.tactical-darkness-status[data-inside="true"] {color:#d5b9e8;}
-.tactical-lost-label {display:flex;align-items:center;gap:4px;font-size:11px;line-height:1.25;cursor:pointer;}
-#dnd-tactical-board .tactical-lost-label input[type="checkbox"] {width:15px;height:15px;flex:none;margin:0;}
-#dnd-tactical-board .tactical-lost-label input[type="number"] {width:46px;min-width:0;padding:2px;}
-#dnd-tactical-board .tactical-roll {white-space:normal;}
-@media(max-height:500px) and (orientation:landscape),(max-width:650px) {
-  .tactical-darkness-status,.tactical-movement-status,.tactical-lost-label {font-size:10px;}
-  #dnd-tactical-board .tactical-lost-label input[type="checkbox"] {width:13px;height:13px;}
+/* Size selector belongs only to the tactical board. */
+#dnd-tactical-board .tactical-size {
+  min-width:0;max-width:48%;height:26px;padding:2px 4px;
+  color:#d4c6a9;background:#211e1a;border:1px solid #78644f;border-radius:4px;
+  font:inherit;box-sizing:border-box;
+}
+#dnd-tactical-board .tactical-size:disabled {opacity:.5;}
+@media(max-width:600px),(max-height:430px) and (pointer:coarse){
+  #dnd-tactical-board .tactical-size {height:22px;max-width:44%;}
+  .tactical-edit input {max-width:35%;}
 }
