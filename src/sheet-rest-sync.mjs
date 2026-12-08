@@ -2,13 +2,13 @@
    Masters recover all assigned sheets; owners can recover their own on reconnect.
    Transactions recompute from the latest state, so duplicate listeners are safe. */
 import {ref,onValue,runTransaction} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import * as M from './sheet-model.mjs?v=64.2';
-let epoch=0,stops=[],latest={long:0,short:0},profiles={},connected=false,eventsReady=false,failed=false,notify=()=>{},timer=null,running=new Set(),again=false;
+import * as M from './sheet-model.mjs?v=64.3';
+let epoch=0,stops=[],latest={long:0,short:0},history=[],profiles={},connected=false,eventsReady=false,failed=false,notify=()=>{},timer=null,running=new Set(),again=false;
 export const restSnapshot=()=>({...latest});
 export const restSyncStatus=()=>failed?'Автовосстановление недоступно · проверь правила или соединение':'';
 export function stopRestSync(){
   epoch++;for(const stop of stops)stop();stops=[];clearTimeout(timer);timer=null;
-  latest={long:0,short:0};profiles={};connected=false;eventsReady=false;failed=false;running=new Set();again=false;notify=()=>{};
+  latest={long:0,short:0};history=[];profiles={};connected=false;eventsReady=false;failed=false;running=new Set();again=false;notify=()=>{};
 }
 export function startRestSync(context,onStatus){
   stopRestSync();notify=onStatus;
@@ -21,7 +21,7 @@ export function startRestSync(context,onStatus){
   async function process(){
     if(!current()||!connected||!eventsReady||(!latest.long&&!latest.short))return;
     if(running.size){again=true;return;}
-    const batch={...latest},records=Object.entries(profiles);
+    const batch={...latest},events=history,records=Object.entries(profiles);
     let errors=0;
     await Promise.all(records.map(async ([id,record])=>{
       if(!M.uidValid(id)||(!master&&id!==uid))return;
@@ -35,7 +35,7 @@ export function startRestSync(context,onStatus){
           const state=M.decode(raw,p);
           if(raw!==null&&!state)throw Error('Invalid character state');
           const next=M.cleanState(state?.value,p);
-          if(!M.applyRests(next,p,batch))return;
+          if(!M.applyRests(next,p,batch,events))return;
           return {revision:(state?.revision||0)+1,payload:JSON.stringify(next)};
         },{applyLocally:false});
       }catch(error){errors++;console.warn('Character rest sync failed',error);}
@@ -50,7 +50,7 @@ export function startRestSync(context,onStatus){
   stops.push(onValue(ref(db,'.info/connected'),s=>{if(!current())return;connected=s.val()===true;if(connected)void process();}));
   stops.push(onValue(ref(db,'characterSheetsV1/restEvents'),s=>{
     if(!current())return;
-    latest=M.latestRests(s.val());eventsReady=true;failed=false;notify();void process();
+    latest=M.latestRests(s.val());history=M.restHistory(s.val());eventsReady=true;failed=false;notify();void process();
   },listenError));
   stops.push(onValue(ref(db,master?'characterSheetsV1/profiles':'characterSheetsV1/profiles/'+uid),s=>{
     if(!current())return;profiles=master?s.val()||{}:{[uid]:s.val()};void process();

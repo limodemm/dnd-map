@@ -1,8 +1,8 @@
 /* V64: player sheets isolated from map, journal and tactical state. */
 import {ref,onValue,get,runTransaction} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import * as M from './sheet-model.mjs?v=64.2';
-import {EQUIPMENT} from '../data/sheet-equipment.mjs?v=64';
-import {startRestSync,stopRestSync,restSnapshot,restSyncStatus} from './sheet-rest-sync.mjs?v=64.2';
+import * as M from './sheet-model.mjs?v=64.3';
+import {EQUIPMENT} from '../data/sheet-equipment.mjs?v=64.3';
+import {startRestSync,stopRestSync,restSnapshot,restSyncStatus} from './sheet-rest-sync.mjs?v=64.3';
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
 const btn=(label,fn,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',fn);return b;};
 const auth=()=>window.dndFirebase,ready=()=>Boolean(auth()?.ready&&auth()?.uid&&auth()?.auth?.currentUser?.uid===auth().uid);
@@ -111,19 +111,38 @@ function importEditor(area,id,existing,expected){
   }));
   area.append(form);
 }
+function compactValues(title,values,kind){
+  const section=el('section',{class:'sheet-overview-block'}),grid=el('div',{class:'sheet-check-grid '+kind});
+  section.append(el('h3',{},title));
+  for(const value of values){
+    const row=el('div',{class:'sheet-check'}),m=value.match(/^(.*?)\s+([+−–-]?\d+)$/u);
+    if(m)row.append(el('span',{},m[1]),el('strong',{},m[2]));else row.append(el('span',{},value));
+    grid.append(row);
+  }
+  if(values.length)section.append(grid);else section.append(el('small',{},'Не указаны'));
+  return section;
+}
 function overview(area){
+  area.classList.add('sheet-overview');
+  const data=M.splitOverview(profile);
   const stats=el('div',{class:'sheet-stats'});
   for(const k of M.ABILITIES){const v=profile.abilities[k],m=M.modifier(v);stats.append(card(M.LABELS[k],v===null?'—':v+' ('+(m>=0?'+':'')+m+')'));}
   area.append(stats);
+  const checks=el('div',{class:'sheet-overview-checks'});checks.append(compactValues('Спасброски',data.saves,'sheet-saves'),compactValues('Навыки',data.skills,'sheet-skills'));area.append(checks);
   const combat=el('div',{class:'sheet-stats combat'});
   combat.append(card('КД',fmt(profile.ac)),card('Хиты',fmt(state?.hp)+' / '+fmt(profile.maxHp)),card('Скорость',fmt(profile.speedFt)+' фт.'),card('Бонус мастерства',fmt(profile.proficiency)));area.append(combat);
-  if(state&&profile.maxHp!==null){const row=el('div',{class:'sheet-actions'});const hp=field('Текущие хиты',state.hp,'number'),temp=field('Временные хиты',state.tempHp,'number');hp.i.min=0;hp.i.max=profile.maxHp;temp.i.min=0;row.append(hp.l,temp.l,btn('Изменить хиты',()=>{const h=Number(hp.i.value),t=Number(temp.i.value);if(!Number.isInteger(h)||h<0||h>profile.maxHp||!Number.isInteger(t)||t<0||t>9999)return;void change(s=>{s.hp=h;s.tempHp=t;});},{...(canEdit()?{}:{disabled:''})}));area.append(row);}
+  const controls=el('div',{class:'sheet-overview-controls'});area.append(controls);
+  if(state&&profile.maxHp!==null){const row=el('div',{class:'sheet-actions sheet-hp-controls'});const hp=field('Текущие хиты',state.hp,'number'),temp=field('Временные хиты',state.tempHp,'number');hp.i.min=0;hp.i.max=profile.maxHp;temp.i.min=0;row.append(hp.l,temp.l,btn('Изменить хиты',()=>{const h=Number(hp.i.value),t=Number(temp.i.value);if(!Number.isInteger(h)||h<0||h>profile.maxHp||!Number.isInteger(t)||t<0||t>9999)return;void change(s=>{s.hp=h;s.tempHp=t;});},{...(canEdit()?{}:{disabled:''})}));controls.append(row);}
   if(state){
-    const row=el('div',{class:'sheet-actions'}),ex=field('Истощение (0–6)',state.exhaustion,'number');ex.i.min=0;ex.i.max=6;
+    const row=el('div',{class:'sheet-actions sheet-exhaustion-controls'}),ex=field('Истощение (0–6)',state.exhaustion,'number');ex.i.min=0;ex.i.max=6;
     row.append(ex.l,btn('Изменить истощение',()=>{if(ex.i.value==='')return;const n=Number(ex.i.value);if(Number.isInteger(n)&&n>=0&&n<=6)void change(s=>{s.exhaustion=n;});},{...(canEdit()?{}:{disabled:''})}));
     if(state.exhaustion===1)row.append(el('small',{},'Помеха на проверки характеристик (2014).'));
-    area.append(row);
+    controls.append(row);
   }
+  if(data.extra.length)area.append(el('p',{class:'sheet-overview-extra'},data.extra.join(' · ')));
+  const details=el('section',{class:'sheet-overview-block sheet-overview-details'});
+  if(data.alignment)details.append(el('p',{},'Мировоззрение: '+data.alignment));
+  details.append(el('h3',{},'Владения'),el('p',{class:'sheet-description'},data.proficiencies.join('\n')||'Не указаны'));area.append(details);
   const j=M.jumps(profile),cap=M.capacity(profile);
   const move=el('div',{class:'sheet-parchment'});move.append(el('h3',{},'Движение и нагрузка'));
   if(j){
@@ -135,7 +154,8 @@ function overview(area){
     }
     move.append(jumpRow,el('p',{},'Разбег: 10 фт. (2 клетки), включён в расход движения. Каждый фут прыжка расходует 1 фут движения.'));
   }else move.append(el('p',{},'Укажи Силу в исходном листе для расчёта прыжков.'));
-  move.append(el('p',{},'Переносимый вес: '+fmt(cap)+' фунтов'+(cap!==null?' ('+fmt(cap*.45359237)+' кг)':'')+'.'));
+  const load=state?M.totals(state):null;
+  move.append(el('p',{},'Вес: '+(load?fmt(load.weight)+' / ':'')+fmt(cap)+' фн.'+(cap!==null?' ('+(load?fmt(load.weight*.45359237)+' / ':'')+fmt(cap*.45359237)+' кг)':'')+(load?.unknownWeight?' · без веса неуточнённых предметов':'')+'.'));
   area.append(move);
 }
 function renderResources(area){
@@ -167,7 +187,7 @@ function spells(area){
   const combat=el('div',{class:'sheet-stats combat'});combat.append(card('Сл заклинаний',fmt(profile.spellDC)),card('Атака заклинанием',profile.spellAttack===null?'—':(profile.spellAttack>=0?'+':'')+profile.spellAttack));area.append(combat);
   if(!state){area.append(el('p',{},'Загрузка состояния…'));return;}
   const pools=el('div',{class:'sheet-pools'});
-  for(const p of profile.pools){const box=el('div',{class:'sheet-pool'}),available=p.max-state.used[p.id];box.append(el('strong',{},p.name||'Ячейки '+p.level+' круга'),el('small',{},available+' / '+p.max+' · '+(p.reset==='short'?'короткий или долгий отдых':'долгий отдых')));
+  for(const p of profile.pools){const box=el('div',{class:'sheet-pool'}),available=p.max-state.used[p.id];box.append(el('strong',{},p.name||'Ячейки '+p.level+' круга'),el('small',{},available+' / '+p.max+' · '+(p.shortRecovery?'короткий отдых: до '+p.shortRecovery+' · долгий: все':p.reset==='short'?'короткий или долгий отдых':'долгий отдых')));
     const dots=el('div',{class:'sheet-slot-dots'});
     for(let i=0;i<p.max;i++){const spent=i>=available;dots.append(btn(spent?'◇':'◆',()=>void change(s=>M.slotChange(s,profile,p.id,spent?-1:1)),{'aria-label':spent?'Вернуть одну ячейку':'Потратить одну ячейку','aria-pressed':String(spent),...(canEdit()?{}:{disabled:''})}));}
     box.append(dots);pools.append(box);}
@@ -233,7 +253,7 @@ function render(){
   else if(tab==='overview')overview(area);
   else if(tab==='spells')spells(area);
   else if(tab==='inventory')inventory(area);
-  else if(tab==='features'){renderResources(area);area.append(el('h3',{},'Особенности и способности'),el('p',{class:'sheet-description'},profile.features||'Не заполнено.'),el('h3',{},'Навыки и владения'),el('p',{class:'sheet-description'},profile.skills||'Не заполнено.'));}
+  else if(tab==='features'){renderResources(area);area.append(el('h3',{},'Особенности и способности'),el('p',{class:'sheet-description'},profile.features.replace(/^Мировоззрение:[^\n]*\n?/mu,'')||'Не заполнено.'));}
   else if(tab==='story')area.append(el('div',{class:'sheet-parchment sheet-description'},profile.backstory||'Предыстория ещё не импортирована.'));
   else if(tab==='notes')area.append(el('div',{class:'sheet-parchment sheet-description'},profile.notes));
   else if(tab==='edit'&&gm())importEditor(area,target,profile,profileRev);

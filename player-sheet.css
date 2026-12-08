@@ -71,3 +71,30 @@ body.dnd-sheet-open :is(#map,#celestial-clock,#celestial-clock-join,#party-route
   #dnd-player-sheet .sheet-item-delete{grid-column:2;}
 }
 @media(max-width:650px){.sheet-weapon-heading h3{font-size:17px;}.sheet-weapon-damage{font-size:16px;}}
+
+/* V64.3: compact overview with consistently aligned editors. */
+#dnd-player-sheet .sheet-overview{gap:6px;container-type:inline-size}
+.sheet-overview .sheet-stats{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.sheet-overview .sheet-stat{padding:4px 2px;gap:2px}
+.sheet-overview .sheet-stat strong{font-size:clamp(15px,1.7vw,23px)}
+.sheet-overview .combat,.sheet-overview .sheet-parchment .sheet-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.sheet-overview-checks{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:6px;align-items:start}
+.sheet-overview-block{min-width:0;padding:5px 7px;border:1px solid #806647;background:#28211b}
+.sheet-overview-block h3{font-size:17px;color:#d9c39d;line-height:1.15;margin-bottom:3px!important}
+.sheet-check-grid{display:grid;gap:0 10px;grid-template-columns:1fr}
+.sheet-check-grid.sheet-skills{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sheet-check{display:flex;justify-content:space-between;align-items:baseline;gap:4px;min-width:0;padding:2px 0;border-bottom:1px solid #80664744;font-size:13px;line-height:1.2}
+.sheet-check span{overflow-wrap:anywhere}
+.sheet-check strong{white-space:nowrap;color:#e0c495;font-variant-numeric:tabular-nums}
+.sheet-overview-controls{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:6px}
+#dnd-player-sheet .sheet-overview-controls .sheet-actions{display:grid;align-items:end;gap:5px;min-width:0}
+.sheet-hp-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr)}
+.sheet-exhaustion-controls{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+#dnd-player-sheet .sheet-overview-controls input,#dnd-player-sheet .sheet-overview-controls button{width:100%;height:34px;min-height:34px}
+.sheet-overview-controls .sheet-field span{font-size:12px;line-height:1.15}
+.sheet-overview-controls small{grid-column:1/-1}
+.sheet-overview-extra{font-size:12px;color:#b9a489}
+.sheet-overview-details .sheet-description{line-height:1.25}
+.sheet-overview .sheet-parchment{gap:4px;padding:6px}
+@container(max-width:680px){.sheet-overview-checks{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}.sheet-check-grid.sheet-skills{grid-template-columns:repeat(2,minmax(0,1fr))}.sheet-overview-controls{grid-template-columns:1fr}}
+@container(max-width:400px){.sheet-overview .sheet-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.sheet-overview .combat,.sheet-overview .sheet-parchment .sheet-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sheet-overview-checks{grid-template-columns:1fr}.sheet-check-grid.sheet-saves{grid-template-columns:repeat(3,minmax(0,1fr))}.sheet-check{font-size:12px}}
