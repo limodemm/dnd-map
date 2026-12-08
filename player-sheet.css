@@ -45,3 +45,29 @@ body.dnd-sheet-open :is(#map,#celestial-clock,#celestial-clock-join,#party-route
 /* V64.1: imported source notes and tracked class/feat resources. */
 #dnd-player-sheet .sheet-import input[type=file]{padding:6px;max-width:100%;}
 #dnd-player-sheet .sheet-pool .sheet-actions strong{font-variant-numeric:tabular-nums;}
+
+/* V64.2: stable inventory columns and weapon cards. */
+#dnd-player-sheet .sheet-inventory{container-type:inline-size;min-width:0;}
+#dnd-player-sheet .sheet-item{
+  display:grid;grid-template-columns:minmax(0,1fr) 118px 112px 76px;
+  align-items:center;gap:8px;min-height:44px;padding:7px 4px;
+}
+.sheet-item-quantity{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;align-items:center;text-align:center;gap:4px;min-width:0;}
+#dnd-player-sheet .sheet-item-quantity button{width:100%;padding:2px;min-height:28px;}
+.sheet-item-quantity strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+#dnd-player-sheet .sheet-item-carry,#dnd-player-sheet .sheet-item-delete{width:100%;white-space:normal;}
+#dnd-player-sheet .sheet-item-info{min-width:0;white-space:normal;overflow-wrap:anywhere;}
+.sheet-weapon-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:7px;}
+.sheet-weapon{display:flex;flex-direction:column;gap:4px;padding:9px;border:5px solid transparent;border-image:url('assets/ui/v61-4/bronze-atlas.webp') 56 / 5px stretch;background:#2e261e;}
+.sheet-weapon-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;}
+.sheet-weapon-heading h3{overflow-wrap:anywhere;font-size:21px;}
+.sheet-weapon-heading .sheet-stat{flex:0 0 64px;padding:4px;}
+.sheet-weapon-damage{font:700 19px/1.2 "Cormorant Garamond",Georgia,serif;color:#d9bd89;overflow-wrap:anywhere;}
+.sheet-jump-cost{border-top:1px solid #66513a;padding-top:4px;margin-top:3px;}
+@container(max-width:550px){
+  #dnd-player-sheet .sheet-item{grid-template-columns:minmax(0,1fr) 105px;gap:4px 7px;padding:6px 3px;}
+  #dnd-player-sheet .sheet-item-quantity{grid-template-columns:27px minmax(0,1fr) 27px;gap:2px;}
+  #dnd-player-sheet .sheet-item-carry{grid-column:1;grid-row:auto;justify-self:start;width:auto;min-width:80px;}
+  #dnd-player-sheet .sheet-item-delete{grid-column:2;}
+}
+@media(max-width:650px){.sheet-weapon-heading h3{font-size:17px;}.sheet-weapon-damage{font-size:16px;}}

@@ -148,13 +148,12 @@ let partyIcon = createPartyIcon();
     const sharedRouteRef = ref(database, "party/route");
     // Состояние движения хранится внутри уже разрешённого узла party/route.
     // Отдельный party/movement запрещён текущими правилами Firebase Database.
-    window.publishPartyPlaybackState = async function(movement) {
+    window.publishPartyPlaybackState = async function(movement, sheetRest = null) {
       if (!window.dndFirebase || !window.dndFirebase.ready || !window.dndFirebase.uid) {
         throw new Error("Firebase ещё не готов");
       }
       await firebaseServerTimeOffsetPromise;
-      await update(sharedRouteRef, {
-        movement: {
+      const movementPayload = {
           // Метаданные расчёта привалов должны переживать любые последующие
           // Play/Pause и автоматические остановки, а не только запись лагеря.
           restElapsedCarryUnits: Math.max(0, Number(window.routeRestElapsedCarryUnits) || 0),
@@ -172,8 +171,28 @@ let partyIcon = createPartyIcon();
           ...movement,
           updatedAt: window.getRouteSynchronizedNow(),
           updatedBy: window.dndFirebase.uid
+      };
+      if (sheetRest && /^[A-Za-z0-9_-]{1,200}$/.test(sheetRest.id)) {
+        try {
+          await update(ref(database), {
+            "party/route/movement": movementPayload,
+            ["characterSheetsV1/restEvents/" + sheetRest.id]: {
+              kind: sheetRest.kind,
+              completedAt: serverTimestamp(),
+              confirmedBy: window.dndFirebase.uid
+            }
+          });
+          return;
+        } catch (error) {
+          // Old rules must not break the existing travel/rest functionality.
+          if (!String(error?.code || error?.message || "").toLowerCase().includes("permission_denied")) throw error;
+          await update(sharedRouteRef, { movement: movementPayload });
+          console.warn("Отдых сохранён, но листы персонажей не восстановлены: проверь правила V64.2.", error);
+          alert("Отдых отряда сохранён. Ячейки не восстановлены автоматически: нужны правила Firebase V64.2.");
+          return;
         }
-      });
+      }
+      await update(sharedRouteRef, { movement: movementPayload });
     };
 
     const actionConfirmationRef = ref(database, "party/route/actionConfirmation");
@@ -1022,7 +1041,7 @@ function ensurePartyActionConfirmationDialog() {
         }
         const accepted = await window.resolvePartyActionConfirmation(requestId, answer);
         if (accepted && answer === "yes") {
-          await performPartyRest(actionType, actionSafety, actionMovementSnapshot);
+          await performPartyRest(actionType, actionSafety, actionMovementSnapshot, requestId);
         }
       } catch (error) {
         console.error("Не удалось обработать подтверждение отдыха:", error);
@@ -1171,7 +1190,7 @@ async function performPartyElapsedTime(hours) {
   }
 }
 
-async function performPartyRest(action, campSafety = "unsafe", movementSnapshot = null) {
+async function performPartyRest(action, campSafety = "unsafe", movementSnapshot = null, requestId = null) {
   let state = window.partyPlaybackState;
   if (!state || (state.status !== "paused" && !movementSnapshot) || !["camp", "fire"].includes(action)) return;
   // Запрос палатки несёт снимок позиции и дневных границ именно того
@@ -1432,7 +1451,7 @@ async function performPartyRest(action, campSafety = "unsafe", movementSnapshot 
         forcedMarchStartUnits: Math.max(0, Number(routeForcedMarchStartUnits) || 0),
         forcedMarchEpochStartDistance: Math.max(0, Number(routeForcedMarchEpochStartDistance) || 0)
       } : {})
-    });
+    }, requestId ? { id: String(requestId), kind: action === "camp" ? "long" : "short" } : null);
   } catch (error) {
     routeRestResetDistances = previousRestResetDistances;
     routeRestElapsedCarryUnits = previousRestElapsedCarryUnits;
