@@ -31,26 +31,70 @@ export function readAttacks(v){
 }
 // Campaign-specific pact magic; the imported four slots are already doubled.
 export function isRain(v){return /^(?:rain|рэйн|рейн|рэйна|рейна)(?:\s|$|\()/iu.test(v?.name||'')&&/колдун|warlock/iu.test(v?.className||'');}
+// PHB 2014 warlock table: campaign doubles slots, short rest restores the base count.
+export function warlockSlots(level){return Number.isInteger(level)&&level>=1&&level<=20?(level===1?1:level<=10?2:level<=16?3:4):null;}
+const SKILL_NAMES=['Акробатика','Анализ','Расследование','Атлетика','Восприятие','Внимательность','Выживание','Выступление','Запугивание','История','Ловкость рук','Магия','Медицина','Обман','Природа','Проницательность','Религия','Скрытность','Убеждение','Уход за животными','Обращение с животными','Уход за зверями'];
+const skillPattern=new RegExp('(?:^|[\\s;,.•])('+SKILL_NAMES.join('|')+')\\s*[:=]?\\s*([+−–—-]?\\s*\\d{1,2})(?=$|[\\s;,.•])','giu');
+const passivePattern=/Пассивн(?:ое|ая|ый)\s+(?:восприятие|внимательность|мудрость(?:\s*\((?:восприятие|внимательность)\))?)\s*[:=]?\s*([+−–—-]?\s*\d{1,2})/iu;
+const initiativePattern=/Инициатива\s*[:=]?\s*([+−–—-]?\s*\d{1,2})/iu;
+const signedNumber=v=>Number(String(v).replace(/[−–—]/g,'-').replace(/\s/g,''));
+const scoreText=v=>v<0?'−'+Math.abs(v):'+'+v;
 export function splitOverview(p){
-  const lines=(p.skills||'').split('\n').map(s=>s.trim()).filter(Boolean);
-  const saves=[],skills=[],extra=[],proficiencies=[];
-  for(const line of lines){
-    if(/^Спасброски\s*:/iu.test(line)){saves.push(...line.replace(/^Спасброски\s*:\s*/iu,'').replace(/\.$/,'').split(/[,;]\s*/));continue;}
-    if(/^(?:Акробатика|Атлетика|Анализ)\s/iu.test(line)){skills.push(...line.replace(/\.$/,'').split(/;\s*/));continue;}
-    if(/^(?:Пассивн|Инициатива|Вдохновение|Опыт|Кост[ьи])/iu.test(line)){extra.push(line);continue;}
-    proficiencies.push(line);
+  const source=(p.skills||'').replace(/\r/g,''),lines=source.split('\n').map(s=>s.trim()).filter(Boolean);
+  const saves=[],skills=[],extra=[],proficiencies=[],seen=new Set();
+  for(let line of lines){
+    if(/^Спасброски\s*:/iu.test(line)){
+      // Separate a following skills/proficiency heading if the importer used one line.
+      const match=line.match(/^Спасброски\s*:\s*([\s\S]*?)(?=\s*(?:Навыки|Владения)\s*:|$)/iu);
+      saves.push(...(match?.[1]||'').replace(/[.;]+$/,'').split(/[,;]\s*/).filter(Boolean));
+      line=line.slice(match?.[0].length||line.length).trim();if(!line)continue;
+    }
+    const matches=[...line.matchAll(skillPattern)];
+    for(const m of matches){const key=m[1].toLocaleLowerCase('ru');if(!seen.has(key)){seen.add(key);skills.push(m[1]+' '+scoreText(signedNumber(m[2])));}}
+    const remaining=line.replace(skillPattern,' ').replace(/(?:^|\s)Навыки\s*:\s*/giu,' ').replace(passivePattern,' ').replace(initiativePattern,' ').replace(/^\s*[;,.•:\s]+|[;,.•:\s]+$/g,'').trim();
+    if(!remaining)continue;
+    // Passive/initiative lines may also carry hit dice, inspiration or XP.
+    if(matches.length&&/^[\s;,.•:+−–—-]*$/u.test(remaining))continue;
+    if(/^(?:Пассивн|Инициатива|Вдохновение|Опыт|Кост[ьи]|\d+\/\d+\s*к\d+)/iu.test(remaining))extra.push(remaining);
+    else proficiencies.push(remaining);
   }
-  return {saves,skills,extra,proficiencies,alignment:p.alignment||p.features?.match(/^Мировоззрение:\s*([^\n]+)/mu)?.[1]||''};
+  const statSource=source+'\n'+(p.features||'');
+  const ini=statSource.match(initiativePattern),pass=statSource.match(passivePattern);
+  const perception=skills.find(s=>/^(?:Восприятие|Внимательность)\s/iu.test(s));
+  const perceptionBonus=perception?.match(/([+−–—-]\d+)$/u);
+  const initiative=integer(p.initiative,-30,50)??(ini?signedNumber(ini[1]):modifier(p.abilities?.dex));
+  const passivePerception=integer(p.passivePerception,0,99)??(pass?signedNumber(pass[1]):perceptionBonus?10+signedNumber(perceptionBonus[1]):null);
+  return {saves,skills,extra,proficiencies,initiative,passivePerception,alignment:p.alignment||p.features?.match(/^Мировоззрение:\s*([^\n]+)/mu)?.[1]||''};
+}
+export function cleanFeatures(v){
+  let s=text(v.features,30000);
+  const rain=isRain(v),ven=/^(?:вениамин|veniamin|venjamin|venjamin|venjamin)(?:\s|$|\()/iu.test(v.name||'');
+  if(ven||rain){
+    // Imported editorial notes are not game abilities. Preserve earlier actual character text.
+    s=s.replace(/(?:^|\n)\s*Уточнения по исходному листу\s*:[\s\S]*$/iu,'');
+  }
+  if(rain){
+    s=s.replace(/Истощение\s*1\s*:\s*помеха\s+(?:на|при)\s+проверках?\s+характеристик(?:\s*\([^)]*\))?\.?\s*/giu,'')
+      .replace(/Кости хитов\s*(?::|\s+к\d+\s*,?)\s*(?:0 доступных|в листе записано, что осталось 0)[^.\n]*(?:\.(?=\s|$))?/giu,'')
+      .replace(/(?:^|\n)\s*Плащ защиты отдан Анмору;[^\n]*/giu,'')
+      .replace(/(?:^|\n)\s*(?:В листе 4 отметки магии договора II|Четыре ячейки магии договора II круга обозначены в листе|Магия договора: четыре ячейки II круга; короткий отдых)[^\n]*/giu,'');
+  }
+  if(ven){
+    s=s.replace(/(?:^|\n)\s*Ячейки I:\s*4,\s*II:\s*3\.[^\n]*/giu,'')
+      .replace(/(?:^|\n)\s*Кольчуга учтена как обычная[^\n]*/giu,'')
+      .replace(/(?:^|\n)\s*Предыстория сохранена полностью из предыдущего PDF[^\n]*/giu,'');
+  }
+  return s.replace(/\n[ \t]*\n[ \t]*\n/g,'\n\n').trim();
 }
 export function cleanProfile(v={}){
   const abilities={};for(const k of ABILITIES)abilities[k]=integer(v.abilities?.[k],1,30);
-  const pools=unique(v.pools,p=>{if(!p||!safeId(p.id)||!integer(p.level,1,9)||!integer(p.max,1,30))return null;const rain=isRain(v)&&p.id==='pact';return {id:p.id,level:p.level,max:rain&&v.level===4?4:p.max,name:rain?'Магия договора':text(p.name,100),reset:rain||p.reset==='short'?'short':'long',...(rain?{shortRecovery:2}:integer(p.shortRecovery,1,p.max)?{shortRecovery:p.shortRecovery}:{})};},24);
+  const pools=unique(v.pools,p=>{if(!p||!safeId(p.id)||!integer(p.level,1,9)||!integer(p.max,1,30))return null;const rain=isRain(v)&&p.id==='pact',base=rain?warlockSlots(v.warlockLevel??v.level):null,max=base?base*2:p.max;return {id:p.id,level:p.level,max,name:rain?'Магия договора':text(p.name,100),reset:rain||p.reset==='short'?'short':'long',...(rain?{shortRecovery:base??Math.floor(max/2)}:integer(p.shortRecovery,1,max)?{shortRecovery:p.shortRecovery}:{})};},24);
   const resources=unique(v.resources,r=>{
     if(!r||!safeId(r.id)||!text(r.name,160).trim()||!integer(r.max,1,1000))return null;
     return {id:r.id,name:text(r.name,160),max:r.max,initialUsed:integer(r.initialUsed,0,r.max)??0,reset:['short','long','manual'].includes(r.reset)?r.reset:'long',details:text(r.details,2000)};
   },80);
   const spells=unique(v.spells,p=>{if(!p||!safeId(p.id)||!text(p.name,160).trim()||integer(p.level,0,9)===null)return null;return {id:p.id,name:text(p.name,160),level:p.level,school:text(p.school,80),casting:text(p.casting,120),range:text(p.range,120),duration:text(p.duration,120),components:text(p.components,180),description:text(p.description,6000),source:text(p.source,200),ritual:p.ritual===true,concentration:p.concentration===true,atWill:p.atWill===true,poolIds:Array.isArray(p.poolIds)?p.poolIds.filter(id=>pools.some(x=>x.id===id)).slice(0,24):[],resourceIds:Array.isArray(p.resourceIds)?p.resourceIds.filter(id=>resources.some(x=>x.id===id)).slice(0,20):[]};},250);
-  return {name:text(v.name,120),race:text(v.race,120),className:text(v.className,120),level:integer(v.level,1,20),background:text(v.background,120),abilities,ac:integer(v.ac,0,99),maxHp:integer(v.maxHp,1,9999),initialHp:integer(v.initialHp,0,integer(v.maxHp,1,9999)??9999),exhaustion:integer(v.exhaustion,0,6)??0,notes:text(v.notes,30000),attacks:readAttacks(v),restSince:integer(v.restSince,0,Number.MAX_SAFE_INTEGER)??0,speedFt:num(v.speedFt,0,500),proficiency:integer(v.proficiency,0,20),spellDC:integer(v.spellDC,0,99),spellAttack:integer(v.spellAttack,-30,30),size:['tiny','small','medium','large','huge','gargantuan'].includes(v.size)?v.size:'medium',carryMultiplier:num(v.carryMultiplier,.125,16)??1,jumpMultiplier:num(v.jumpMultiplier,.125,16)??1,alignment:text(v.alignment,120),backstory:text(v.backstory,30000),features:text(v.features,30000).replace(isRain(v)?/Четыре ячейки магии договора II круга обозначены в листе; стандарт PHB 2014 для колдуна 4 уровня — две\. Сохранены четыре до решения мастера\. Все четыре отметки расхода пустые\./u:/(?!)/,'Магия договора: четыре ячейки II круга; короткий отдых восстанавливает до двух, долгий — все (правило кампании).'),skills:text(v.skills,12000),source:text(v.source,200),inventory:unique(v.inventory,cleanItem,400),gold:integer(v.gold,0,100000000)??0,silver:integer(v.silver,0,100000000)??0,pools,spells,resources};
+  return {name:text(v.name,120),race:text(v.race,120),className:text(v.className,120),level:integer(v.level,1,20),warlockLevel:integer(v.warlockLevel,1,20),initiative:integer(v.initiative,-30,50),passivePerception:integer(v.passivePerception,0,99),background:text(v.background,120),abilities,ac:integer(v.ac,0,99),maxHp:integer(v.maxHp,1,9999),initialHp:integer(v.initialHp,0,integer(v.maxHp,1,9999)??9999),exhaustion:integer(v.exhaustion,0,6)??0,notes:text(v.notes,30000),attacks:readAttacks(v),restSince:integer(v.restSince,0,Number.MAX_SAFE_INTEGER)??0,speedFt:num(v.speedFt,0,500),proficiency:integer(v.proficiency,0,20),spellDC:integer(v.spellDC,0,99),spellAttack:integer(v.spellAttack,-30,30),size:['tiny','small','medium','large','huge','gargantuan'].includes(v.size)?v.size:'medium',carryMultiplier:num(v.carryMultiplier,.125,16)??1,jumpMultiplier:num(v.jumpMultiplier,.125,16)??1,alignment:text(v.alignment,120),backstory:text(v.backstory,30000),features:cleanFeatures(v),skills:text(v.skills,12000),source:text(v.source,200),inventory:unique(v.inventory,cleanItem,400),gold:integer(v.gold,0,100000000)??0,silver:integer(v.silver,0,100000000)??0,pools,spells,resources};
 }
 export function cleanState(raw,p){
   const used={};for(const pool of p.pools)used[pool.id]=integer(raw?.used?.[pool.id],0,pool.max)??0;

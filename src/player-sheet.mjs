@@ -1,8 +1,8 @@
 /* V64: player sheets isolated from map, journal and tactical state. */
 import {ref,onValue,get,runTransaction} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import * as M from './sheet-model.mjs?v=64.3';
-import {EQUIPMENT} from '../data/sheet-equipment.mjs?v=64.3';
-import {startRestSync,stopRestSync,restSnapshot,restSyncStatus} from './sheet-rest-sync.mjs?v=64.3';
+import * as M from './sheet-model.mjs?v=64.4';
+import {EQUIPMENT} from '../data/sheet-equipment.mjs?v=64.4';
+import {startRestSync,stopRestSync,restSnapshot,restSyncStatus} from './sheet-rest-sync.mjs?v=64.4';
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
 const btn=(label,fn,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',fn);return b;};
 const auth=()=>window.dndFirebase,ready=()=>Boolean(auth()?.ready&&auth()?.uid&&auth()?.auth?.currentUser?.uid===auth().uid);
@@ -131,6 +131,8 @@ function overview(area){
   const checks=el('div',{class:'sheet-overview-checks'});checks.append(compactValues('Спасброски',data.saves,'sheet-saves'),compactValues('Навыки',data.skills,'sheet-skills'));area.append(checks);
   const combat=el('div',{class:'sheet-stats combat'});
   combat.append(card('КД',fmt(profile.ac)),card('Хиты',fmt(state?.hp)+' / '+fmt(profile.maxHp)),card('Скорость',fmt(profile.speedFt)+' фт.'),card('Бонус мастерства',fmt(profile.proficiency)));area.append(combat);
+  const awareness=el('div',{class:'sheet-stats sheet-awareness'});
+  awareness.append(card('Инициатива',data.initiative===null?'—':(data.initiative>=0?'+':'')+data.initiative),card('Пассивное восприятие',fmt(data.passivePerception)));area.append(awareness);
   const controls=el('div',{class:'sheet-overview-controls'});area.append(controls);
   if(state&&profile.maxHp!==null){const row=el('div',{class:'sheet-actions sheet-hp-controls'});const hp=field('Текущие хиты',state.hp,'number'),temp=field('Временные хиты',state.tempHp,'number');hp.i.min=0;hp.i.max=profile.maxHp;temp.i.min=0;row.append(hp.l,temp.l,btn('Изменить хиты',()=>{const h=Number(hp.i.value),t=Number(temp.i.value);if(!Number.isInteger(h)||h<0||h>profile.maxHp||!Number.isInteger(t)||t<0||t>9999)return;void change(s=>{s.hp=h;s.tempHp=t;});},{...(canEdit()?{}:{disabled:''})}));controls.append(row);}
   if(state){
@@ -187,7 +189,7 @@ function spells(area){
   const combat=el('div',{class:'sheet-stats combat'});combat.append(card('Сл заклинаний',fmt(profile.spellDC)),card('Атака заклинанием',profile.spellAttack===null?'—':(profile.spellAttack>=0?'+':'')+profile.spellAttack));area.append(combat);
   if(!state){area.append(el('p',{},'Загрузка состояния…'));return;}
   const pools=el('div',{class:'sheet-pools'});
-  for(const p of profile.pools){const box=el('div',{class:'sheet-pool'}),available=p.max-state.used[p.id];box.append(el('strong',{},p.name||'Ячейки '+p.level+' круга'),el('small',{},available+' / '+p.max+' · '+(p.shortRecovery?'короткий отдых: до '+p.shortRecovery+' · долгий: все':p.reset==='short'?'короткий или долгий отдых':'долгий отдых')));
+  for(const p of profile.pools){const box=el('div',{class:'sheet-pool'}),available=p.max-state.used[p.id];box.append(el('strong',{},p.name?(p.id==='pact'?p.name+' · '+p.level+' круг':p.name):'Ячейки '+p.level+' круга'),el('small',{},available+' / '+p.max+' · '+(p.shortRecovery?'короткий отдых: до '+p.shortRecovery+' · долгий: все':p.reset==='short'?'короткий или долгий отдых':'долгий отдых')));
     const dots=el('div',{class:'sheet-slot-dots'});
     for(let i=0;i<p.max;i++){const spent=i>=available;dots.append(btn(spent?'◇':'◆',()=>void change(s=>M.slotChange(s,profile,p.id,spent?-1:1)),{'aria-label':spent?'Вернуть одну ячейку':'Потратить одну ячейку','aria-pressed':String(spent),...(canEdit()?{}:{disabled:''})}));}
     box.append(dots);pools.append(box);}
@@ -232,13 +234,12 @@ function inventory(area){
   }
   area.append(table);
   const add=el('div',{class:'sheet-parchment'}),search=el('input',{type:'search',placeholder:'Поиск по названию…','aria-label':'Поиск предметов'}),pick=el('select',{'aria-label':'Справочник снаряжения'});
-  const catalogToggle=btn('Магические предметы и транспорт',async()=>{
+  const catalogToggle=btn('Все предметы DMG / PHB / MM',async()=>{
     catalogToggle.disabled=true;catalogStatus.textContent='Загрузка справочника…';
-    try{const module=await import('../data/sheet-equipment-extra.mjs?v=64.3.2');if(!add.isConnected)return;catalog=[...EQUIPMENT,...module.EXTRA_EQUIPMENT];catalogStatus.textContent='';catalogToggle.hidden=true;fill();}
+    try{const module=await import('../data/sheet-equipment-extra.mjs?v=64.4');if(!add.isConnected)return;catalog=[...EQUIPMENT,...module.EXTRA_EQUIPMENT];catalogStatus.textContent='';catalogToggle.hidden=true;fill();}
     catch(error){if(add.isConnected){catalogToggle.disabled=false;catalogStatus.textContent='Не удалось загрузить. Повтори попытку.';}}
   });
   const catalogStatus=el('small',{'aria-live':'polite'}),refWeight=field('Вес (фн.)','','number'),refPrice=field('Цена (см)','','number');refWeight.i.step='any';refPrice.i.step='any';refWeight.i.min=0;refPrice.i.min=0;
-  const suggestion=btn('Подставить ориентир',()=>{if(selected?.suggestedPriceSp!=null)refPrice.i.value=selected.suggestedPriceSp;});suggestion.hidden=true;
   const itemMeta=el('small',{'aria-live':'polite'});
 
   let catalog=EQUIPMENT,selected=null;
@@ -247,13 +248,13 @@ function inventory(area){
     pick.replaceChildren(el('option',{value:''},'Выбрать предмет…'));
     for(const i of matches.slice(0,60))pick.append(el('option',{value:i.id},i.name+(i.priceSp!==null?' · '+M.money(i.priceSp):'')));
     catalogStatus.textContent=matches.length>60?'Найдено '+matches.length+' · уточни поиск (первые 60)':matches.length?'Найдено: '+matches.length:'Ничего не найдено';
-    selected=null;refWeight.i.value='';refPrice.i.value='';suggestion.hidden=true;itemMeta.textContent='';
+    selected=null;refWeight.i.value='';refPrice.i.value='';itemMeta.textContent='';
   }
   search.addEventListener('input',fill);
-  pick.addEventListener('change',()=>{selected=catalog.find(i=>i.id===pick.value)||null;refWeight.i.value=selected?.weightLb??'';refPrice.i.value=selected?.priceSp??'';suggestion.hidden=selected?.suggestedPriceSp==null;if(!suggestion.hidden)suggestion.textContent='Подставить ориентир: '+M.money(selected.suggestedPriceSp);itemMeta.textContent=selected?[selected.source,selected.details].filter(Boolean).join(' · '):'';});
+  pick.addEventListener('change',()=>{selected=catalog.find(i=>i.id===pick.value)||null;refWeight.i.value=selected?.weightLb??'';refPrice.i.value=selected?.priceSp??'';itemMeta.textContent=selected?[selected.source,selected.details].filter(Boolean).join(' · '):'';});
   fill();
   const values=el('div',{class:'sheet-actions'});values.append(refWeight.l,refPrice.l);
-  add.append(el('h3',{},'Добавить предмет'),catalogToggle,search,pick,catalogStatus,itemMeta,values,suggestion,btn('Из справочника',()=>{
+  add.append(el('h3',{},'Добавить предмет'),catalogToggle,search,pick,catalogStatus,itemMeta,values,btn('Из справочника',()=>{
     if(!selected)return;
     const weightLb=refWeight.i.value===''?null:Number(refWeight.i.value),priceSp=refPrice.i.value===''?null:Number(refPrice.i.value);
     const item=M.cleanItem({...selected,id:makeId(),weightLb,priceSp});if(!item)return;

@@ -23,7 +23,7 @@ const rain=M.cleanProfile({name:'Rain (раньше Araelion)',className:'Кол
 assert.equal(rain.pools[0].max,4);
 assert.equal(M.cleanProfile(rain).pools[0].max,4);
 assert.equal(rain.pools[0].shortRecovery,2);
-assert.deepEqual(M.splitOverview(rain),{saves:['Сил −1','Лов +2'],skills:['Акробатика +2','Анализ +2'],extra:['Пассивное восприятие 13.'],proficiencies:['Языки: общий.'],alignment:'Законно-нейтральный'});
+assert.deepEqual(M.splitOverview(rain),{saves:['Сил −1','Лов +2'],skills:['Акробатика +2','Анализ +2'],extra:[],proficiencies:['Языки: общий'],initiative:null,passivePerception:13,alignment:'Законно-нейтральный'});
 const rs=M.cleanState(null,rain);rs.used.pact=4;
 assert.equal(M.applyRests(rs,rain,{long:0,short:100}),true);assert.equal(rs.used.pact,2);
 assert.equal(M.applyRests(rs,rain,{long:0,short:100}),false);assert.equal(rs.used.pact,2);
@@ -34,3 +34,16 @@ const missed=M.cleanState(null,rain);missed.used.pact=4;
 const events={a:{kind:'short',completedAt:100},b:{kind:'short',completedAt:200}};
 assert.equal(M.applyRests(missed,rain,M.latestRests(events),M.restHistory(events)),true);assert.equal(missed.used.pact,0);
 assert.equal(M.applyRests(missed,rain,M.latestRests(events),M.restHistory(events)),false);
+
+for(const [level,base] of [[1,1],[2,2],[4,2],[10,2],[11,3],[16,3],[17,4],[20,4]]){
+  const p=M.cleanProfile({name:'Рэйн',className:'Колдун',level,pools:[{id:'pact',level:2,max:4,reset:'short'}]});
+  assert.equal(p.pools[0].max,base*2);
+  assert.equal(p.pools[0].shortRecovery,base);
+  const s=M.cleanState(null,p);s.used.pact=base*2;
+  M.rest(s,p,'short');assert.equal(s.used.pact,base);
+  M.rest(s,p,'long');assert.equal(s.used.pact,0);
+}
+const detailed=M.cleanProfile({name:'Rain',className:'Колдун',abilities:{dex:14},skills:'Спасброски: Сил −1, Лов +2.\nНавыки: Магия +0; Акробатика +2; Восприятие +3.\nПассивное восприятие 13. Инициатива +2. Вдохновение отмечено.\nЯзыки: общий.'});
+const d=M.splitOverview(detailed);assert.deepEqual(d.skills,['Магия +0','Акробатика +2','Восприятие +3']);assert.equal(d.initiative,2);assert.equal(d.passivePerception,13);assert.deepEqual(d.proficiencies,['Языки: общий']);assert.deepEqual(d.extra,['Вдохновение отмечено']);
+assert.equal(M.cleanFeatures({name:'Вениамин',features:'Мрачная жатва.\n\nУточнения по исходному листу:\nЯчейки I: 4, II: 3.'}),'Мрачная жатва.');
+assert.equal(M.cleanFeatures({name:'Rain',className:'Колдун',features:'Проклятие ведьмовского клинка.\nИстощение 1: помеха на проверки характеристик. Кости хитов к8, в листе записано, что осталось 0, максимум нужно увеличить до 4.\nПлащ защиты отдан Анмору; свиток проклятья отдан Вениамину.\nВ листе 4 отметки магии договора II; по стандартной таблице колдуна 4-го уровня их 2.'}),'Проклятие ведьмовского клинка.');

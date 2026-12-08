@@ -101,3 +101,5 @@ body.dnd-sheet-open :is(#map,#celestial-clock,#celestial-clock-join,#party-route
 
 .sheet-overview-controls{align-items:start}
 #dnd-player-sheet .sheet-overview-controls .sheet-field span{min-height:1.15em}
+
+#dnd-player-sheet .sheet-overview .sheet-awareness{grid-template-columns:repeat(2,minmax(0,1fr));}

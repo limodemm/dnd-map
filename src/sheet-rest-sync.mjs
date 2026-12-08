@@ -2,7 +2,7 @@
    Masters recover all assigned sheets; owners can recover their own on reconnect.
    Transactions recompute from the latest state, so duplicate listeners are safe. */
 import {ref,onValue,runTransaction} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import * as M from './sheet-model.mjs?v=64.3';
+import * as M from './sheet-model.mjs?v=64.4';
 let epoch=0,stops=[],latest={long:0,short:0},history=[],profiles={},connected=false,eventsReady=false,failed=false,notify=()=>{},timer=null,running=new Set(),again=false;
 export const restSnapshot=()=>({...latest});
 export const restSyncStatus=()=>failed?'Автовосстановление недоступно · проверь правила или соединение':'';
