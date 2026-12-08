@@ -76,7 +76,41 @@
     }
     return {x:cx,y:cy};
   }
-  const api={COLS,ROWS,HEROES,snap,clean,add,DIRECTIONS,step,occupied,moveToward};
+  // Legacy wall objects become darkness zones without changing saved coordinates.
+  const DARKNESS_OFFSETS=Array.from({length:36},(_,n)=>[n%6,Math.floor(n/6)])
+    .filter(([x,y])=>!((x===0||x===5)&&(y===0||y===5)));
+  function darknessCells(zone){
+    return zone?.type==='wall'?DARKNESS_OFFSETS.map(([x,y])=>({x:zone.x+x,y:zone.y+y})):[];
+  }
+  function insideDarkness(items,x,y){
+    return items.some(z=>{
+      if(z.type!=='wall')return false;
+      const dx=x-z.x,dy=y-z.y;
+      return dx>=0&&dx<6&&dy>=0&&dy<6&&!((dx===0||dx===5)&&(dy===0||dy===5));
+    });
+  }
+  function darknessOrigin(centerX,centerY){return snap('wall',centerX-3,centerY-3);}
+  // Stop before occupied cells or at the first free cell outside darkness.
+  // Optional movement budget (cells) prevents spending more speed than allowed.
+  function lostMove(items,item,direction,budget=COLS+ROWS){
+    if(!item||item.type==='wall'||!Number.isInteger(direction)||direction<1||direction>8)return null;
+    let x=item.x,y=item.y,steps=0;
+    if(!insideDarkness(items,x,y))return {x,y,steps,reason:'outside'};
+    const [dx,dy]=DIRECTIONS[direction-1];
+    const limit=Math.max(0,Math.min(COLS+ROWS,Math.floor(Number(budget)||0)));
+    while(steps<limit){
+      const nx=x+dx,ny=y+dy;
+      if(nx<0||nx>=COLS||ny<0||ny>=ROWS)return {x,y,steps,reason:'edge'};
+      if(occupied(items,nx,ny,item.id))return {x,y,steps,reason:'collision'};
+      x=nx;y=ny;steps++;
+      if(!insideDarkness(items,x,y))return {x,y,steps,reason:'exit'};
+    }
+    return {x,y,steps,reason:'budget'};
+  }
+  function canAccess(auth,allowed=[]){
+    return Boolean(auth?.ready&&auth?.uid&&(auth.isGameMaster||allowed.includes(auth.uid)));
+  }
+  const api={COLS,ROWS,HEROES,snap,clean,add,DIRECTIONS,step,occupied,moveToward,darknessCells,insideDarkness,darknessOrigin,lostMove,canAccess};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.DndTacticalModel=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
