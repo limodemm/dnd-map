@@ -1,6 +1,6 @@
 /* V63: private journal. Uses the existing Firebase app; never touches map data. */
 import { ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import { createCodex } from './journal-codex.mjs?v=63.3';
+import { createCodex } from './journal-codex.mjs?v=64';
 import { parseReference } from './codex-model.mjs?v=63.3';
 const M=window.DndJournalModel, wrapper=document.getElementById('map-wrapper');
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
@@ -135,7 +135,7 @@ function backSection(){
   else setScreen('menu');
 }
 function open(next='menu'){
-  if(!same()||document.body.classList.contains('dnd-tactical-open'))return;
+  if(!same()||document.body.classList.contains('dnd-tactical-open')||document.body.classList.contains('dnd-sheet-open'))return;
   if(!root)build();
   root.hidden=false;document.body.classList.add('dnd-journal-open');
   icon?.setAttribute('aria-expanded','true');
@@ -173,13 +173,10 @@ function render(){
     const panel=el('div',{class:'journal-menu'});
     for(const [name,label,sub,symbol] of [['notes','Записи','Личные хроники приключений','✎'],['characters','Персонажи','Лица этого мира','◈']]){
       const b=btn('',()=>setScreen(name),{class:'journal-menu-card'});
-      b.append(el('span',{class:'journal-menu-symbol','aria-hidden':'true'},symbol),el('strong',{},label),el('small',{},sub));panel.append(b);
+      b.append(el('img',{class:'journal-menu-emblem',src:'assets/ui/v64/'+name+'.svg',alt:'','aria-hidden':'true',draggable:'false'}),el('strong',{},label),el('small',{},sub));panel.append(b);
     }
     root.append(panel);
   }else if(screen==='characters'){
-    if(characterSlot===null&&window.dndFirebase.isGameMaster){
-      const tools=el('div',{class:'codex-top-tools'});tools.append(btn('Библиотека рисунков',()=>openGallery()));root.append(tools);
-    }
     codexArea=el('div',{class:'journal-character-area'});root.append(codexArea);
     if(characterSlot===null)codex.renderGrid(codexArea,openCharacter);
     else codex.renderCharacter(codexArea,characterSlot,()=>{characterSlot=null;render();});

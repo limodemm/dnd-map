@@ -1,0 +1,37 @@
+{
+  "characterSheetsV1": {
+    "profiles": {
+      ".read": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+      "$uid": {
+        ".read": "(auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) || (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) && newData.exists()",
+        ".validate": "newData.hasChildren(['revision','payload']) && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1))",
+        "revision": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 2147483647"
+        },
+        "payload": {
+          ".validate": "newData.isString() && newData.val().length <= 700000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "states": {
+      "$uid": {
+        ".read": "(auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) || (auth != null && auth.uid === $uid)",
+        ".write": "((auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) || (auth != null && auth.uid === $uid)) && root.child('characterSheetsV1/profiles').child($uid).exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['revision','payload']) && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1))",
+        "revision": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 2147483647"
+        },
+        "payload": {
+          ".validate": "newData.isString() && newData.val().length <= 700000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

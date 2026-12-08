@@ -1,0 +1,185 @@
+/* V64: player sheets isolated from map, journal and tactical state. */
+import {ref,onValue,get,runTransaction} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
+import * as M from './sheet-model.mjs?v=64';
+import {EQUIPMENT} from '../data/sheet-equipment.mjs?v=64';
+const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
+const btn=(label,fn,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',fn);return b;};
+const auth=()=>window.dndFirebase,ready=()=>Boolean(auth()?.ready&&auth()?.uid&&auth()?.auth?.currentUser?.uid===auth().uid);
+const gm=()=>ready()&&auth().isGameMaster===true;
+let icon=null,root=null,owner=null,target=null,tab='overview',profile=null,state=null,profileRev=0,stateRev=0,profiles={},stops=[],sessionStops=[],epoch=0,connected=false,busy=false,error='',profileLoaded=false,stateLoaded=false;
+const same=()=>ready()&&owner===auth().uid;
+const db=()=>auth().database;
+const path=(key,id)=>ref(db(),'characterSheetsV1/'+key+(id?'/'+id:''));
+const view=()=>root&&!root.hidden;
+const allowedTarget=()=>same()&&target&&M.uidValid(target)&&(gm()||target===owner);
+const fmt=n=>n===null||n===undefined?'—':Number(n.toFixed(2)).toLocaleString('ru-RU');
+const makeId=()=>crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+const card=(title,value)=>{const n=el('div',{class:'sheet-stat'});n.append(el('small',{},title),el('strong',{},String(value)));return n;};
+const field=(label,value,type='text')=>{const l=el('label',{class:'sheet-field'}),i=el('input',{type,'aria-label':label});i.value=value??'';l.append(el('span',{},label),i);return {l,i};};
+function stopTarget(){for(const stop of sessionStops)stop();sessionStops=[];profile=null;state=null;profileRev=0;stateRev=0;profileLoaded=false;stateLoaded=false;busy=false;error='';}
+function reset(){epoch++;stopTarget();for(const stop of stops)stop();stops=[];profiles={};connected=false;target=null;close(false);root?.remove();root=null;}
+function listen(){
+  if(stops.length||!same())return;
+  const e=epoch;
+  stops.push(onValue(ref(db(),'.info/connected'),s=>{if(e!==epoch||!same())return;connected=s.val()===true;paintStatus();}));
+  if(gm())stops.push(onValue(path('profiles'),s=>{if(e!==epoch||!same())return;profiles=s.val()||{};if(view()&&!target)render();},()=>{if(e===epoch){error='Правила листов ещё не настроены.';render();}}));
+}
+function selectTarget(id){
+  if(!same()||!M.uidValid(id)||(!gm()&&id!==owner))return;
+  stopTarget();target=id;tab='overview';const e=++epoch;
+  // Global listeners use the account identity, target-specific callbacks use a separate guard.
+  for(const stop of stops)stop();stops=[];listen();
+  let rawState=null;
+  const valid=()=>e===epoch&&allowedTarget()&&target===id;
+  function refresh(){if(profile&&stateLoaded){const parsed=M.decode(rawState,profile);state=parsed?.value||M.cleanState(null,profile);stateRev=parsed?.revision||0;if(rawState!==null&&!parsed){error='Некорректное состояние. Редактирование остановлено.';state=null;}}if(view())render();}
+  sessionStops.push(onValue(path('profiles',id),s=>{if(!valid())return;const raw=s.val(),p=M.decode(raw);profile=p?.value||null;profileRev=p?.revision||0;profileLoaded=true;if(raw!==null&&!p)error='Некорректный лист персонажа.';refresh();},()=>{if(valid()){error='Нет доступа к листу. Проверь правила Firebase.';profileLoaded=true;render();}}));
+  sessionStops.push(onValue(path('states',id),s=>{if(!valid())return;rawState=s.val();stateLoaded=true;refresh();},()=>{if(valid()){error='Нет доступа к состоянию листа.';stateLoaded=true;render();}}));
+  render();
+}
+function close(restore=true){if(!root)return;root.hidden=true;document.body.classList.remove('dnd-sheet-open');icon?.setAttribute('aria-expanded','false');if(restore&&icon?.isConnected)icon.focus();}
+function open(){
+  if(!same()||document.body.classList.contains('dnd-journal-open')||document.body.classList.contains('dnd-tactical-open'))return;
+  if(!root){root=el('section',{id:'dnd-player-sheet',role:'dialog','aria-modal':'true','aria-label':'Лист персонажа'});root.hidden=true;document.getElementById('map-wrapper').append(root);
+    root.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}else if(e.key==='Tab'){const f=[...root.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled)')].filter(n=>n.getClientRects().length);if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0]?.focus();}}e.stopPropagation();});
+  }
+  root.hidden=false;document.body.classList.add('dnd-sheet-open');icon.setAttribute('aria-expanded','true');listen();
+  if(!gm()&&target!==owner)selectTarget(owner);else render();
+  root.querySelector('.sheet-close')?.focus();
+}
+function paintStatus(){const n=root?.querySelector('.sheet-status');if(n)n.textContent=error||(busy?'Сохранение…':!connected?'Нет соединения с базой':'');}
+function canEdit(){return allowedTarget()&&connected&&!busy&&profile&&state&&stateLoaded;}
+async function change(mutator){
+  if(!canEdit())return;
+  const e=epoch,id=target,p=profile,expected=stateRev;
+  busy=true;error='';render();
+  try{
+    const result=await runTransaction(path('states',id),raw=>{
+      if(e!==epoch||!allowedTarget()||target!==id)return undefined;
+      const parsed=M.decode(raw,p);
+      if(raw!==null&&!parsed)return undefined;
+      if((parsed?.revision||0)!==expected)return undefined;
+      const next=M.cleanState(parsed?.value,p);
+      if(mutator(next)===false)return undefined;
+      return {revision:expected+1,payload:JSON.stringify(M.cleanState(next,p))};
+    },{applyLocally:false});
+    if(e!==epoch)return;
+    if(!result.committed)error='Действие не сохранено: состояние изменилось или достигнут предел. Повтори действие.';
+    else{const v=M.decode(result.snapshot.val(),p);if(v&&v.revision>=stateRev){state=v.value;stateRev=v.revision;}}
+  }catch(err){if(e===epoch)error='Сохранение не удалось: '+err.message;}
+  finally{if(e===epoch){busy=false;render();}}
+}
+async function saveProfile(id,value,expected){
+  if(!gm()||!connected||busy||!M.uidValid(id))return;
+  const p=M.cleanProfile(value);if(!p.name.trim()){error='Укажи имя персонажа.';paintStatus();return;}
+  if(JSON.stringify(p).length>700000){error='Слишком большой лист.';paintStatus();return;}
+  const e=epoch;busy=true;error='';paintStatus();
+  try{
+    const r=await runTransaction(path('profiles',id),raw=>{
+      if(e!==epoch||!gm())return undefined;
+      if((raw?.revision||0)!==expected)return undefined;
+      return {revision:expected+1,payload:JSON.stringify(p)};
+    },{applyLocally:false});
+    if(e!==epoch)return;
+    if(!r.committed)throw Error('Лист уже изменён. Открой актуальную версию.');
+    busy=false;selectTarget(id);
+  }catch(err){if(e===epoch){error=err.message;busy=false;paintStatus();}}
+}
+function importEditor(area,id,existing,expected){
+  const form=el('div',{class:'sheet-import'}),user=field('UID владельца',id||''),name=field('Имя персонажа',existing?.name||'');
+  user.i.readOnly=!!id;
+  const raw=el('textarea',{'aria-label':'Структурированные данные листа',spellcheck:'false'});
+  raw.value=JSON.stringify(existing||M.cleanProfile({}),null,2);
+  form.append(el('h3',{},existing?'Редактирование исходных данных':'Назначить лист игроку'),user.l,name.l,el('p',{},'Импорт структурированного JSON: характеристики, предметы, заклинания, предыстория. При отсутствии исходных данных поля остаются пустыми. Изменение профиля не заменяет уже сохранённое состояние инвентаря.'),raw,btn('Сохранить лист',()=>{
+    try{const parsed=JSON.parse(raw.value);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('Нужен объект JSON');parsed.name=name.i.value.trim();if(!M.uidValid(user.i.value.trim()))throw Error('Некорректный UID');void saveProfile(user.i.value.trim(),parsed,expected);}
+    catch(e){error=e.message;paintStatus();}
+  }));
+  area.append(form);
+}
+function overview(area){
+  const stats=el('div',{class:'sheet-stats'});
+  for(const k of M.ABILITIES){const v=profile.abilities[k],m=M.modifier(v);stats.append(card(M.LABELS[k],v===null?'—':v+' ('+(m>=0?'+':'')+m+')'));}
+  area.append(stats);
+  const combat=el('div',{class:'sheet-stats combat'});
+  combat.append(card('КД',fmt(profile.ac)),card('Хиты',fmt(state?.hp)+' / '+fmt(profile.maxHp)),card('Скорость',fmt(profile.speedFt)+' фт.'),card('Бонус мастерства',fmt(profile.proficiency)));area.append(combat);
+  if(state&&profile.maxHp!==null){const row=el('div',{class:'sheet-actions'});const hp=field('Текущие хиты',state.hp,'number'),temp=field('Временные хиты',state.tempHp,'number');hp.i.min=0;hp.i.max=profile.maxHp;temp.i.min=0;row.append(hp.l,temp.l,btn('Изменить хиты',()=>{const h=Number(hp.i.value),t=Number(temp.i.value);if(!Number.isInteger(h)||h<0||h>profile.maxHp||!Number.isInteger(t)||t<0||t>9999)return;void change(s=>{s.hp=h;s.tempHp=t;});},{...(canEdit()?{}:{disabled:''})}));area.append(row);}
+  const j=M.jumps(profile),cap=M.capacity(profile);
+  const move=el('div',{class:'sheet-parchment'});move.append(el('h3',{},'Движение и нагрузка'));
+  if(j){const jumpRow=el('div',{class:'sheet-stats'});for(const [label,n] of [['В длину с места',j.standing],['В длину с разбегом',j.running],['В высоту с места',j.highStanding],['В высоту с разбегом',j.highRunning]])jumpRow.append(card(label,fmt(n)+' фт. / '+fmt(n/5)+' кл.'));move.append(jumpRow,el('p',{},'Разбег: 10 фт. (2 клетки). Прыжок расходует движение; указана максимальная дистанция без учёта оставшегося движения.'));}else move.append(el('p',{},'Укажи Силу в исходном листе для расчёта прыжков.'));
+  move.append(el('p',{},'Переносимый вес: '+fmt(cap)+' фунтов'+(cap!==null?' ('+fmt(cap*.45359237)+' кг)':'')+'. Базовые правила 2014; без автоматического штрафа вариантной нагрузки.'));
+  area.append(move);
+}
+function spells(area){
+  const combat=el('div',{class:'sheet-stats combat'});combat.append(card('Сл заклинаний',fmt(profile.spellDC)),card('Атака заклинанием',fmt(profile.spellAttack)));area.append(combat);
+  if(!state){area.append(el('p',{},'Загрузка состояния…'));return;}
+  const pools=el('div',{class:'sheet-pools'});
+  for(const p of profile.pools){const box=el('div',{class:'sheet-pool'}),available=p.max-state.used[p.id];box.append(el('strong',{},p.name||'Ячейки '+p.level+' круга'),el('small',{},available+' / '+p.max+' · '+(p.reset==='short'?'короткий или долгий отдых':'долгий отдых')));
+    const dots=el('div',{class:'sheet-slot-dots'});
+    for(let i=0;i<p.max;i++){const spent=i>=available;dots.append(btn(spent?'◇':'◆',()=>void change(s=>M.slotChange(s,profile,p.id,spent?-1:1)),{'aria-label':spent?'Вернуть одну ячейку':'Потратить одну ячейку','aria-pressed':String(spent),...(canEdit()?{}:{disabled:''})}));}
+    box.append(dots);pools.append(box);}
+  area.append(pools);
+  const rest=el('div',{class:'sheet-actions'});
+  for(const [label,kind] of [['Восстановить ячейки · короткий отдых','short'],['Восстановить ячейки · долгий отдых','long']])rest.append(btn(label,()=>{if(confirm(label+'?'))void change(s=>M.rest(s,profile,kind));},{...(canEdit()?{}:{disabled:''})}));area.append(rest);
+  if(!profile.spells.length){area.append(el('p',{},'Список заклинаний пока не импортирован.'));return;}
+  const list=el('div',{class:'sheet-spell-grid'});
+  for(const sp of profile.spells.slice().sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name,'ru'))){
+    const c=el('article',{class:'sheet-spell'});c.append(el('h3',{},sp.name),el('small',{},(sp.level?'Круг '+sp.level:'Заговор')+(sp.school?' · '+sp.school:'')+(sp.concentration?' · Концентрация':'')+(sp.ritual?' · Ритуал':'')));
+    for(const [label,v] of [['Накладывание',sp.casting],['Дистанция',sp.range],['Длительность',sp.duration],['Компоненты',sp.components]])if(v)c.append(el('p',{},label+': '+v));
+    if(sp.description)c.append(el('p',{class:'sheet-description'},sp.description));if(sp.source)c.append(el('small',{},sp.source));
+    const ps=M.eligiblePools(profile,sp);if(sp.level===0||sp.atWill)c.append(el('small',{},'Без расхода ячейки'));else if(ps.length){const actions=el('div',{class:'sheet-actions'});for(const p of ps)actions.append(btn('Ячейка '+p.level+' · '+(p.name||'обычная'),()=>void change(s=>M.slotChange(s,profile,p.id,1)),{...(!canEdit()||state.used[p.id]>=p.max?{disabled:''}:{})}));c.append(actions);}
+    list.append(c);
+  }area.append(list);
+}
+function inventory(area){
+  if(!state){area.append(el('p',{},'Загрузка состояния…'));return;}
+  const total=M.totals(state),cap=M.capacity(profile),summary=el('div',{class:'sheet-stats'});
+  summary.append(card('Вес на персонаже',fmt(total.weight)+' фн.'+(total.unknownWeight?' + неизвестный':'')+' / '+fmt(cap)),card('Вес в кг',fmt(total.weight*.45359237)),card('Стоимость вещей',M.money(total.value)+(total.unknownValue?' + неизвестная':'')),card('Кошелёк',state.gold+' зм '+state.silver+' см'));area.append(summary);
+  if(cap!==null&&total.weight>cap)area.append(el('p',{class:'sheet-warning'},'Превышена базовая грузоподъёмность.'));
+  else if(total.unknownWeight)area.append(el('p',{class:'sheet-warning'},'Вес '+total.unknownWeight+' позиций не указан; итог неполный.'));
+  const coin=el('div',{class:'sheet-actions'}),gold=field('Золотые',state.gold,'number'),silver=field('Серебряные',state.silver,'number');coin.append(gold.l,silver.l,btn('Изменить кошелёк',()=>{const g=Number(gold.i.value),s=Number(silver.i.value);if([g,s].every(v=>Number.isInteger(v)&&v>=0&&v<=100000000))void change(x=>{x.gold=g;x.silver=s;});},{...(canEdit()?{}:{disabled:''})}));area.append(coin);
+  const table=el('div',{class:'sheet-inventory'});
+  for(const item of state.inventory){const row=el('article',{class:'sheet-item'}),info=el('div',{class:'sheet-item-info'});info.append(el('strong',{},item.name),el('small',{},'За шт.: '+fmt(item.weightLb)+' фн. · '+M.money(item.priceSp)),el('small',{},item.source||'Источник не указан'));if(item.details)info.append(el('p',{},item.details));
+    const controls=el('div',{class:'sheet-actions'});const disabled=canEdit()?{}:{disabled:''};
+    controls.append(btn('−',()=>void change(s=>{const i=s.inventory.find(x=>x.id===item.id);if(!i||i.qty<1)return false;i.qty--;}),{...disabled,'aria-label':'Уменьшить количество'}),el('strong',{},String(item.qty)),btn('+',()=>void change(s=>{const i=s.inventory.find(x=>x.id===item.id);if(!i||i.qty>=100000)return false;i.qty++;}),{...disabled,'aria-label':'Увеличить количество'}),btn(item.carried?'При себе':'На хранении',()=>void change(s=>{const i=s.inventory.find(x=>x.id===item.id);if(!i)return false;i.carried=!i.carried;}),disabled),btn('Удалить',()=>{if(confirm('Удалить '+item.name+'?'))void change(s=>{s.inventory=s.inventory.filter(x=>x.id!==item.id);});},disabled));
+    row.append(info,controls);table.append(row);}
+  area.append(table);
+  const add=el('div',{class:'sheet-parchment'}),pick=el('select',{'aria-label':'Справочник снаряжения'});
+  pick.append(el('option',{value:''},'Выбрать предмет…'));for(const i of EQUIPMENT)pick.append(el('option',{value:i.id},i.name+' · '+M.money(i.priceSp)));
+  add.append(el('h3',{},'Добавить предмет'),pick,btn('Из справочника',()=>{const found=EQUIPMENT.find(i=>i.id===pick.value);if(!found)return;const id=makeId();void change(s=>{if(s.inventory.length>=400)return false;s.inventory.push({...found,id});});},{...(canEdit()?{}:{disabled:''})}));
+  const n=field('Название своего предмета',''),w=field('Вес (фунты), пусто = неизвестно','','number'),p=field('Цена (серебряные), пусто = неизвестно','','number');w.i.step='any';p.i.step='any';
+  add.append(n.l,w.l,p.l,btn('Добавить свой предмет',()=>{if(!n.i.value.trim())return;const weight=w.i.value===''?null:Number(w.i.value),price=p.i.value===''?null:Number(p.i.value);if(weight!==null&&(!Number.isFinite(weight)||weight<0)||price!==null&&(!Number.isFinite(price)||price<0))return;const item=M.cleanItem({id:makeId(),name:n.i.value,weightLb:weight,priceSp:price,qty:1,source:'Указано пользователем',carried:true});if(item)void change(s=>{if(s.inventory.length>=400)return false;s.inventory.push(item);});},{...(canEdit()?{}:{disabled:''})}));area.append(add);
+}
+function render(){
+  if(!view())return;
+  const prior=root.querySelector('.sheet-content')?.scrollTop||0;root.replaceChildren();
+  const header=el('header',{class:'sheet-header'}),back=btn('‹ Отряд',()=>{epoch++;stopTarget();target=null;for(const stop of stops)stop();stops=[];listen();render();});if(!gm()||!target)back.style.visibility='hidden';
+  header.append(back,el('h2',{},profile?.name||'Листы персонажей'),btn('×',()=>close(),{class:'sheet-close','aria-label':'Закрыть'}));root.append(header);
+  if(profile){root.append(el('div',{class:'sheet-subtitle'},[profile.race,profile.className,profile.level?'Уровень '+profile.level:'',profile.background].filter(Boolean).join(' · ')));
+    const tabs=el('nav',{class:'sheet-tabs'});for(const [key,label] of [['overview','Основное'],['spells','Заклинания'],['inventory','Инвентарь'],['features','Особенности'],['story','Предыстория'],...(gm()?[['edit','Настройка мастера']]:[])])tabs.append(btn(label,()=>{tab=key;render();},{'aria-pressed':String(tab===key)}));root.append(tabs);}
+  const area=el('div',{class:'sheet-content'});root.append(area);
+  if(!target&&gm()){
+    const grid=el('div',{class:'sheet-roster'});for(const [id,raw] of Object.entries(profiles)){const p=M.decode(raw);if(M.uidValid(id)&&p)grid.append(btn(p.value.name||'Без имени',()=>selectTarget(id)));}
+    area.append(grid);importEditor(area,null,null,0);
+  }else if(!profileLoaded)area.append(el('p',{},'Загружаем лист персонажа…'));
+  else if(!profile){area.append(el('p',{},error||'Мастер ещё не назначил тебе лист персонажа.'));if(gm()&&target)importEditor(area,target,null,0);else if(!gm())area.append(el('p',{},'Передай мастеру свой UID: '+owner));}
+  else if(tab==='overview')overview(area);
+  else if(tab==='spells')spells(area);
+  else if(tab==='inventory')inventory(area);
+  else if(tab==='features'){area.append(el('h3',{},'Особенности и способности'),el('p',{class:'sheet-description'},profile.features||'Не заполнено.'),el('h3',{},'Навыки и владения'),el('p',{class:'sheet-description'},profile.skills||'Не заполнено.'));}
+  else if(tab==='story')area.append(el('div',{class:'sheet-parchment sheet-description'},profile.backstory||'Предыстория ещё не импортирована.'));
+  else if(tab==='edit'&&gm())importEditor(area,target,profile,profileRev);
+  const status=el('div',{class:'sheet-status','aria-live':'polite'});root.append(status);paintStatus();area.scrollTop=prior;
+}
+function syncAuth(){
+  if(!ready()){if(owner!==null)reset();owner=null;icon?.remove();icon=null;return;}
+  if(owner!==auth().uid){reset();owner=auth().uid;}
+  const bar=window.map?.zoomControl?.getContainer();if(!bar)return;
+  if(!icon||!icon.isConnected){
+    icon=el('a',{id:'dnd-player-sheet-icon',href:'#',role:'button','aria-label':'Лист персонажа',title:'Лист персонажа','aria-expanded':'false'});
+    icon.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();open();});
+    icon.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();open();}});
+    bar.insertBefore(icon,bar.querySelector('#dnd-tactical-eye'));
+  }
+  const journal=bar.querySelector('#dnd-journal-icon');if(journal&&journal.nextElementSibling!==icon)journal.after(icon);
+}
+const wait=setInterval(()=>{syncAuth();const a=auth()?.auth;if(a&&typeof a.onAuthStateChanged==='function'&&window.map?.zoomControl){clearInterval(wait);a.onAuthStateChanged(()=>queueMicrotask(syncAuth));}},300);
+syncAuth();

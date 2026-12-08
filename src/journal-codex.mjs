@@ -1,6 +1,8 @@
 /* V63.3: independent codex and image library. Never reads private nodes for players. */
 import { ref, get, set, update, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
 import {slotId,mediaId,validImage,publicCharacter,draftCharacter,imageMeta,readCharacters,readImages} from './codex-model.mjs?v=63.3';
+import { PORTRAITS } from './portrait-catalog.mjs?v=64';
+const APPROVED=Object.fromEntries(PORTRAITS.map(p=>[p.id,p]));
 const UNKNOWN='assets/ui/v63-2/unknown.webp';
 export function createCodex({el,btn,same,onChange}){
   let owner=null,epoch=0,stops=[],people={},images={},privateImages={},ready={characters:false,images:false,privateImages:false},errors={},cache=new Map();
@@ -44,7 +46,8 @@ export function createCodex({el,btn,same,onChange}){
   }
   function portrait(id,attrs={},hidden=false){
     const img=el('img',{src:UNKNOWN,alt:'',width:384,height:512,loading:'lazy',decoding:'async',draggable:'false',...attrs});
-    if(id)getImageData(id,hidden).then(src=>{if(src&&img.isConnected)img.src=src;});
+    if(APPROVED[id])img.src=APPROVED[id].src;
+    else if(id)getImageData(id,hidden).then(src=>{if(src&&img.isConnected)img.src=src;});
     return img;
   }
   function renderGrid(area,open){
@@ -92,10 +95,10 @@ export function createCodex({el,btn,same,onChange}){
       for(const f of Object.values(fields))right.append(f.box);
       const portraitLabel=el('label',{class:'codex-field'}),select=el('select',{'aria-label':'Портрет'});
       select.append(el('option',{value:''},'Без портрета'));
-      const available={...privateImages,...images};
-      for(const [id,meta] of Object.entries(available))select.append(el('option',{value:id},meta.name+(images[id]?'':' · закрыт')));
+      const available=Object.fromEntries(PORTRAITS.map(p=>[p.id,{name:p.name}]));
+      for(const [id,meta] of Object.entries(available))select.append(el('option',{value:id},meta.name));
       if(draft.portrait&&!available[draft.portrait])select.append(el('option',{value:draft.portrait},'Текущий портрет'));
-      select.value=draft.portrait;portraitLabel.append(el('span',{},'Портрет из библиотеки'),select);right.append(portraitLabel);
+      select.value=draft.portrait;portraitLabel.append(el('span',{},'Утверждённый портрет'),select);right.append(portraitLabel);
       function showPortrait(){left.replaceChildren(portrait(select.value,{class:'journal-portrait'},!images[select.value]));}
       showPortrait();select.addEventListener('change',showPortrait);
       const message=el('p',{class:'codex-message','aria-live':'polite'}),actions=el('div',{class:'codex-actions'});
@@ -114,8 +117,8 @@ export function createCodex({el,btn,same,onChange}){
         if(busy||!current()||!master())return;
         const v=data();
         if(kind==='publish'&&!v.name){message.textContent='Укажи имя персонажа.';return;}
-        if(kind==='publish'&&v.portrait&&!images[v.portrait]&&!privateImages[v.portrait]){message.textContent='Портрет отсутствует в библиотеке.';return;}
-        if(kind==='publish'&&!confirm('Открыть указанные сведения всем игрокам?'+(v.portrait&&!images[v.portrait]?' Выбранный закрытый портрет также станет доступен.':'')))return;
+        if(kind==='publish'&&v.portrait&&!APPROVED[v.portrait]&&!images[v.portrait]&&!privateImages[v.portrait]){message.textContent='Портрет отсутствует в библиотеке.';return;}
+        if(kind==='publish'&&!confirm('Открыть указанные сведения всем игрокам?'+(v.portrait&&!APPROVED[v.portrait]&&!images[v.portrait]?' Выбранный закрытый портрет также станет доступен.':'')))return;
         if(kind==='hide'&&!confirm('Снова скрыть карточку от игроков? Уже увиденные сведения и изображения не будут отозваны с их устройств.'))return;
         lock(true);message.textContent='Сохранение…';
         try{
@@ -130,7 +133,7 @@ export function createCodex({el,btn,same,onChange}){
             await saveDraft(v);
             if(session!==epoch||!current())return;
             if(kind==='publish'){
-              if(v.portrait&&!images[v.portrait])await publishImage(v.portrait);
+              if(v.portrait&&!APPROVED[v.portrait]&&!images[v.portrait])await publishImage(v.portrait);
               if(session!==epoch||!current())return;
               const result=await runTransaction(path('publicCharacters/'+key),old=>{
                 if(session!==epoch||!current()||!master()||(old?.revision||0)!==expectedPublic)return;
@@ -186,19 +189,6 @@ export function createCodex({el,btn,same,onChange}){
   function renderGallery(area,onInsert){
     area.replaceChildren();
     const message=el('p',{class:'codex-message','aria-live':'polite'}),grid=el('div',{class:'codex-gallery-grid'});
-    if(master()){
-      const form=el('div',{class:'codex-upload'});
-      const name=el('input',{placeholder:'Название рисунка',maxlength:120,'aria-label':'Название рисунка'});
-      const file=el('input',{type:'file',accept:'image/png,image/jpeg,image/webp','aria-label':'Файл рисунка'});
-      const submit=btn('Загрузить закрытый рисунок',async()=>{
-        if(!file.files[0]||!current()||!master())return;
-        submit.disabled=true;message.textContent='Загрузка…';
-        try{await upload(file.files[0],name.value);message.textContent='Рисунок загружен, пока виден только мастеру.';file.value='';name.value='';}
-        catch(e){message.textContent=e.message;}
-        finally{submit.disabled=false;}
-      });
-      submit.disabled=!ready.privateImages;form.append(name,file,submit);area.append(form);
-    }
     area.append(message,grid);
     const available=master()?{...privateImages,...images}:images;
     if(!Object.keys(available).length)grid.append(el('p',{},errors.images?'Библиотека ещё не настроена.':'В библиотеке пока нет доступных рисунков.'));

@@ -282,3 +282,7 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   #dnd-journal .codex-field :is(input,textarea,select){font-size:13px;padding:3px;}
   .codex-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
 }
+
+/* V64: engraved solid emblems instead of typographic symbols. */
+#dnd-journal .journal-menu-emblem{display:block;width:clamp(48px,10vw,130px);height:auto;max-height:42%;filter:drop-shadow(0 3px 4px #0009);object-fit:contain;flex-shrink:0;}
+@media(max-height:500px){#dnd-journal .journal-menu-emblem{width:clamp(36px,8vh,64px);}}
