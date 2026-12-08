@@ -27,7 +27,19 @@
     const item={id,type,name:type==='wall'?'':String(name??'').slice(0,40),...snap(type,x,y)};
     items.push(item);return item;
   }
-  const api={COLS,ROWS,HEROES,snap,clean,add};
+  // d8 starts at north-east, then proceeds clockwise.
+  const DIRECTIONS=Object.freeze([
+    [1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1]
+  ].map(Object.freeze));
+  function step(item,direction){
+    if(!item||item.type==='wall'||!TYPES.includes(item.type)||
+       !Number.isInteger(direction)||direction<1||direction>8)return null;
+    const [dx,dy]=DIRECTIONS[direction-1];
+    const x=item.x+dx,y=item.y+dy;
+    if(x<0||x>=COLS||y<0||y>=ROWS)return null;
+    return {x,y};
+  }
+  const api={COLS,ROWS,HEROES,snap,clean,add,DIRECTIONS,step};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.DndTacticalModel=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -6,6 +6,7 @@
   const NS='http://www.w3.org/2000/svg';
   let uid=null, items=[], selected=null, tool='move', hero='', drag=null, serial=0;
   let eye=null, root=null, svg=null, shapes=null, nameInput=null, removeButton=null, hint=null;
+  let directionPanel=null, tokenPreview=null, directionButtons=[];
   const permitted=()=>Boolean(window.dndFirebase?.ready&&window.dndFirebase?.isGameMaster&&window.dndFirebase?.uid);
   const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(label)n.textContent=label;return n;};
   const se=(tag,attrs={})=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;};
@@ -27,6 +28,57 @@
     nameInput.disabled=!i||!['red','yellow'].includes(i.type);
     if(document.activeElement!==nameInput)nameInput.value=i?.name||'';
     hint.textContent=tool==='move'?'Выбери жетон или границу периметра; перетащи или удали.':'Нажми на клетку для размещения.';
+    renderDirections(i);
+  }
+  const TOKEN_COLORS={red:'#a83b40',yellow:'#e1b83d',green:'#477b4a'};
+  function renderDirections(i){
+    if(!directionPanel)return;
+    const token=i&&i.type!=='wall'?i:null;
+    tokenPreview.classList.toggle('has-token',Boolean(token));
+    tokenPreview.style.setProperty('--token-color',token?TOKEN_COLORS[token.type]:'#352c23');
+    tokenPreview.style.color=token?.type==='yellow'?'#251f16':'#fff';
+    tokenPreview.textContent=token?(token.name||({red:'Красный',yellow:'Жёлтый',green:'Зелёный'}[token.type])):'Выбери жетон';
+    tokenPreview.title=token?.name||'';
+    directionButtons.forEach((b,index)=>{b.disabled=!token||!M.step(token,index+1);});
+  }
+  function moveDirection(n){
+    if(!permitted()||!isOpen())return;
+    const i=active(),next=M.step(i,n);
+    if(!next)return;
+    Object.assign(i,next);draw();save();
+  }
+  function buildDirections(){
+    directionPanel=el('aside',{class:'tactical-directions','aria-label':'Управление выбранным жетоном'});
+    directionPanel.append(el('h3',{},'Направление движения'));
+    const wheel=el('div',{class:'tactical-direction-wheel'});
+    const arrows=['↗','→','↘','↓','↙','←','↖','↑'];
+    const names=['вверх-вправо','вправо','вниз-вправо','вниз','вниз-влево','влево','вверх-влево','вверх'];
+    directionButtons=arrows.map((arrow,index)=>{
+      const n=index+1;
+      const b=el('button',{type:'button',class:'tactical-direction','data-direction':String(n),'aria-label':n+' — '+names[index],title:n+' — '+names[index]});
+      b.append(el('span',{class:'tactical-arrow','aria-hidden':'true'},arrow),el('span',{class:'tactical-number'},String(n)));
+      b.addEventListener('click',()=>moveDirection(n));wheel.append(b);return b;
+    });
+    tokenPreview=el('div',{class:'tactical-token-preview','aria-live':'polite'},'Выбери жетон');
+    wheel.append(tokenPreview);directionPanel.append(wheel,el('p',{class:'tactical-direction-note'},'1к8 · один шаг за нажатие'));
+    return directionPanel;
+  }
+  function buildRules(){
+    const panel=el('aside',{class:'tactical-rules','aria-label':'Правила магической тьмы'});
+    panel.append(el('h3',{},'Магическая тьма'),el('p',{class:'tactical-rule-intro'},'Внимательность · нюх или слух'));
+    const rules=[
+      ['< 10','Потерялся','Не знаешь, кто и где находится. Брось 1к8 и двигайся по выпавшему направлению, пока не выйдешь из тьмы или не упрёшься в занятую клетку. Останься на последней свободной клетке; знаешь лишь, что во что-то упёрся.'],
+      ['10','Направление','Знаешь точное направление к ближайшему персонажу (или каждому, если они равноудалены), но не его личность. Можно спросить, кто там; ответить он может только в свой ход.'],
+      ['12','Расположение и личность','Всё как при 10; дополнительно определяешь расположение ближайшего персонажа и предполагаешь, кто находится в известных направлениях.'],
+      ['17','Полная ориентировка','Знаешь точное расположение и личность каждого персонажа в радиусе 20 футов.']
+    ];
+    for(const [dc,title,description] of rules){
+      const row=el('section',{class:'tactical-rule'});
+      const heading=el('div',{class:'tactical-rule-heading'});
+      heading.append(el('span',{class:'tactical-rule-dc'},dc),el('strong',{},title));
+      row.append(heading,el('p',{},description));panel.append(row);
+    }
+    return panel;
   }
   function draw(){
     shapes.replaceChildren();
@@ -118,7 +170,11 @@
     svg.append(se('path',{d,stroke:'#151515','stroke-width':.035,fill:'none','pointer-events':'none'}));
     shapes=se('g');svg.append(shapes);
     svg.addEventListener('pointerdown',down);svg.addEventListener('pointermove',move);svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);svg.addEventListener('lostpointercapture',up);
-    root.append(toolbar,svg);wrapper.append(root);
+    const workspace=el('div',{class:'tactical-workspace'});
+    const gridPane=el('div',{class:'tactical-grid-pane'});
+    gridPane.append(svg);
+    workspace.append(buildDirections(),gridPane,buildRules());
+    root.append(toolbar,workspace);wrapper.append(root);
     root.addEventListener('keydown',e=>{
       if(e.key==='Escape'){e.preventDefault();close();return;}
       if(e.key==='Tab'){
@@ -128,8 +184,13 @@
       }
       if(e.target.matches('input'))return;
       if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();remove();}
-      const offsets={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
-      if(offsets[e.key]&&active()){e.preventDefault();const i=active(),[dx,dy]=offsets[e.key];Object.assign(i,M.snap(i.type,i.x+dx,i.y+dy));draw();save();}
+      if(/^[1-8]$/.test(e.key)&&active()?.type!=='wall'){e.preventDefault();moveDirection(Number(e.key));return;}
+      const keys={ArrowLeft:6,ArrowRight:2,ArrowUp:8,ArrowDown:4};
+      if(keys[e.key]&&active()){
+        e.preventDefault();const i=active(),n=keys[e.key];
+        if(i.type==='wall'){const [dx,dy]=M.DIRECTIONS[n-1];Object.assign(i,M.snap(i.type,i.x+dx,i.y+dy));draw();save();}
+        else moveDirection(n);
+      }
     });
   }
   function syncAuth(){

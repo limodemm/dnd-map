@@ -15,4 +15,14 @@ assert.ok(M.add(items,'wall',16,10,'','f'));
 assert.equal(M.clean([...items,{id:'g',type:'green',name:'Анмор',x:0,y:0}]).length,6);
 assert.deepEqual(M.clean(items),items);
 assert.equal(M.clean([{id:'x',type:'bad'}]).length,0);
-console.log('Tactical board tests passed');
+const token={type:'red',x:10,y:8};
+const expected=[[11,7],[11,8],[11,9],[10,9],[9,9],[9,8],[9,7],[10,7]];
+for(let n=1;n<=8;n++){const [x,y]=expected[n-1];assert.deepEqual(M.step(token,n),{x,y});}
+assert.equal(M.step({type:'green',x:21,y:0},1),null);
+assert.equal(M.step({type:'yellow',x:0,y:0},7),null);
+assert.equal(M.step({type:'red',x:21,y:15},3),null);
+assert.equal(M.step({type:'wall',x:2,y:2},1),null);
+assert.equal(M.step(token,0),null);
+assert.equal(M.step(token,9),null);
+assert.deepEqual(token,{type:'red',x:10,y:8});
+console.log('Tactical board and d8 movement tests passed');
