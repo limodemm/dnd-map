@@ -125,7 +125,7 @@ function compactValues(title,values,kind){
 function overview(area){
   area.classList.add('sheet-overview');
   const data=M.splitOverview(profile);
-  const stats=el('div',{class:'sheet-stats'});
+  const stats=el('div',{class:'sheet-stats sheet-abilities'});
   for(const k of M.ABILITIES){const v=profile.abilities[k],m=M.modifier(v);stats.append(card(M.LABELS[k],v===null?'—':v+' ('+(m>=0?'+':'')+m+')'));}
   area.append(stats);
   const checks=el('div',{class:'sheet-overview-checks'});checks.append(compactValues('Спасброски',data.saves,'sheet-saves'),compactValues('Навыки',data.skills,'sheet-skills'));area.append(checks);
@@ -146,7 +146,7 @@ function overview(area){
   if(data.alignment)details.append(el('p',{},'Мировоззрение: '+data.alignment));
   details.append(el('h3',{},'Владения'),el('p',{class:'sheet-description'},data.proficiencies.join('\n')||'Не указаны'));area.append(details);
   const j=M.jumps(profile),cap=M.capacity(profile);
-  const move=el('div',{class:'sheet-parchment'});move.append(el('h3',{},'Движение и нагрузка'));
+  const move=el('div',{class:'sheet-parchment sheet-movement'});move.append(el('h3',{},'Движение и нагрузка'));
   if(j){
     const costs=M.jumpCosts(j),jumpRow=el('div',{class:'sheet-stats'});
     for(const [key,label,n] of [['standing','В длину с места',j.standing],['running','В длину с разбегом',j.running],['highStanding','В высоту с места',j.highStanding],['highRunning','В высоту с разбегом',j.highRunning]]){
@@ -174,7 +174,9 @@ function renderResources(area){
   area.append(grid);
 }
 function spells(area){
-  area.append(el('h3',{},'Оружие и атаки'));
+  area.classList.add('sheet-battle-page');
+  const side=el('section',{class:'sheet-battle-side'});area.append(side);
+  side.append(el('h3',{},'Оружие и атаки'));
   if(profile.attacks?.length){
     const weapons=el('div',{class:'sheet-weapon-grid'});
     for(const a of profile.attacks){
@@ -183,19 +185,19 @@ function spells(area){
       box.append(heading,el('small',{},'Урон'),el('strong',{class:'sheet-weapon-damage'},a.damage||'—'));
       if(a.details&&a.details!=='По исходному листу')box.append(el('small',{},a.details));
       weapons.append(box);
-    }area.append(weapons);
-  }else area.append(el('p',{},'Атаки пока не указаны в листе.'));
-  area.append(el('h3',{},'Заклинания'));
-  const combat=el('div',{class:'sheet-stats combat'});combat.append(card('Сл заклинаний',fmt(profile.spellDC)),card('Атака заклинанием',profile.spellAttack===null?'—':(profile.spellAttack>=0?'+':'')+profile.spellAttack));area.append(combat);
-  if(!state){area.append(el('p',{},'Загрузка состояния…'));return;}
+    }side.append(weapons);
+  }else side.append(el('p',{},'Атаки пока не указаны в листе.'));
+  side.append(el('h3',{},'Заклинания'));
+  const combat=el('div',{class:'sheet-stats combat'});combat.append(card('Сл заклинаний',fmt(profile.spellDC)),card('Атака заклинанием',profile.spellAttack===null?'—':(profile.spellAttack>=0?'+':'')+profile.spellAttack));side.append(combat);
+  if(!state){side.append(el('p',{},'Загрузка состояния…'));return;}
   const pools=el('div',{class:'sheet-pools'});
   for(const p of profile.pools){const box=el('div',{class:'sheet-pool'}),available=p.max-state.used[p.id];box.append(el('strong',{},p.name?(p.id==='pact'?p.name+' · '+p.level+' круг':p.name):'Ячейки '+p.level+' круга'),el('small',{},available+' / '+p.max+' · '+(p.shortRecovery?'короткий отдых: до '+p.shortRecovery+' · долгий: все':p.reset==='short'?'короткий или долгий отдых':'долгий отдых')));
     const dots=el('div',{class:'sheet-slot-dots'});
     for(let i=0;i<p.max;i++){const spent=i>=available;dots.append(btn(spent?'◇':'◆',()=>void change(s=>M.slotChange(s,profile,p.id,spent?-1:1)),{'aria-label':spent?'Вернуть одну ячейку':'Потратить одну ячейку','aria-pressed':String(spent),...(canEdit()?{}:{disabled:''})}));}
     box.append(dots);pools.append(box);}
-  area.append(pools);renderResources(area);
+  side.append(pools);renderResources(side);
   // Rest recovery is triggered by the confirmed party rest, not by sheet buttons.
-  if(!profile.spells.length){area.append(el('p',{},'Список заклинаний пока не импортирован.'));return;}
+  if(!profile.spells.length){side.append(el('p',{},'Список заклинаний пока не импортирован.'));return;}
   const list=el('div',{class:'sheet-spell-grid'});
   for(const sp of profile.spells.slice().sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name,'ru'))){
     const c=el('article',{class:'sheet-spell'});c.append(el('h3',{},sp.name),el('small',{},(sp.level?'Круг '+sp.level:'Заговор')+(sp.school?' · '+sp.school:'')+(sp.concentration?' · Концентрация':'')+(sp.ritual?' · Ритуал':'')));
@@ -214,11 +216,12 @@ function spells(area){
   }area.append(list);
 }
 function inventory(area){
+  area.classList.add('sheet-inventory-page');
   if(!state){area.append(el('p',{},'Загрузка состояния…'));return;}
-  const total=M.totals(state),cap=M.capacity(profile),summary=el('div',{class:'sheet-stats'});
+  const total=M.totals(state),cap=M.capacity(profile),summary=el('div',{class:'sheet-stats sheet-inventory-summary'});
   summary.append(card(total.unknownWeight?'Учтённый вес':'Вес на персонаже',fmt(total.weight)+' / '+fmt(cap)+' фн.'),card('Вес в кг',fmt(total.weight*.45359237)),card(total.unknownValue?'Учтённая стоимость':'Стоимость вещей',M.money(total.value)),card('Кошелёк',state.gold+' зм '+state.silver+' см'));area.append(summary);
   if(cap!==null&&total.weight>cap)area.append(el('p',{class:'sheet-warning'},'Превышена базовая грузоподъёмность.'));
-  const coin=el('div',{class:'sheet-actions'}),gold=field('Золотые',state.gold,'number'),silver=field('Серебряные',state.silver,'number');coin.append(gold.l,silver.l,btn('Изменить кошелёк',()=>{const g=Number(gold.i.value),s=Number(silver.i.value);if([g,s].every(v=>Number.isInteger(v)&&v>=0&&v<=100000000))void change(x=>{x.gold=g;x.silver=s;});},{...(canEdit()?{}:{disabled:''})}));area.append(coin);
+  const coin=el('div',{class:'sheet-actions sheet-wallet'}),gold=field('Золотые',state.gold,'number'),silver=field('Серебряные',state.silver,'number');coin.append(gold.l,silver.l,btn('Изменить кошелёк',()=>{const g=Number(gold.i.value),s=Number(silver.i.value);if([g,s].every(v=>Number.isInteger(v)&&v>=0&&v<=100000000))void change(x=>{x.gold=g;x.silver=s;});},{...(canEdit()?{}:{disabled:''})}));area.append(coin);
   const table=el('div',{class:'sheet-inventory'});
   for(const item of state.inventory){
     const row=el('article',{class:'sheet-item'}),info=el('div',{class:'sheet-item-info'});
@@ -233,7 +236,7 @@ function inventory(area){
     row.append(info,qty,carry,remove);table.append(row);
   }
   area.append(table);
-  const add=el('div',{class:'sheet-parchment'}),search=el('input',{type:'search',placeholder:'Поиск по названию…','aria-label':'Поиск предметов'}),pick=el('select',{'aria-label':'Справочник снаряжения'});
+  const add=el('div',{class:'sheet-parchment sheet-add-item'}),search=el('input',{type:'search',placeholder:'Поиск по названию…','aria-label':'Поиск предметов'}),pick=el('select',{'aria-label':'Справочник снаряжения'});
   const catalogToggle=btn('Загрузить все официальные книги',async()=>{
     catalogToggle.disabled=true;catalogStatus.textContent='Загрузка справочника…';
     try{const module=await import('../data/sheet-equipment-extra.mjs?v=64.5');if(!add.isConnected)return;catalog=[...EQUIPMENT,...module.EXTRA_EQUIPMENT];catalogStatus.textContent='';catalogToggle.hidden=true;fillBooks();fill();}
@@ -279,7 +282,7 @@ function render(){
   header.append(back,el('h2',{},profile?.name||'Листы персонажей'),btn('×',()=>close(),{class:'sheet-close','aria-label':'Закрыть'}));root.append(header);
   if(profile){root.append(el('div',{class:'sheet-subtitle'},[profile.race,profile.className,profile.level?'Уровень '+profile.level:'',profile.background].filter(Boolean).join(' · ')));
     const tabs=el('nav',{class:'sheet-tabs'});for(const [key,label] of [['overview','Основное'],['spells','Бой и заклинания'],['inventory','Инвентарь'],['features','Особенности'],['story','Предыстория'],...(profile.notes?[['notes','Заметки из листа']]:[]),...(gm()?[['edit','Настройка мастера']]:[])])tabs.append(btn(label,()=>{tab=key;render();},{'aria-pressed':String(tab===key)}));root.append(tabs);}
-  const area=el('div',{class:'sheet-content'});root.append(area);
+  const area=el('div',{class:'sheet-content','data-tab':profile?tab:'roster'});root.append(area);
   if(!target&&gm()){
     const grid=el('div',{class:'sheet-roster'});for(const [id,raw] of Object.entries(profiles)){const p=M.decode(raw);if(M.uidValid(id)&&p)grid.append(btn(p.value.name||'Без имени',()=>selectTarget(id)));}
     area.append(grid);importEditor(area,null,null,0);
