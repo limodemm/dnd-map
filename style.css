@@ -29,17 +29,8 @@ body {
   z-index: 1;
 }
 
-#map-wrapper::before {
-  content: "";
-  position: absolute;
-  z-index: 3;
-  inset: var(--map-frame-inset, -9px);
-  /* Solid backing covers the inner edge even under subpixel scaling. */
-  border: var(--atlas-backing-width, 11px) solid #36291d;
-  background: transparent;
-  box-shadow: none;
-  pointer-events: none;
-}
+/* V61.5: actual rails carry their own opaque backing. No second rectangular
+   backing under the variable silhouette and no hidden old corner art. */
 
   .leaflet-container {
   outline: none !important;
@@ -913,51 +904,91 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
   pointer-events: none;
 }
 
-/* V61.4: warmer aged bronze, a slim rail and projecting corner clasps.
-   The clock remains under the continuous top rail. */
+/* V61.5 — four independent painted rails and four single corner fittings.
+   Shared physical rail depth also locates the lower travel console.
+   All variation is on the outside edge, preserving overlap with the map. */
+body {
+  --atlas-rail-thickness: 11.54px;
+  --atlas-clasp-size: 24px;
+  --atlas-clasp-overhang: 4px;
+  --atlas-waist: 1.7px;
+  --atlas-corner-run: 14px;
+}
 #map-wrapper {
-  --atlas-slice-width: 17px;
-  --atlas-backing-width: 11px;
-  --atlas-inner-edge: 2.54px;
-  --atlas-clasp-size: 30px;
-  --atlas-clasp-overhang: 5px;
+  --atlas-inner-edge: calc(var(--atlas-rail-thickness) - 9px);
 }
-#map-wrapper::after {
-  content: "";
-  position: absolute;
-  z-index: 4;
-  inset: var(--map-frame-inset, -9px);
-  border: var(--atlas-slice-width) solid transparent;
-  border-image: url('assets/ui/v61-4/bronze-atlas.webp') 56 / var(--atlas-slice-width) round;
-  pointer-events: none;
-}
+#atlas-rails,
 #atlas-hardware {
   position: absolute;
-  z-index: 5;
   inset: var(--map-frame-inset, -9px);
   pointer-events: none;
   overflow: visible;
 }
+#atlas-rails { z-index: 4; }
+#atlas-hardware { z-index: 5; }
+#atlas-rails > span {
+  position: absolute;
+  background-color: #35291f;
+  pointer-events: none;
+}
+#atlas-rails .atlas-top,
+#atlas-rails .atlas-bottom {
+  left: var(--atlas-corner-run);
+  right: var(--atlas-corner-run);
+  height: var(--atlas-rail-thickness);
+  background-repeat: no-repeat, repeat-x;
+  background-size: 100% 100%, auto 100%;
+}
+#atlas-rails .atlas-top {
+  top: 0;
+  background-image:
+    linear-gradient(90deg, #342a2220, #c2a37118 17%, #33291f38 32%, transparent 45%, transparent 55%, #30271f32 71%, #c8ae7b16 86%, #30251d28),
+    url('assets/ui/v61-5/rail.webp');
+  /* A subtly narrower outer contour between the corners and the clock.
+     The inner edge stays straight and fully covers the map. */
+  clip-path: polygon(0 0, 10% 0, 15% var(--atlas-waist), 29% var(--atlas-waist), 34% 0, 66% 0, 71% var(--atlas-waist), 85% var(--atlas-waist), 90% 0, 100% 0, 100% 100%, 0 100%);
+}
+#atlas-rails .atlas-bottom {
+  bottom: 0;
+  background-image:
+    linear-gradient(90deg, #32271e22, #35291e44 14%, #251f19bd 37%, #211d19e0 50%, #251f19bd 63%, #35291e44 86%, #32271e22),
+    url('assets/ui/v61-5/rail.webp');
+  /* Keep the inner edge level along the entire shared lower rail. */
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 89% 100%, 84% calc(100% - var(--atlas-waist)), 72% calc(100% - var(--atlas-waist)), 67% 100%, 33% 100%, 28% calc(100% - var(--atlas-waist)), 16% calc(100% - var(--atlas-waist)), 11% 100%, 0 100%);
+}
+#atlas-rails .atlas-left,
+#atlas-rails .atlas-right {
+  top: var(--atlas-corner-run);
+  bottom: var(--atlas-corner-run);
+  width: var(--atlas-rail-thickness);
+  background-image:
+    linear-gradient(180deg, #30251d12, #bea47718 21%, #3c302338 40%, #a6906b10 54%, #30251d55 77%, #211d19a8),
+    url('assets/ui/v61-5/side.webp');
+  background-repeat: no-repeat, repeat-y;
+  background-size: 100% 100%, 100% auto;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 89%, var(--atlas-waist) 83%, var(--atlas-waist) 69%, 0 63%, 0 38%, var(--atlas-waist) 32%, var(--atlas-waist) 20%, 0 14%);
+}
+#atlas-rails .atlas-left { left: 0; }
+#atlas-rails .atlas-right { right: 0; transform: scaleX(-1); }
 #atlas-hardware > span {
   position: absolute;
   width: var(--atlas-clasp-size);
   height: var(--atlas-clasp-size);
-  background: url('assets/ui/v61-4/corner-clasp.webp') center / contain no-repeat;
+  background: url('assets/ui/v61-5/corner.webp') center / 100% 100% no-repeat;
   pointer-events: none;
-  filter: drop-shadow(0 1px 1px #0008);
 }
 #atlas-hardware > span:nth-child(1) { left: calc(-1 * var(--atlas-clasp-overhang)); top: calc(-1 * var(--atlas-clasp-overhang)); }
 #atlas-hardware > span:nth-child(2) { right: calc(-1 * var(--atlas-clasp-overhang)); top: calc(-1 * var(--atlas-clasp-overhang)); transform: rotate(90deg); }
-#atlas-hardware > span:nth-child(3) { right: calc(-1 * var(--atlas-clasp-overhang)); bottom: calc(-1 * var(--atlas-clasp-overhang)); transform: rotate(180deg); }
-#atlas-hardware > span:nth-child(4) { left: calc(-1 * var(--atlas-clasp-overhang)); bottom: calc(-1 * var(--atlas-clasp-overhang)); transform: rotate(270deg); }
+#atlas-hardware > span:nth-child(3) { right: calc(-1 * var(--atlas-clasp-overhang)); bottom: calc(-1 * var(--atlas-clasp-overhang)); transform: rotate(180deg); filter: brightness(.83); }
+#atlas-hardware > span:nth-child(4) { left: calc(-1 * var(--atlas-clasp-overhang)); bottom: calc(-1 * var(--atlas-clasp-overhang)); transform: rotate(270deg); filter: brightness(.83); }
 @media (pointer: coarse) and (max-width: 600px),
        (pointer: coarse) and (max-height: 600px) {
-  #map-wrapper {
-    --atlas-slice-width: 15px;
-    --atlas-backing-width: 10px;
-    --atlas-inner-edge: 1.18px;
-    --atlas-clasp-size: 25px;
-    --atlas-clasp-overhang: 4px;
+  body {
+    --atlas-rail-thickness: 10.18px;
+    --atlas-clasp-size: 21px;
+    --atlas-clasp-overhang: 3px;
+    --atlas-waist: 1.4px;
+    --atlas-corner-run: 12px;
   }
 }
 /* Clip the upper half at the frame's outer edge. The continuous rail

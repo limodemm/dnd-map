@@ -336,9 +336,9 @@ body #party-route-panel .route-heading {
   text-shadow: 0 1px 2px #000d;
 }
 
-/* V61.4 — a straight rectangular console interrupting the lower rail.
-   No curved side shoulders. Both travel states share exactly one outline.
-   The frame has its own layer, separate from the controls and heading. */
+/* V61.5 — a three-sided console resting on the map's own lower rail.
+   The bottom rail is not duplicated and the panel sides terminate at its
+   inner edge. Both travel states retain identical outer dimensions. */
 body {
   --travel-console-width: 620px;
   --travel-console-height: 130px;
@@ -349,9 +349,11 @@ body #party-route-launch-panel,
 body #party-route-panel {
   background: linear-gradient(145deg, rgba(43,35,28,.76), rgba(21,19,17,.88)),
     url('background.jpg') center / cover fixed !important;
-  border: 1px solid #67533f !important;
+  border: 1px solid #493c2e !important;
+  border-bottom: 0 !important;
   border-image: none !important;
   border-radius: 0 !important;
+  bottom: max(env(safe-area-inset-bottom, 0px), calc(var(--map-panel-bottom, 18px) + var(--atlas-rail-thickness, 11.54px) - .45px)) !important;
   box-shadow: none !important;
   width: min(var(--travel-console-width), calc(100% - 24px)) !important;
   max-width: calc(100% - 24px) !important;
@@ -368,9 +370,13 @@ body #party-route-launch-panel::before,
 body #party-route-panel::before {
   content: "";
   position: absolute;
-  inset: -1px;
+  inset: -1px -1px 0;
   border: var(--travel-console-edge) solid transparent;
-  border-image: url('assets/ui/v61-4/bronze-atlas.webp') 56 / var(--travel-console-edge) round;
+  border-bottom-width: 0;
+  border-image: url('assets/ui/v61-4/bronze-atlas.webp') 56 / var(--travel-console-edge) var(--travel-console-edge) 0 round;
+  /* Darker bronze at the feet, meeting the shared dark lower rail. */
+  -webkit-mask-image: linear-gradient(#000 0%, #000 48%, #000b 100%);
+  mask-image: linear-gradient(#000 0%, #000 48%, #000b 100%);
   pointer-events: none;
 }
 body #party-route-launch-panel::after,
