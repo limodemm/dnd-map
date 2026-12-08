@@ -1,0 +1,277 @@
+/* V63: private journal. Uses the existing Firebase app; never touches map data. */
+import { ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
+const M=window.DndJournalModel, wrapper=document.getElementById('map-wrapper');
+const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
+const btn=(label,action,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',action);return b;};
+let uid=null,icon=null,root=null,screen='menu',doc=M.empty(),revision=0,dirty=false,remote=null,cloud='local',pending=false,unsub=null,unsubConnection=null,connected=false,epoch=0,timer=null,selected=null,query='',onlyPinned=false,preview=false,status=null,list=null,detail=null,search=null,syncButton=null,reloadButton=null,localFailure=false,notice='';
+const allowed=()=>Boolean(window.dndFirebase?.ready&&window.dndFirebase?.uid&&window.dndFirebase?.auth?.currentUser?.uid===window.dndFirebase.uid);
+const same=()=>allowed()&&window.dndFirebase.uid===uid;
+const storageKey=()=> 'dnd-journal-v1:'+uid;
+const note=()=>doc.entries.find(e=>e.id===selected);
+const gameTime=()=>{try{const h=window.partyPlaybackState&&window.getPartyGameTimeHours?.();return Number.isFinite(h)&&h>=0?Math.floor(h*60):null;}catch(e){return null;}};
+const id=()=>crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+function persist(){
+  if(!same())return;
+  try{localStorage.setItem(storageKey(),JSON.stringify({revision,dirty,doc:M.clean(doc)}));localFailure=false;}
+  catch(e){localFailure=true;}
+  renderStatus();
+}
+function load(){
+  doc=M.empty();revision=0;dirty=false;localFailure=false;notice='';
+  try{const saved=JSON.parse(localStorage.getItem(storageKey())||'null');if(saved){doc=M.clean(saved.doc);revision=Number.isInteger(saved.revision)&&saved.revision>=0?saved.revision:0;dirty=saved.dirty===true;}}catch(e){}
+}
+function renderStatus(){
+  if(!status)return;
+  const states={local:'Лично · сохранено в браузере',waiting:'Проверяем облачное хранилище…',ready:connected?'Лично · облачная копия':'Нет связи · сохранено в браузере',denied:'Лично · браузер (облако не настроено)',conflict:'Есть другая облачная версия · локальные записи сохранены',error:'Ошибка облака · записи сохранены в браузере'};
+  status.textContent=localFailure?'Не удалось сохранить в браузере. Не закрывай журнал; сделай резервную копию.':pending?'Синхронизация…':notice||states[cloud]+(dirty&&cloud==='ready'?' · есть изменения':'');
+  if(syncButton){syncButton.disabled=!(cloud==='ready'&&connected&&dirty&&!pending);syncButton.hidden=cloud!=='ready';}
+  if(reloadButton)reloadButton.hidden=cloud!=='conflict';
+}
+function changed(){
+  if(!same())return;
+  dirty=true;notice='';persist();
+  clearTimeout(timer);
+  if(cloud==='ready'&&connected&&!pending)timer=setTimeout(()=>void sync(),900);
+}
+function applyCloud(r){
+  doc=r.doc;revision=r.revision;dirty=false;cloud='ready';notice='';persist();
+  if(!note())selected=null;
+  if(screen==='notes'&&root&&!root.hidden){renderList();renderDetail();}
+}
+function receive(value){
+  if(value===null){
+    remote=null;
+    if(revision>0){cloud='conflict';notice='Облачная копия отсутствует; локальная не удалена.';}
+    else{cloud='ready';if(dirty&&connected&&!pending){clearTimeout(timer);timer=setTimeout(()=>void sync(),900);}}
+    renderStatus();return;
+  }
+  const r=M.decode(value);
+  if(!r){cloud='error';notice='Некорректная облачная копия. Запись отключена.';renderStatus();return;}
+  if(remote&&r.revision<remote.revision)return;
+  remote=r;
+  if(pending)return;
+  if(r.revision===revision){cloud='ready';if(dirty&&connected){clearTimeout(timer);timer=setTimeout(()=>void sync(),900);}renderStatus();return;}
+  if(dirty){cloud='conflict';notice='Облако изменилось на другом устройстве; локальный черновик сохранён.';renderStatus();return;}
+  applyCloud(r);
+}
+function connect(){
+  if(unsub||!same())return;
+  const session=epoch,db=window.dndFirebase.database,owner=uid;
+  cloud='waiting';renderStatus();
+  unsubConnection=onValue(ref(db,'.info/connected'),s=>{
+    if(session!==epoch||!same())return;
+    connected=s.val()===true;renderStatus();
+    if(connected&&cloud==='ready'&&dirty&&!pending){clearTimeout(timer);timer=setTimeout(()=>void sync(),900);}
+  });
+  unsub=onValue(ref(db,'journalV1/'+owner),s=>{
+    if(session===epoch&&same())receive(s.val());
+  },()=>{if(session===epoch&&same()){cloud='denied';notice='';renderStatus();}});
+}
+async function sync(){
+  if(!same()||!connected||pending||!dirty||cloud!=='ready')return;
+  const session=epoch,owner=uid,expected=revision;
+  let payload;try{payload=M.encode(doc);}catch(e){notice=e.message;renderStatus();return;}
+  pending=true;renderStatus();
+  try{
+    const result=await runTransaction(ref(window.dndFirebase.database,'journalV1/'+owner),current=>{
+      if(session!==epoch||!same()||uid!==owner)return undefined;
+      const actual=current===null?0:current.revision;
+      if(actual!==expected)return undefined;
+      return {revision:expected+1,payload};
+    },{applyLocally:false});
+    if(session!==epoch||!same())return;
+    if(!result.committed){remote=M.decode(result.snapshot.val());cloud='conflict';notice='Изменения не перезаписаны: другая облачная версия.';return;}
+    revision=expected+1;
+    dirty=M.encode(doc)!==payload;
+    const newest=remote;
+    remote=M.decode(result.snapshot.val());
+    if(newest&&newest.revision>revision){remote=newest;if(dirty){cloud='conflict';notice='Облако изменилось; локальный черновик сохранён.';}else applyCloud(newest);}
+    else{cloud='ready';notice='';persist();}
+  }catch(e){if(session===epoch){cloud='error';notice='Облачное сохранение не удалось; локальная копия сохранена.';}}
+  finally{if(session===epoch){pending=false;persist();renderStatus();if(dirty&&cloud==='ready'&&connected){clearTimeout(timer);timer=setTimeout(()=>void sync(),900);}}}
+}
+function exportBackup(){
+  if(!same())return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(M.clean(doc),null,2)],{type:'application/json'}));
+  const a=el('a',{href:url,download:'journal-backup.json'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+function acceptRemote(){
+  if(!same()||!confirm('Заменить локальную версию облачной? Сначала сохрани резервную копию, если нужны местные изменения.'))return;
+  if(remote)applyCloud(remote);else{doc=M.empty();revision=0;dirty=false;cloud='ready';notice='';persist();renderList();renderDetail();}
+}
+function setScreen(next){
+  screen=next;preview=false;render();
+}
+function open(){
+  if(!same()||document.body.classList.contains('dnd-tactical-open'))return;
+  if(!root)build();
+  root.hidden=false;document.body.classList.add('dnd-journal-open');
+  setScreen('menu');connect();root.querySelector('.journal-close').focus();
+}
+function close(restore=true){
+  if(!root)return;
+  root.hidden=true;document.body.classList.remove('dnd-journal-open');
+  if(restore&&icon?.isConnected)icon.focus();
+}
+function build(){
+  root=el('section',{id:'dnd-journal',role:'dialog','aria-modal':'true','aria-label':'Журнал приключений'});root.hidden=true;
+  wrapper.append(root);
+  root.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return;}
+    if(e.key==='Tab'){
+      const f=[...root.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled)')].filter(n=>!n.hidden&&n.getClientRects().length);
+      if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1)?.focus();}
+      else if(!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0]?.focus();}
+    }
+    e.stopPropagation();
+  });
+}
+function render(){
+  if(!root||root.hidden)return;
+  root.replaceChildren();
+  const header=el('header',{class:'journal-header'});
+  const title=el('h2',{},screen==='notes'?'Личные хроники':screen==='characters'?'Персонажи':'Журнал приключений');
+  if(screen!=='menu')header.append(btn('‹ Журнал',()=>setScreen('menu'),{class:'journal-back'}));
+  header.append(title,btn('×',()=>close(),{class:'journal-close','aria-label':'Закрыть журнал'}));
+  root.append(header);
+  if(screen==='menu'){
+    const panel=el('div',{class:'journal-menu'});
+    for(const [name,label,sub,symbol] of [['notes','Записи','Твои личные хроники и заметки','✎'],['characters','Персонажи','Лица мира и открытые сведения','?']]){
+      const b=btn('',()=>setScreen(name),{class:'journal-menu-card'});
+      b.append(el('span',{class:'journal-menu-symbol','aria-hidden':'true'},symbol),el('strong',{},label),el('small',{},sub));panel.append(b);
+    }
+    root.append(panel);
+  }else if(screen==='characters'){
+    const area=el('div',{class:'journal-character-area'});
+    area.append(el('p',{class:'journal-character-caption'},'Энциклопедия · неизвестные персонажи'));
+    const grid=el('div',{class:'journal-character-grid'});
+    // Six visual placeholders, not actual unrevealed NPC records.
+    for(let n=0;n<6;n++){
+      const card=el('div',{class:'journal-character-card'});
+      card.append(el('div',{class:'journal-portrait','aria-hidden':'true'},'?'),el('strong',{},'Неизвестен'));
+      grid.append(card);
+    }
+    area.append(grid,el('p',{class:'journal-character-caption'},'Портреты и раскрытие сведений мастером появятся в следующем этапе.'));root.append(area);
+  }else{
+    const top=el('div',{class:'journal-note-tools'});
+    search=el('input',{type:'search',placeholder:'Поиск по записям…','aria-label':'Поиск записей'});search.value=query;
+    search.addEventListener('input',()=>{query=search.value;renderList();});
+    const pin=btn('★',()=>{onlyPinned=!onlyPinned;pin.setAttribute('aria-pressed',String(onlyPinned));renderList();},{'aria-label':'Только закладки','aria-pressed':String(onlyPinned)});
+    top.append(btn('+ Запись',()=>create('note')),btn('+ Сессия',()=>create('session')),search,pin);
+    root.append(top);
+    const workspace=el('div',{class:'journal-workspace'});
+    list=el('nav',{class:'journal-list','aria-label':'Записи и сессии'});
+    detail=el('section',{class:'journal-page','aria-label':'Редактор записи'});
+    workspace.append(list,detail);root.append(workspace);
+    if(!note())selected=doc.entries.at(-1)?.id||null;
+    renderList();renderDetail();
+  }
+  const footer=el('footer',{class:'journal-footer'});
+  status=el('span',{'aria-live':'polite'});
+  syncButton=btn('Сохранить в облако',()=>void sync());reloadButton=btn('Принять облачную версию',acceptRemote);
+  footer.append(status,syncButton,reloadButton,btn('Резервная копия',exportBackup));
+  root.append(footer);renderStatus();
+}
+function create(type){
+  if(!same())return;
+  const entry=M.add(doc,type,id(),gameTime(),Date.now());
+  if(!entry){notice='Достигнут предел записей журнала.';renderStatus();return;}
+  query='';onlyPinned=false;selected=entry.id;changed();render();
+  if(type==='note')detail.querySelector('input')?.focus();
+}
+function renderList(){
+  if(!list||screen!=='notes')return;
+  list.replaceChildren();
+  let count=0,lastSession=null;
+  for(const entry of doc.entries){
+    if(!M.matches(entry,query,onlyPinned))continue;
+    if(entry.session!==lastSession&&entry.type!=='session'){
+      list.append(el('div',{class:'journal-list-divider'},'Сессия '+entry.session));
+    }
+    lastSession=entry.session;
+    const b=btn('',()=>{selected=entry.id;preview=false;renderList();renderDetail();},{class:entry.type==='session'?'journal-list-session':'journal-list-note','aria-pressed':String(selected===entry.id)});
+    b.append(el('strong',{},(entry.pinned?'★ ':'')+(entry.title||'Без названия')));
+    const sub=entry.type==='session'?'Начало сессии':M.formatTime(entry.gameMinutes)||(entry.body.trim().slice(0,65)||'Новая запись');
+    b.append(el('small',{},sub));list.append(b);count++;
+  }
+  if(!count)list.append(el('p',{class:'journal-empty-list'},query||onlyPinned?'Ничего не найдено':'Хроники пока пусты.'));
+}
+function formatPreview(container,text){
+  // Construct DOM nodes only, never interpolate note text into innerHTML.
+  for(const line of text.split('\n')){
+    const match=line.match(/^(#{1,3})\s+(.*)$/);
+    const node=el(match?'h'+(match[1].length+2):'p');
+    let value=match?match[2]:line;
+    if(value.startsWith('- '))value='• '+value.slice(2);
+    if(value.startsWith('> ')){node.className='journal-quote';value=value.slice(2);}
+    const chunks=value.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+    for(const chunk of chunks){
+      if(chunk.startsWith('**')&&chunk.endsWith('**')&&chunk.length>4)node.append(el('strong',{},chunk.slice(2,-2)));
+      else if(chunk.startsWith('*')&&chunk.endsWith('*')&&chunk.length>2)node.append(el('em',{},chunk.slice(1,-1)));
+      else node.append(document.createTextNode(chunk));
+    }
+    container.append(node);
+  }
+}
+function renderDetail(){
+  if(!detail||screen!=='notes')return;
+  detail.replaceChildren();
+  const e=note();
+  if(!e){const empty=el('div',{class:'journal-page-empty'});empty.append(el('span',{'aria-hidden':'true'},'✧'),el('h3',{},'Первая страница'),el('p',{},'Запиши события, имена и открытия своего приключения.'),btn('Начать запись',()=>create('note')));detail.append(empty);return;}
+  const meta=el('div',{class:'journal-page-meta'});
+  meta.append(el('span',{},'Сессия '+e.session),el('span',{},M.formatTime(e.gameMinutes)||'Игровое время не указано'));
+  const timeButton=btn('Время сейчас',()=>{if(!same())return;const t=gameTime();if(t===null){notice='Игровые часы пока недоступны.';renderStatus();return;}e.gameMinutes=t;e.updatedAt=Date.now();changed();renderDetail();renderList();});
+  meta.append(timeButton);detail.append(meta);
+  const title=el('input',{class:'journal-title',placeholder:e.type==='session'?'Название сессии':'Название записи',maxlength:140,'aria-label':'Название записи'});title.value=e.title;
+  title.addEventListener('input',()=>{if(!same())return;e.title=title.value;e.updatedAt=Date.now();changed();renderList();});detail.append(title);
+  if(e.type==='session'){
+    const divider=el('div',{class:'journal-session-line'},'✧');detail.append(divider,el('p',{},'Разделитель отмечает начало новой игровой сессии.'));
+  }else{
+    const toolbar=el('div',{class:'journal-editor-tools'});
+    const body=el('textarea',{placeholder:'Что случилось в этом приключении?',maxlength:M.MAX_BODY,'aria-label':'Текст записи'});
+    body.value=e.body;
+    body.addEventListener('input',()=>{if(!same())return;e.body=body.value;e.updatedAt=Date.now();changed();});
+    const format=(prefix,suffix='',placeholder='текст')=>{
+      if(!same())return;
+      const r=M.insert(body.value,body.selectionStart,body.selectionEnd,prefix,suffix,placeholder);
+      if(r.value.length>M.MAX_BODY)return;
+      body.value=r.value;e.body=r.value;e.updatedAt=Date.now();changed();body.focus();body.setSelectionRange(r.from,r.to);
+    };
+    if(!preview)for(const [label,p,s,ph,tip] of [['Ж','**','**','текст','Жирный'],['К','*','*','текст','Курсив'],['H','## ','','Заголовок','Заголовок'],['•','- ','','пункт','Список'],['❝','> ','','цитата','Цитата']]){
+      toolbar.append(btn(label,()=>format(p,s,ph),{title:tip,'aria-label':tip}));
+    }
+    toolbar.append(btn(preview?'Редактировать':'Просмотр',()=>{preview=!preview;renderDetail();}),btn(e.pinned?'★ Закладка':'☆ Закладка',()=>{if(!same())return;e.pinned=!e.pinned;e.updatedAt=Date.now();changed();renderList();renderDetail();}));
+    detail.append(toolbar);
+    if(preview){const page=el('div',{class:'journal-preview'});formatPreview(page,e.body);detail.append(page);}else detail.append(body);
+    const tags=el('input',{class:'journal-tags',placeholder:'Теги: город, квест, персонаж…',maxlength:200,'aria-label':'Теги'});tags.value=e.tags;
+    tags.addEventListener('input',()=>{if(!same())return;e.tags=tags.value;e.updatedAt=Date.now();changed();renderList();});detail.append(tags);
+  }
+  const bottom=el('div',{class:'journal-page-actions'});
+  bottom.append(btn('Удалить',()=>{if(!same()||!confirm('Удалить эту запись из своего журнала?'))return;doc.entries=doc.entries.filter(i=>i.id!==e.id);selected=doc.entries.at(-1)?.id||null;changed();renderList();renderDetail();},{class:'journal-delete'}));
+  detail.append(bottom);
+}
+function reset(){
+  clearTimeout(timer);epoch++;unsub?.();unsubConnection?.();unsub=null;unsubConnection=null;connected=false;remote=null;pending=false;cloud='local';close(false);root?.remove();root=null;status=null;syncButton=null;reloadButton=null;list=null;detail=null;selected=null;query='';onlyPinned=false;doc=M.empty();revision=0;dirty=false;
+}
+function syncAuth(){
+  if(!allowed()){
+    if(uid!==null)reset();uid=null;icon?.remove();icon=null;return;
+  }
+  const current=window.dndFirebase.uid;
+  if(uid!==current){reset();uid=current;load();}
+  const bar=window.map?.zoomControl?.getContainer();if(!bar)return;
+  if(!icon||!icon.isConnected){
+    icon=el('a',{id:'dnd-journal-icon',href:'#',role:'button','aria-label':'Журнал приключений',title:'Журнал приключений'});
+    icon.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();open();});
+    icon.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();open();}});
+    bar.insertBefore(icon,bar.querySelector('#dnd-tactical-eye'));
+  }
+}
+const wait=setInterval(()=>{
+  syncAuth();
+  const auth=window.dndFirebase?.auth;
+  if(auth&&typeof auth.onAuthStateChanged==='function'&&window.map?.zoomControl){
+    clearInterval(wait);auth.onAuthStateChanged(()=>queueMicrotask(syncAuth));
+  }
+},300);
+syncAuth();

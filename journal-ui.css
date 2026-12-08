@@ -1,0 +1,85 @@
+/* V63: journal only; all approved map artwork and travel controls unchanged. */
+body .leaflet-control-zoom.leaflet-bar > #dnd-journal-icon::before {
+  background:url('assets/ui/v63/journal.svg') center / contain no-repeat;
+}
+body .leaflet-control-zoom.leaflet-bar > #dnd-journal-icon {margin-top:4px;}
+body .leaflet-control-zoom.leaflet-bar > #dnd-tactical-eye {margin-top:10px;}
+body.dnd-journal-open #map,body.dnd-journal-open #celestial-clock,body.dnd-journal-open #celestial-clock-join,
+body.dnd-journal-open #party-route-launch-panel,body.dnd-journal-open #party-route-panel,
+body.dnd-journal-open #settlement-tools,body.dnd-journal-open #settlement-tools-toggle,
+body.dnd-journal-open #marker-form {visibility:hidden!important;}
+#dnd-journal[hidden],#dnd-journal [hidden]{display:none!important;}
+#dnd-journal{
+  position:absolute;z-index:7;inset:var(--map-frame-inset,-9px);margin:var(--atlas-rail-thickness,11.54px);
+  display:flex;flex-direction:column;min-width:0;min-height:0;box-sizing:border-box;
+  background:linear-gradient(130deg,#342b23ed,#1e1b18f5),url('background.jpg') center/cover;
+  color:#d4c6a9;font:14px Georgia,serif;padding:10px;gap:8px;overflow:hidden;
+}
+#dnd-journal * {box-sizing:border-box;}
+#dnd-journal h2,#dnd-journal h3,#dnd-journal p {margin:0;}
+#dnd-journal button,#dnd-journal input,#dnd-journal textarea {font:inherit;}
+#dnd-journal button {cursor:pointer;color:#d9c6a6;background:linear-gradient(145deg,#42372c,#28231f);border:1px solid #816b50;border-radius:4px;padding:6px 9px;min-height:30px;touch-action:manipulation;}
+#dnd-journal button:disabled {opacity:.5;cursor:default;}
+#dnd-journal button[aria-pressed=true] {background:#574630;border-color:#c3a475;}
+#dnd-journal :is(button,input,textarea):focus-visible {outline:1px solid #ba9b69;outline-offset:1px;}
+.journal-header{display:flex;align-items:center;gap:8px;border-bottom:1px solid #796349;padding:0 0 7px;flex:none;}
+#dnd-journal .journal-header h2{flex:1;text-align:center;color:#e0c495;font-size:clamp(15px,2.1vw,25px);letter-spacing:.04em;}
+#dnd-journal .journal-close {font:24px/1 Georgia,serif;min-width:32px;padding:2px 6px;}
+.journal-menu {flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:center;gap:clamp(8px,2vw,24px);width:min(720px,100%);margin:auto;overflow:auto;padding:6px;}
+#dnd-journal .journal-menu-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:100px;padding:clamp(12px,3vw,30px);box-shadow:inset 0 0 0 3px #241e19, inset 0 0 0 4px #6b573f;text-align:center;}
+.journal-menu-symbol{font-size:clamp(26px,5vw,62px);color:#c3a475;line-height:1;}
+.journal-menu-card strong{font-size:clamp(15px,2vw,24px);}
+.journal-menu-card small{color:#b4a58c;line-height:1.3;}
+.journal-note-tools{display:flex;align-items:center;gap:5px;flex:none;flex-wrap:wrap;}
+#dnd-journal .journal-note-tools input{flex:1;min-width:80px;color:#d4c6a9;background:#211e1a;border:1px solid #78644f;border-radius:3px;padding:6px;}
+.journal-workspace{display:grid;grid-template-columns:minmax(130px,26%) minmax(0,1fr);gap:8px;min-height:0;flex:1;}
+.journal-list{min-height:0;overflow:auto;overscroll-behavior:contain;border:1px solid #6f5c45;padding:5px;background:#231f1b;}
+#dnd-journal .journal-list button{display:flex;flex-direction:column;width:100%;text-align:left;gap:3px;margin:0 0 4px;overflow-wrap:anywhere;white-space:normal;}
+.journal-list button small{color:#b5a48b;line-height:1.2;font-size:11px;}
+.journal-list-divider,.journal-list-session{border-top:1px solid #90734d;color:#e2c38d!important;font-size:12px;padding:7px 4px;}
+.journal-empty-list{padding:10px;color:#b5a48b;}
+.journal-page{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:9px;padding:clamp(10px,2vw,24px);background:radial-gradient(ellipse at center,#e3d6b7 0%,#d1bc94 85%,#b49a6c);border:1px solid #98815a;color:#392c20;box-shadow:inset 0 0 24px #70522d35;}
+.journal-page-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:#70583b;font-size:12px;}
+.journal-page-meta button{margin-left:auto;}
+#dnd-journal .journal-page button{font-size:12px;min-height:25px;padding:4px 7px;}
+#dnd-journal .journal-title{width:100%;border:0;border-bottom:1px solid #a68a62;background:transparent;color:#372719;font-size:clamp(17px,2.3vw,28px);font-weight:bold;padding:6px 0;}
+.journal-editor-tools{display:flex;gap:4px;flex-wrap:wrap;}
+#dnd-journal .journal-page textarea{width:100%;flex:1;min-height:100px;resize:vertical;border:1px solid #ac936e;background:#f8ecd02e;color:#392c20;line-height:1.55;padding:9px;font-size:15px;}
+#dnd-journal .journal-tags{border:0;border-top:1px solid #ad936d;background:transparent;color:#57422d;padding:7px 0;width:100%;}
+.journal-page-actions{display:flex;justify-content:flex-end;margin-top:auto;}
+.journal-preview{line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;min-height:100px;flex:1;}
+.journal-preview p{min-height:1.2em;margin-bottom:5px!important;}
+.journal-preview .journal-quote{border-left:2px solid #9e8057;padding-left:9px;font-style:italic;}
+.journal-page-empty{margin:auto;text-align:center;display:grid;justify-items:center;gap:12px;}
+.journal-page-empty span,.journal-session-line{color:#947448;font-size:28px;}
+.journal-session-line{display:flex;align-items:center;gap:8px;justify-content:center;}
+.journal-session-line::before,.journal-session-line::after{content:'';flex:1;height:1px;background:#9c8058;}
+.journal-footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:none;color:#b5a48b;font-size:11px;}
+.journal-footer span{flex:1;min-width:110px;}
+#dnd-journal .journal-footer button{font-size:11px;min-height:24px;padding:3px 6px;}
+.journal-character-area{flex:1;min-height:0;overflow:auto;padding:5px;}
+.journal-character-caption{text-align:center;color:#b7a58a;padding:5px;}
+.journal-character-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:10px;width:min(850px,100%);margin:10px auto;}
+.journal-character-card{padding:6px;border:1px solid #826b4f;text-align:center;background:#2e2822;}
+.journal-portrait{aspect-ratio:3/4;display:grid;place-items:center;background:radial-gradient(ellipse,#4a3e30,#201d1a 72%);box-shadow:inset 0 0 0 1px #766047,inset 0 0 0 4px #211d19;color:#aa9371;font-size:clamp(36px,6vw,80px);margin-bottom:6px;}
+@media(max-width:650px) and (orientation:portrait){
+  #dnd-journal{padding:4px;gap:4px;}
+  #dnd-journal button{padding:4px 5px;min-height:24px;font-size:11px;}
+  .journal-workspace{grid-template-columns:1fr;grid-template-rows:minmax(48px,30%) minmax(0,1fr);gap:4px;}
+  .journal-list{display:flex;gap:4px;align-items:stretch;overflow:auto;}
+  #dnd-journal .journal-list button{min-width:100px;width:100px;margin:0;}
+  .journal-list-divider{min-width:55px;align-self:center;}
+  .journal-page{padding:8px;gap:5px;}
+  .journal-character-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;}
+  .journal-menu{gap:5px;}
+  #dnd-journal .journal-menu-card{min-height:85px;gap:4px;padding:8px;}
+  .journal-footer{gap:3px;}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #dnd-journal{padding:4px;gap:4px;font-size:12px;}
+  #dnd-journal button{padding:3px 6px;min-height:22px;font-size:11px;}
+  .journal-header{padding-bottom:3px;}
+  .journal-page{padding:8px;gap:5px;}
+  #dnd-journal .journal-page textarea{min-height:65px;font-size:13px;}
+  .journal-footer{gap:4px;}
+}
