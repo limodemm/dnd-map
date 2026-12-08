@@ -131,9 +131,10 @@ function overview(area){
   const checks=el('div',{class:'sheet-overview-checks'});checks.append(compactValues('Спасброски',data.saves,'sheet-saves'),compactValues('Навыки',data.skills,'sheet-skills'));area.append(checks);
   const combat=el('div',{class:'sheet-stats combat'});
   combat.append(card('КД',fmt(profile.ac)),card('Хиты',fmt(state?.hp)+' / '+fmt(profile.maxHp)),card('Скорость',fmt(profile.speedFt)+' фт.'),card('Бонус мастерства',fmt(profile.proficiency)));area.append(combat);
+  const vitals=el('section',{class:'sheet-overview-vitals'});area.append(vitals);
   const awareness=el('div',{class:'sheet-stats sheet-awareness'});
-  awareness.append(card('Инициатива',data.initiative===null?'—':(data.initiative>=0?'+':'')+data.initiative),card('Пассивное восприятие',fmt(data.passivePerception)));area.append(awareness);
-  const controls=el('div',{class:'sheet-overview-controls'});area.append(controls);
+  awareness.append(card('Инициатива',data.initiative===null?'—':(data.initiative>=0?'+':'')+data.initiative),card('Пассивное восприятие',fmt(data.passivePerception)));vitals.append(awareness);
+  const controls=el('div',{class:'sheet-overview-controls'});vitals.append(controls);
   if(state&&profile.maxHp!==null){const row=el('div',{class:'sheet-actions sheet-hp-controls'});const hp=field('Текущие хиты',state.hp,'number'),temp=field('Временные хиты',state.tempHp,'number');hp.i.min=0;hp.i.max=profile.maxHp;temp.i.min=0;row.append(hp.l,temp.l,btn('Изменить хиты',()=>{const h=Number(hp.i.value),t=Number(temp.i.value);if(!Number.isInteger(h)||h<0||h>profile.maxHp||!Number.isInteger(t)||t<0||t>9999)return;void change(s=>{s.hp=h;s.tempHp=t;});},{...(canEdit()?{}:{disabled:''})}));controls.append(row);}
   if(state){
     const row=el('div',{class:'sheet-actions sheet-exhaustion-controls'}),ex=field('Истощение (0–6)',state.exhaustion,'number');ex.i.min=0;ex.i.max=6;
@@ -141,10 +142,11 @@ function overview(area){
     if(state.exhaustion===1)row.append(el('small',{},'Помеха на проверки характеристик (2014).'));
     controls.append(row);
   }
-  if(data.extra.length)area.append(el('p',{class:'sheet-overview-extra'},data.extra.join(' · ')));
+  const detailsGroup=el('section',{class:'sheet-overview-details-group'});area.append(detailsGroup);
+  if(data.extra.length)detailsGroup.append(el('p',{class:'sheet-overview-extra'},data.extra.join(' · ')));
   const details=el('section',{class:'sheet-overview-block sheet-overview-details'});
   if(data.alignment)details.append(el('p',{},'Мировоззрение: '+data.alignment));
-  details.append(el('h3',{},'Владения'),el('p',{class:'sheet-description'},data.proficiencies.join('\n')||'Не указаны'));area.append(details);
+  details.append(el('h3',{},'Владения'),el('p',{class:'sheet-description'},data.proficiencies.join('\n')||'Не указаны'));detailsGroup.append(details);
   const j=M.jumps(profile),cap=M.capacity(profile);
   const move=el('div',{class:'sheet-parchment sheet-movement'});move.append(el('h3',{},'Движение и нагрузка'));
   if(j){

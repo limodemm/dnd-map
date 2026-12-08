@@ -149,3 +149,54 @@ body.dnd-sheet-open :is(#map,#celestial-clock,#celestial-clock-join,#party-route
   .sheet-overview .sheet-overview-checks{grid-template-columns:1fr}
   .sheet-overview .sheet-check-grid.sheet-saves{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* V64.8: a ruled desktop folio with three shared horizontal bands.
+   Wrapper elements are transparent in the original mobile flow. */
+.sheet-overview-vitals,.sheet-overview-details-group{display:contents}
+@media(min-width:1000px) and (hover:hover) and (pointer:fine){
+  #dnd-player-sheet::before{
+    content:"";position:absolute;inset-block:12px;left:50%;
+    width:min(calc(100% - 20px),1290px);transform:translateX(-50%);
+    box-sizing:border-box;pointer-events:none;
+    border-inline:1px solid #947553a8;
+    box-shadow:inset 3px 0 0 -2px #94755333,inset -3px 0 0 -2px #94755333;
+  }
+  #dnd-player-sheet .sheet-content[data-tab="overview"]{
+    grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);
+    grid-template-areas:"abilities combat" "checks vitals" "details movement";
+    grid-template-rows:auto auto auto;
+    align-items:stretch;align-content:start;gap:12px 14px;
+  }
+  .sheet-overview .sheet-abilities,.sheet-overview .combat{align-self:stretch}
+  .sheet-overview .sheet-abilities>.sheet-stat,.sheet-overview .combat>.sheet-stat{justify-content:center;min-height:60px}
+  .sheet-overview .sheet-overview-checks{grid-area:checks;align-self:stretch;align-items:stretch;gap:8px}
+  .sheet-overview .sheet-overview-checks>.sheet-overview-block{display:flex;flex-direction:column;gap:4px;padding:8px}
+  .sheet-overview .sheet-check-grid{flex:1;align-content:stretch;grid-auto-rows:minmax(24px,1fr)}
+  .sheet-overview .sheet-check{align-items:center;padding:3px 0}
+  .sheet-overview-vitals{grid-area:vitals;display:flex;flex-direction:column;gap:8px;min-width:0}
+  .sheet-overview .sheet-awareness{flex:none}
+  .sheet-overview .sheet-awareness>.sheet-stat{min-height:52px;justify-content:center}
+  .sheet-overview .sheet-overview-controls{
+    display:flex;flex:1;flex-direction:column;justify-content:space-evenly;gap:8px;
+    padding:8px;border:1px solid #806647;background:#28211b;min-width:0
+  }
+  .sheet-overview .sheet-overview-controls:empty{display:none}
+  #dnd-player-sheet .sheet-overview-controls .sheet-actions{width:100%;align-items:end}
+  .sheet-overview .sheet-overview-details-group{
+    grid-area:details;display:flex;flex-direction:column;gap:8px;
+    padding:10px;border:1px solid #806647;background:#28211b;min-width:0
+  }
+  .sheet-overview .sheet-overview-details-group .sheet-overview-details{
+    order:-1;flex:1;padding:0;border:0;background:transparent;
+    display:flex;flex-direction:column;gap:6px;min-width:0
+  }
+  .sheet-overview .sheet-overview-details-group .sheet-overview-extra{
+    border-top:1px solid #80664766;padding-top:7px;line-height:1.35
+  }
+  .sheet-overview .sheet-movement{grid-area:movement;align-self:stretch;padding:9px;justify-content:center}
+  .sheet-overview .sheet-movement .sheet-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+}
+@media(min-width:1000px) and (max-width:1150px) and (hover:hover) and (pointer:fine){
+  .sheet-overview .sheet-overview-checks{grid-template-columns:1fr}
+  .sheet-overview .sheet-check-grid.sheet-saves{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
