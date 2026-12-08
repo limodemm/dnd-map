@@ -234,23 +234,26 @@ function inventory(area){
   const add=el('div',{class:'sheet-parchment'}),search=el('input',{type:'search',placeholder:'Поиск по названию…','aria-label':'Поиск предметов'}),pick=el('select',{'aria-label':'Справочник снаряжения'});
   const catalogToggle=btn('Магические предметы и транспорт',async()=>{
     catalogToggle.disabled=true;catalogStatus.textContent='Загрузка справочника…';
-    try{const module=await import('../data/sheet-equipment-extra.mjs?v=64.3.1');if(!add.isConnected)return;catalog=[...EQUIPMENT,...module.EXTRA_EQUIPMENT];catalogStatus.textContent='';catalogToggle.hidden=true;fill();}
+    try{const module=await import('../data/sheet-equipment-extra.mjs?v=64.3.2');if(!add.isConnected)return;catalog=[...EQUIPMENT,...module.EXTRA_EQUIPMENT];catalogStatus.textContent='';catalogToggle.hidden=true;fill();}
     catch(error){if(add.isConnected){catalogToggle.disabled=false;catalogStatus.textContent='Не удалось загрузить. Повтори попытку.';}}
   });
   const catalogStatus=el('small',{'aria-live':'polite'}),refWeight=field('Вес (фн.)','','number'),refPrice=field('Цена (см)','','number');refWeight.i.step='any';refPrice.i.step='any';refWeight.i.min=0;refPrice.i.min=0;
+  const suggestion=btn('Подставить ориентир',()=>{if(selected?.suggestedPriceSp!=null)refPrice.i.value=selected.suggestedPriceSp;});suggestion.hidden=true;
+  const itemMeta=el('small',{'aria-live':'polite'});
+
   let catalog=EQUIPMENT,selected=null;
   function fill(){
     const q=search.value.trim().toLocaleLowerCase('ru'),matches=catalog.filter(i=>i.name.toLocaleLowerCase('ru').includes(q));
     pick.replaceChildren(el('option',{value:''},'Выбрать предмет…'));
     for(const i of matches.slice(0,60))pick.append(el('option',{value:i.id},i.name+(i.priceSp!==null?' · '+M.money(i.priceSp):'')));
     catalogStatus.textContent=matches.length>60?'Найдено '+matches.length+' · уточни поиск (первые 60)':matches.length?'Найдено: '+matches.length:'Ничего не найдено';
-    selected=null;refWeight.i.value='';refPrice.i.value='';
+    selected=null;refWeight.i.value='';refPrice.i.value='';suggestion.hidden=true;itemMeta.textContent='';
   }
   search.addEventListener('input',fill);
-  pick.addEventListener('change',()=>{selected=catalog.find(i=>i.id===pick.value)||null;refWeight.i.value=selected?.weightLb??'';refPrice.i.value=selected?.priceSp??'';});
+  pick.addEventListener('change',()=>{selected=catalog.find(i=>i.id===pick.value)||null;refWeight.i.value=selected?.weightLb??'';refPrice.i.value=selected?.priceSp??'';suggestion.hidden=selected?.suggestedPriceSp==null;if(!suggestion.hidden)suggestion.textContent='Подставить ориентир: '+M.money(selected.suggestedPriceSp);itemMeta.textContent=selected?[selected.source,selected.details].filter(Boolean).join(' · '):'';});
   fill();
   const values=el('div',{class:'sheet-actions'});values.append(refWeight.l,refPrice.l);
-  add.append(el('h3',{},'Добавить предмет'),catalogToggle,search,pick,catalogStatus,values,btn('Из справочника',()=>{
+  add.append(el('h3',{},'Добавить предмет'),catalogToggle,search,pick,catalogStatus,itemMeta,values,suggestion,btn('Из справочника',()=>{
     if(!selected)return;
     const weightLb=refWeight.i.value===''?null:Number(refWeight.i.value),priceSp=refPrice.i.value===''?null:Number(refPrice.i.value);
     const item=M.cleanItem({...selected,id:makeId(),weightLb,priceSp});if(!item)return;

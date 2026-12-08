@@ -98,3 +98,6 @@ body.dnd-sheet-open :is(#map,#celestial-clock,#celestial-clock-join,#party-route
 .sheet-overview .sheet-parchment{gap:4px;padding:6px}
 @container(max-width:680px){.sheet-overview-checks{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}.sheet-check-grid.sheet-skills{grid-template-columns:repeat(2,minmax(0,1fr))}.sheet-overview-controls{grid-template-columns:1fr}}
 @container(max-width:400px){.sheet-overview .sheet-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.sheet-overview .combat,.sheet-overview .sheet-parchment .sheet-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sheet-overview-checks{grid-template-columns:1fr}.sheet-check-grid.sheet-saves{grid-template-columns:repeat(3,minmax(0,1fr))}.sheet-check{font-size:12px}}
+
+.sheet-overview-controls{align-items:start}
+#dnd-player-sheet .sheet-overview-controls .sheet-field span{min-height:1.15em}
