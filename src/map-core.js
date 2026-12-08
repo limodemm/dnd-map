@@ -326,7 +326,7 @@ if (window.visualViewport) {
 
   function syncAtlasJoints() {
     if (!atlasFrameEdges) return;
-    const corner = window.matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px)').matches ? 25 : 29;
+    const corner = window.matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px)').matches ? 17 : 20;
     atlasPanels.forEach(function(panel) {
       if (!panel.isConnected) { atlasPanels.delete(panel); return; }
       const rect = panel.getBoundingClientRect();
@@ -380,13 +380,13 @@ if (window.visualViewport) {
     const frameBottom = wrapperRect.bottom - (mapRect.bottom - bottom);
     if (wrapper) {
       wrapper.style.setProperty("--map-frame-inset",
-        `${frameTop - 13}px ${frameRight - 13}px ${frameBottom - 13}px ${frameLeft - 13}px`);
+        `${frameTop - 9}px ${frameRight - 9}px ${frameBottom - 9}px ${frameLeft - 9}px`);
       wrapper.style.setProperty("--map-clock-top", `${frameTop}px`);
       wrapper.style.setProperty("--map-clock-left", `${(frameLeft + wrapperRect.width - frameRight) / 2}px`);
     }
     mapElement.style.setProperty("--map-image-inset", `${top}px ${right}px ${bottom}px ${left}px`);
     // Use the very same visible image/frame geometry for the interface.
-    // The outer decorative map frame extends 13px beyond the image.
+    // The outer decorative map frame extends 9px beyond the image.
     const zoomControl = map.zoomControl && map.zoomControl.getContainer();
     const zoomWidth = zoomControl ? zoomControl.offsetWidth : 36;
     const placement = DndMapUiGeometry.place(left, top, bottom, mapRect.bottom,
@@ -394,7 +394,7 @@ if (window.visualViewport) {
     mapElement.style.setProperty("--map-zoom-left", placement.zoomLeft + "px");
     mapElement.style.setProperty("--map-zoom-top", placement.zoomTop + "px");
     document.body.style.setProperty("--map-panel-bottom", placement.panelBottom + "px");
-    atlasFrameEdges = {left:mapRect.left+left-13, right:mapRect.right-right+13};
+    atlasFrameEdges = {left:mapRect.left+left-9, right:mapRect.right-right+9};
     syncAtlasJoints();
 
     if (imageRect.right <= mapRect.left || imageRect.left >= mapRect.right ||

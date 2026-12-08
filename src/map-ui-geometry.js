@@ -1,8 +1,8 @@
-/* UI placement follows visible image and the existing 13px outer frame. */
+/* UI placement follows visible image and the 9px outer frame. */
 var DndMapUiGeometry = (function() {
   'use strict';
   function place(left, top, bottom, mapBottom, viewportBottom, zoomWidth) {
-    var gap = 10, rim = 13;
+    var gap = 10, rim = 9;
     var outside = left - rim - gap - zoomWidth;
     return {
       zoomLeft: Math.round(outside >= 0 ? outside : left + gap),
