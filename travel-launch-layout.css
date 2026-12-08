@@ -1,16 +1,16 @@
-/* V62.5: independent compact travel-in-progress console.
+/* V62.6: independent compact travel-in-progress console.
    Loaded after painted-controls.css. Preserve all artwork and hitboxes. */
 body #party-route-launch-panel {
   --launch-control-width: 44px;
-  --launch-control-gap: 3px;
-  --launch-padding-x: 12px;
+  --launch-control-gap: 6px;
+  --launch-padding-x: 15px;
   /* Six buttons, one 22px slider, six gaps, two sides of padding. */
   width: calc(6 * var(--launch-control-width) + 22px + 6 * var(--launch-control-gap) + 2 * var(--launch-padding-x) + 2px) !important;
   max-width: calc((100% - 24px) / var(--travel-console-scale, 1)) !important;
   height: auto !important;
   min-height: 0 !important;
   max-height: none !important;
-  padding: 11px var(--launch-padding-x) 6px !important;
+  padding: 12px var(--launch-padding-x) 9px !important;
 }
 body #party-route-launch-panel .launch-actions {
   display: flex;
@@ -19,7 +19,7 @@ body #party-route-launch-panel .launch-actions {
   align-items: center;
   justify-content: center;
   gap: var(--launch-control-gap) !important;
-  margin-top: 3px;
+  margin-top: 5px;
 }
 body #party-route-launch-panel .launch-actions > button {
   flex: 0 0 var(--launch-control-width) !important;
@@ -34,17 +34,17 @@ body #party-route-launch-panel .camp-safety {
 }
 @media (max-width:600px) {
   body #party-route-launch-panel {
-    --launch-padding-x: 9px;
-    padding: 9px var(--launch-padding-x) 5px !important;
+    --launch-padding-x: 12px;
+    padding: 11px var(--launch-padding-x) 8px !important;
   }
-  body #party-route-launch-panel .launch-actions { margin-top: 2px; }
+  body #party-route-launch-panel .launch-actions { margin-top: 5px; }
 }
 @media (max-height:600px) and (orientation:landscape) and (pointer:coarse) {
   body #party-route-launch-panel {
-    --launch-padding-x: 11px;
-    padding: 10px var(--launch-padding-x) 5px !important;
+    --launch-padding-x: 15px;
+    padding: 12px var(--launch-padding-x) 9px !important;
   }
-  body #party-route-launch-panel .launch-actions { margin-top: 2px; }
+  body #party-route-launch-panel .launch-actions { margin-top: 5px; }
 }
 @media (max-width:480px) {
   body #party-route-launch-panel { --launch-control-width: 42px; }
