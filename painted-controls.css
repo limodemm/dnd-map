@@ -336,59 +336,47 @@ body #party-route-panel .route-heading {
   text-shadow: 0 1px 2px #000d;
 }
 
-/* V61 — the same painted bronze material frames both lower consoles.
-   The joining shoulders are raster assets from the approved concept.
-   They never intercept map interaction or extend beyond the frame. */
+/* V61.4 — a straight rectangular console interrupting the lower rail.
+   No curved side shoulders. Both travel states share exactly one outline.
+   The frame has its own layer, separate from the controls and heading. */
+body {
+  --travel-console-width: 620px;
+  --travel-console-height: 130px;
+  --travel-console-scale: 1;
+  --travel-console-edge: 12px;
+}
 body #party-route-launch-panel,
 body #party-route-panel {
-  background: linear-gradient(145deg, rgba(43,35,28,.66), rgba(21,19,17,.76)),
+  background: linear-gradient(145deg, rgba(43,35,28,.76), rgba(21,19,17,.88)),
     url('background.jpg') center / cover fixed !important;
   border: 1px solid #67533f !important;
-  border-image: url('assets/ui/v61-2/clock-bronze-atlas.webp') 56 / 13px round !important;
-  border-radius: 6px 6px 0 0 !important;
+  border-image: none !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
-  --atlas-joint-width: 0px;
-}
-body #party-route-launch-panel::before,
-body #party-route-launch-panel::after,
-body #party-route-panel::before,
-body #party-route-panel::after {
-  content: "";
-  position: absolute;
-  bottom: -3px;
-  width: var(--atlas-joint-width);
-  height: calc(100% + 3px);
-  background: url('assets/ui/v61-3/lower-joint.webp') center / 100% 100% no-repeat;
-  clip-path: inset(0 0 3px 0);
-  pointer-events: none;
-}
-body #party-route-launch-panel::before,
-body #party-route-panel::before { right: calc(100% - 1px); }
-body #party-route-launch-panel::after,
-body #party-route-panel::after { left: calc(100% - 1px); transform: scaleX(-1); }
-
-/* Same outer console on either travel screen: equal bounds and scale,
-   with the existing buttons, images and native actions untouched. */
-body {
-  --travel-console-width: 634px;
-  --travel-console-height: 132px;
-  --travel-console-scale: 1;
-}
-body #party-route-launch-panel,
-body #party-route-panel {
   width: min(var(--travel-console-width), calc(100% - 24px)) !important;
   max-width: calc(100% - 24px) !important;
   height: var(--travel-console-height) !important;
   min-height: var(--travel-console-height) !important;
   max-height: var(--travel-console-height) !important;
   box-sizing: border-box !important;
-  padding: 6px 10px !important;
+  padding: 12px 18px 8px !important;
   transform: translateX(-50%) scale(var(--travel-console-scale)) !important;
   transform-origin: center bottom !important;
   overflow: visible !important;
 }
+body #party-route-launch-panel::before,
+body #party-route-panel::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: var(--travel-console-edge) solid transparent;
+  border-image: url('assets/ui/v61-4/bronze-atlas.webp') 56 / var(--travel-console-edge) round;
+  pointer-events: none;
+}
+body #party-route-launch-panel::after,
+body #party-route-panel::after { content: none !important; }
 body #party-route-panel {
-  grid-template-rows: minmax(0, 1fr) 54px 34px !important;
+  grid-template-rows: minmax(0,1fr) 50px 31px !important;
   row-gap: 4px !important;
 }
 body #party-route-launch-panel .launch-heading,
@@ -397,7 +385,7 @@ body #party-route-panel .route-heading {
   font-size: 13px !important;
   line-height: 1.15 !important;
   margin: 0 !important;
-  padding: 1px 0 4px !important;
+  padding: 1px 0 3px !important;
   border-bottom: 1px solid #74614b55 !important;
 }
 body #party-route-launch-panel .launch-actions {
@@ -406,6 +394,15 @@ body #party-route-launch-panel .launch-actions {
   justify-content: space-evenly;
   gap: 5px;
 }
+body #party-route-panel .route-speeds,
+body #party-route-panel .route-speed,
+body #party-route-panel .route-info,
+body #party-route-panel .route-stat { height: 50px !important; }
+body #party-route-panel .route-speed-image { width: 40px !important; height: 40px !important; flex-basis: 40px !important; }
+body #party-route-panel .route-reduced-speed,
+body #party-route-panel .route-forced-march { height: 23px !important; }
+body #party-route-panel .route-actions,
+body #party-route-panel .route-action { height: 31px !important; min-height: 0 !important; }
 @media (min-width: 601px) {
   body #party-route-panel { grid-template-columns: repeat(3,minmax(0,1fr)) !important; }
   body #party-route-panel .route-info {
@@ -416,25 +413,50 @@ body #party-route-launch-panel .launch-actions {
   body #party-route-panel .route-stat { width: 100% !important; }
 }
 @media (max-width: 600px) {
-  body { --travel-console-width: 360px; --travel-console-height: 108px; --travel-console-scale: .90; }
+  body { --travel-console-width: 350px; --travel-console-height: 108px; --travel-console-scale: .90; --travel-console-edge: 10px; }
   body #party-route-launch-panel,
-  body #party-route-panel { padding: 5px 8px !important; }
-  body #party-route-panel { grid-template-rows: minmax(0,1fr) 42px 27px !important; }
+  body #party-route-panel { padding: 10px 13px 6px !important; }
+  body #party-route-panel { grid-template-rows: minmax(0,1fr) 39px 25px !important; }
   body #party-route-launch-panel .launch-heading,
-  body #party-route-panel .route-heading { font-size: 11px !important; padding-bottom: 3px !important; }
+  body #party-route-panel .route-heading { font-size: 11px !important; padding-bottom: 2px !important; }
   body #party-route-launch-panel .launch-actions { height: calc(100% - 18px); gap: 4px; }
   body #party-route-launch-panel .launch-actions > button { flex-shrink: 1 !important; min-width: 0; }
+  body #party-route-panel .route-speeds,
+  body #party-route-panel .route-speed,
+  body #party-route-panel .route-info,
+  body #party-route-panel .route-stat { height: 39px !important; }
+  body #party-route-panel .route-speed-image { width: min(100%,29px) !important; height: 29px !important; flex-basis: auto !important; }
+  body #party-route-panel .route-reduced-speed,
+  body #party-route-panel .route-forced-march { height: 18px !important; }
+  body #party-route-panel .route-actions,
+  body #party-route-panel .route-action { height: 25px !important; }
 }
 @media (max-height: 600px) and (orientation: landscape) and (pointer: coarse) {
-  body { --travel-console-width: 410px; --travel-console-height: 90px; --travel-console-scale: .60; }
+  body { --travel-console-width: 400px; --travel-console-height: 92px; --travel-console-scale: .60; --travel-console-edge: 11px; }
   body #party-route-launch-panel,
-  body #party-route-panel { padding: 5px 8px !important; }
+  body #party-route-panel { padding: 10px 14px 6px !important; }
   body #party-route-panel {
     grid-template-columns: repeat(3,minmax(0,1fr)) !important;
-    grid-template-rows: minmax(0,1fr) 36px 18px !important;
+    grid-template-rows: minmax(0,1fr) 34px 17px !important;
     row-gap: 3px !important;
   }
   body #party-route-launch-panel .launch-heading,
-  body #party-route-panel .route-heading { font-size: 11px !important; padding-bottom: 3px !important; }
+  body #party-route-panel .route-heading { font-size: 11px !important; padding-bottom: 2px !important; }
   body #party-route-launch-panel .launch-actions { height: calc(100% - 18px); }
+  body #party-route-panel .route-speeds,
+  body #party-route-panel .route-speed,
+  body #party-route-panel .route-info,
+  body #party-route-panel .route-stat { height: 34px !important; }
+  body #party-route-panel .route-speed-image { width: min(100%,31px) !important; height: 31px !important; flex-basis: auto !important; }
+  body #party-route-panel .route-reduced-speed,
+  body #party-route-panel .route-forced-march { height: 16px !important; }
+  body #party-route-panel .route-actions,
+  body #party-route-panel .route-action { height: 17px !important; }
 }
+/* Allow the editor's three columns to shrink rather than overrun the
+   newly increased horizontal padding on narrow windows. */
+body #party-route-panel .route-info,
+body #party-route-panel .route-actions { width: 100% !important; min-width: 0 !important; grid-template-columns: repeat(3,minmax(0,1fr)) !important; }
+body #party-route-panel .route-stat,
+body #party-route-panel .route-action { width: 100% !important; min-width: 0 !important; }
+body #party-route-panel .route-speeds { min-width: 0 !important; }

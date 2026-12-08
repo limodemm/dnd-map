@@ -34,8 +34,8 @@ body {
   position: absolute;
   z-index: 3;
   inset: var(--map-frame-inset, -9px);
-  /* Solid 12px backing overlaps the image by 3px. */
-  border: 12px solid #332a21;
+  /* Solid backing covers the inner edge even under subpixel scaling. */
+  border: var(--atlas-backing-width, 11px) solid #36291d;
   background: transparent;
   box-shadow: none;
   pointer-events: none;
@@ -913,13 +913,14 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
   pointer-events: none;
 }
 
-/* V61.3: slim bronze rail, hammered nail heads and continuous top edge.
-   The clock is under the opaque rail, not pasted over it. The shared
-   geometry uses a 9px external rim and a minimum 2px image overlap. */
+/* V61.4: warmer aged bronze, a slim rail and projecting corner clasps.
+   The clock remains under the continuous top rail. */
 #map-wrapper {
-  --atlas-slice-width: 20px;
-  --atlas-inner-edge: 4.6px;
-  --atlas-nail-size: 12px;
+  --atlas-slice-width: 17px;
+  --atlas-backing-width: 11px;
+  --atlas-inner-edge: 2.54px;
+  --atlas-clasp-size: 30px;
+  --atlas-clasp-overhang: 5px;
 }
 #map-wrapper::after {
   content: "";
@@ -927,7 +928,7 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
   z-index: 4;
   inset: var(--map-frame-inset, -9px);
   border: var(--atlas-slice-width) solid transparent;
-  border-image: url('assets/ui/v61-2/clock-bronze-atlas.webp') 56 / var(--atlas-slice-width) round;
+  border-image: url('assets/ui/v61-4/bronze-atlas.webp') 56 / var(--atlas-slice-width) round;
   pointer-events: none;
 }
 #atlas-hardware {
@@ -935,22 +936,32 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
   z-index: 5;
   inset: var(--map-frame-inset, -9px);
   pointer-events: none;
-  background:
-    url('assets/ui/v61-3/nail.webp') left 1px top 1px / var(--atlas-nail-size) var(--atlas-nail-size) no-repeat,
-    url('assets/ui/v61-3/nail.webp') right 1px top 1px / var(--atlas-nail-size) var(--atlas-nail-size) no-repeat,
-    url('assets/ui/v61-3/nail.webp') left 1px bottom 1px / var(--atlas-nail-size) var(--atlas-nail-size) no-repeat,
-    url('assets/ui/v61-3/nail.webp') right 1px bottom 1px / var(--atlas-nail-size) var(--atlas-nail-size) no-repeat;
+  overflow: visible;
 }
+#atlas-hardware > span {
+  position: absolute;
+  width: var(--atlas-clasp-size);
+  height: var(--atlas-clasp-size);
+  background: url('assets/ui/v61-4/corner-clasp.webp') center / contain no-repeat;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px #0008);
+}
+#atlas-hardware > span:nth-child(1) { left: calc(-1 * var(--atlas-clasp-overhang)); top: calc(-1 * var(--atlas-clasp-overhang)); }
+#atlas-hardware > span:nth-child(2) { right: calc(-1 * var(--atlas-clasp-overhang)); top: calc(-1 * var(--atlas-clasp-overhang)); transform: rotate(90deg); }
+#atlas-hardware > span:nth-child(3) { right: calc(-1 * var(--atlas-clasp-overhang)); bottom: calc(-1 * var(--atlas-clasp-overhang)); transform: rotate(180deg); }
+#atlas-hardware > span:nth-child(4) { left: calc(-1 * var(--atlas-clasp-overhang)); bottom: calc(-1 * var(--atlas-clasp-overhang)); transform: rotate(270deg); }
 @media (pointer: coarse) and (max-width: 600px),
        (pointer: coarse) and (max-height: 600px) {
   #map-wrapper {
-    --atlas-slice-width: 17px;
-    --atlas-inner-edge: 3px;
-    --atlas-nail-size: 10px;
+    --atlas-slice-width: 15px;
+    --atlas-backing-width: 10px;
+    --atlas-inner-edge: 1.18px;
+    --atlas-clasp-size: 25px;
+    --atlas-clasp-overhang: 4px;
   }
 }
 /* Clip the upper half at the frame's outer edge. The continuous rail
-   occludes the first 12–14px. The remaining disk diameter is 58%.
+   occludes the first 10–12px. The remaining disk diameter is 58%.
    The center of both images is the same, preserving the original art. */
 #celestial-clock {
   z-index: 2;
