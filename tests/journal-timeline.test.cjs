@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict');
+const M=require('../src/journal-model.js');
+const d=M.empty();
+M.add(d,'note','a',60,1).title='Таверна';
+M.add(d,'session','s',1500,2);
+M.add(d,'note','b',1600,3).title='Город';
+M.add(d,'session','s2',2000,4);
+assert.deepEqual(M.timeline(d).map(g=>[g.session,g.notes.map(n=>n.id),g.marker?.id||null]),[[1,['a'],null],[2,['b'],'s'],[3,[],'s2']]);
+assert.deepEqual(M.timeline(d,'город').map(g=>g.session),[2]);
+assert.deepEqual(M.timeline(d,'',true),[]);
+assert.equal(M.timeline(M.empty())[0].session,1);
+assert.deepEqual(M.timeline(M.clean(d)),M.timeline(d));
+assert.equal(M.timeline(d).flatMap(g=>g.notes).some(n=>n.type==='session'),false);

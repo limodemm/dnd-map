@@ -41,6 +41,16 @@
     const value=text.slice(0,start)+prefix+selected+suffix+text.slice(end);
     return {value,from:start+prefix.length,to:start+prefix.length+selected.length};
   }
-  const api={MAX_ENTRIES,MAX_BODY,MAX_PAYLOAD,empty,clean,encode,decode,add,formatTime,matches,insert};
+  function timeline(doc,query='',onlyPinned=false){
+    const groups=new Map();
+    const group=n=>{if(!groups.has(n))groups.set(n,{session:n,marker:null,notes:[]});return groups.get(n);};
+    for(const e of doc.entries){
+      if(e.type==='session')group(e.session).marker=e;
+      else if(matches(e,query,onlyPinned))group(e.session).notes.push(e);
+    }
+    if(!query&&!onlyPinned)group(doc.session);
+    return [...groups.values()].filter(g=>g.notes.length||(!query&&!onlyPinned)).sort((a,b)=>a.session-b.session);
+  }
+  const api={MAX_ENTRIES,MAX_BODY,MAX_PAYLOAD,empty,clean,encode,decode,add,formatTime,matches,insert,timeline};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.DndJournalModel=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

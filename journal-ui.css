@@ -195,3 +195,52 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   .journal-character-area{padding:2px;}
   #dnd-journal-flyout button{font-size:14px;min-height:23px;padding:2px 6px;}
 }
+
+/* V63.2: illustrated codex, clear session dividers and bronze scrollbars. */
+#dnd-journal[data-section="menu"] .journal-menu {
+  width:min(820px,100%);align-content:center;gap:clamp(10px,2.4vw,36px);
+  padding:clamp(5px,1.3vw,16px);
+}
+#dnd-journal .journal-menu-card{
+  min-height:clamp(86px,22vh,240px);padding:clamp(8px,2vw,28px);
+  border:9px solid transparent;border-image:url('assets/ui/v61-4/bronze-atlas.webp') 56 / 9px stretch;
+  background:linear-gradient(145deg,#55422f8c,#211b16e8),url('background.jpg') center/340px auto;
+  box-shadow:inset 0 0 22px #0007;
+}
+#dnd-journal .journal-menu-card strong{font:700 clamp(20px,3vw,38px)/1.1 var(--journal-display);color:#e0c495;}
+#dnd-journal .journal-menu-card small{font-family:var(--journal-text);}
+#dnd-journal .journal-nameplate{
+  min-height:clamp(15px,1.7vw,24px);margin:0 3px 2px;
+  background:linear-gradient(100deg,#241e18,#453629,#241e18),url('background.jpg');
+  border:3px solid transparent;border-image:url('assets/ui/v61-4/bronze-atlas.webp') 56 / 3px stretch;
+}
+#dnd-journal .journal-session-divider{
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  border:0;padding:8px 0 5px;text-align:center;white-space:nowrap;
+  color:#d5bb91;font:700 14px/1.1 var(--journal-display);
+}
+#dnd-journal .journal-session-divider::before,#dnd-journal .journal-session-divider::after{
+  content:'';flex:1;min-width:7px;height:1px;background:linear-gradient(90deg,transparent,#a68a62);
+}
+#dnd-journal .journal-session-divider::after{transform:scaleX(-1);}
+#dnd-journal :is(.journal-character-area,.journal-list,.journal-page,.journal-menu,textarea){
+  scrollbar-width:thin;scrollbar-color:#927553 #211d18;
+}
+#dnd-journal ::-webkit-scrollbar{width:9px;height:9px;}
+#dnd-journal ::-webkit-scrollbar-track{background:#211d18;border:1px solid #554534;}
+#dnd-journal ::-webkit-scrollbar-thumb{
+  background:linear-gradient(90deg,#6b5338,#b1986d,#6b5338);
+  border:1px solid #493b29;border-radius:4px;
+}
+#dnd-journal ::-webkit-scrollbar-corner{background:#211d18;}
+#dnd-journal .journal-footer[hidden]{display:none!important;}
+@media(max-width:650px) and (orientation:portrait){
+  #dnd-journal .journal-menu-card{min-height:84px;border-width:5px;border-image-width:5px;gap:4px;padding:5px;}
+  #dnd-journal .journal-menu-card strong{font-size:21px;}
+  #dnd-journal .journal-session-divider{flex-direction:column;min-width:55px;align-self:stretch;}
+  #dnd-journal .journal-session-divider::before,#dnd-journal .journal-session-divider::after{height:auto;min-height:5px;width:1px;}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #dnd-journal .journal-menu-card{min-height:70px;border-width:5px;border-image-width:5px;gap:4px;}
+  #dnd-journal .journal-menu-card strong{font-size:24px;}
+}
