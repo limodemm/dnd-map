@@ -177,81 +177,118 @@ body #party-route-launch-panel .launch-heading {
   padding-bottom: 3px !important;
   line-height: 1.15;
 }
-/* Compact two-position safety switch, with no end glyphs.
-   Native range input, value, direction and existing Firebase callbacks stay. */
+/* V60.9 — visual track and thumb share one exact center axis.
+   The original native range is transparent, not removed: same touch,
+   keyboard, disabled state, value and existing input/Firebase listeners. */
 body #party-route-launch-panel .camp-safety {
+  position: relative;
   height: 42px !important;
   justify-content: center !important;
   gap: 0 !important;
+  --safety-height: 36px;
+  --safety-knob: 15px;
   --safety-light: #a42e3b;
   --safety-deep: #4c101c;
   --safety-glow: #921d3255;
   --safety-thumb-rim: #685145;
+  --safety-knob-y: calc(50% + (var(--safety-height) - var(--safety-knob)) / 2);
 }
 body #party-route-launch-panel .camp-safety[data-safety="safe"] {
   --safety-light: #d7ad4c;
   --safety-deep: #88621e;
   --safety-glow: #d0a23c55;
   --safety-thumb-rim: #817044;
+  --safety-knob-y: calc(50% - (var(--safety-height) - var(--safety-knob)) / 2);
 }
 body #party-route-launch-panel .camp-safety svg { display: none !important; }
+body #party-route-launch-panel .camp-safety::before,
+body #party-route-launch-panel .camp-safety::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  box-sizing: border-box;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+body #party-route-launch-panel .camp-safety::before {
+  top: 50%;
+  width: 7px;
+  height: var(--safety-height);
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--safety-deep), var(--safety-light), var(--safety-deep));
+  box-shadow: inset 0 0 0 1px #211a1555, 0 0 4px var(--safety-glow);
+}
+body #party-route-launch-panel .camp-safety::after {
+  top: var(--safety-knob-y);
+  width: var(--safety-knob);
+  height: var(--safety-knob);
+  border-radius: 50%;
+  border: 1px solid var(--safety-thumb-rim);
+  background: radial-gradient(circle at 38% 30%, var(--safety-light) 0%, var(--safety-light) 35%, var(--safety-deep) 75%);
+  box-shadow: inset 0 0 0 2px #30241c80, 0 0 5px var(--safety-glow), 0 1px 2px #000b;
+}
 body #party-route-launch-panel .camp-safety input {
-  width: 20px !important;
-  height: 36px !important;
-  flex: 0 0 36px !important;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100% !important;
+  height: var(--safety-height) !important;
+  flex: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  opacity: 0 !important;
   background: transparent !important;
   border: 0 !important;
+  outline: none !important;
   box-shadow: none !important;
   touch-action: none;
   cursor: pointer;
 }
 body #party-route-launch-panel .camp-safety input::-webkit-slider-runnable-track {
-  box-sizing: border-box;
-  width: 7px !important;
+  width: 100% !important;
   height: 100%;
   border: 0;
-  border-radius: 6px;
-  background: linear-gradient(90deg, var(--safety-deep), var(--safety-light), var(--safety-deep)) !important;
-  box-shadow: inset 0 0 0 1px #211a1555, 0 0 4px var(--safety-glow);
+  background: transparent !important;
 }
 body #party-route-launch-panel .camp-safety input::-webkit-slider-thumb {
   -webkit-appearance: none;
-  box-sizing: border-box;
-  width: 15px !important;
-  height: 15px !important;
-  margin-left: -5px !important;
-  border-radius: 50%;
-  border: 1px solid var(--safety-thumb-rim) !important;
-  background: radial-gradient(circle at 38% 30%, var(--safety-light) 0%, var(--safety-light) 35%, var(--safety-deep) 75%) !important;
-  box-shadow: inset 0 0 0 2px #30241c80, 0 0 5px var(--safety-glow), 0 1px 2px #000b;
+  width: var(--safety-knob) !important;
+  height: var(--safety-knob) !important;
+  margin: 0 !important;
+  border: 0;
+  background: transparent !important;
 }
 body #party-route-launch-panel .camp-safety input::-moz-range-track {
-  box-sizing: border-box;
-  width: 7px !important;
+  width: 100% !important;
   height: 100%;
   border: 0;
-  border-radius: 6px;
-  background: linear-gradient(90deg, var(--safety-deep), var(--safety-light), var(--safety-deep)) !important;
-  box-shadow: inset 0 0 0 1px #211a1555, 0 0 4px var(--safety-glow);
+  background: transparent !important;
 }
 body #party-route-launch-panel .camp-safety input::-moz-range-thumb {
-  box-sizing: border-box;
-  width: 15px !important;
-  height: 15px !important;
-  border-radius: 50%;
-  border: 1px solid var(--safety-thumb-rim) !important;
-  background: radial-gradient(circle at 38% 30%, var(--safety-light) 0%, var(--safety-light) 35%, var(--safety-deep) 75%) !important;
-  box-shadow: inset 0 0 0 2px #30241c80, 0 0 5px var(--safety-glow), 0 1px 2px #000b;
+  width: var(--safety-knob) !important;
+  height: var(--safety-knob) !important;
+  border: 0;
+  background: transparent !important;
 }
-body #party-route-launch-panel .camp-safety input:disabled { opacity: .65; cursor: default; }
-body #party-route-launch-panel .camp-safety input:focus-visible {
-  outline: 1px solid #b39a79 !important;
-  outline-offset: 1px;
+body #party-route-launch-panel .camp-safety input:disabled { cursor: default; }
+body #party-route-launch-panel .camp-safety:has(input:disabled)::before,
+body #party-route-launch-panel .camp-safety:has(input:disabled)::after { opacity: .65; }
+/* Focus remains visible on the round knob, never as a rectangular outline
+   around the entire range. Older browsers retain the native keyboard input. */
+body #party-route-launch-panel .camp-safety:has(input:focus-visible)::after {
+  outline: 1px solid #b39a79;
+  outline-offset: 2px;
 }
 @media (max-width:480px) {
   body #party-route-launch-panel { padding: 4px 8px 5px !important; }
-  body #party-route-launch-panel .camp-safety { height: 39px !important; }
-  body #party-route-launch-panel .camp-safety input { height: 33px !important; flex-basis: 0; flex: 0 0 33px !important; }
+  body #party-route-launch-panel .camp-safety {
+    height: 39px !important;
+    --safety-height: 33px;
+  }
 }
 /* The replacement campfire is an independent transparent 80px raster,
    optically centered, with distinct crossed logs. Other seven symbols unchanged. */
