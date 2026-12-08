@@ -12113,6 +12113,7 @@ map.on("zoomend", function() {
 
   // Анонимная авторизация игрока
   onAuthStateChanged(auth, function(user) {
+    if (typeof window.dndTemporaryUid === 'function') window.dndTemporaryUid(user ? user.uid : null);
     if (user) {
       window.dndFirebase.uid = user.uid;
       window.dndFirebase.ready = true;

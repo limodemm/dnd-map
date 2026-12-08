@@ -39,11 +39,11 @@
     tokenPreview.style.color=token?.type==='yellow'?'#251f16':'#fff';
     tokenPreview.textContent=token?(token.name||({red:'Красный',yellow:'Жёлтый',green:'Зелёный'}[token.type])):'Выбери жетон';
     tokenPreview.title=token?.name||'';
-    directionButtons.forEach((b,index)=>{b.disabled=!token||!M.step(token,index+1);});
+    directionButtons.forEach((b,index)=>{b.disabled=!token||!M.step(token,index+1,items);});
   }
   function moveDirection(n){
     if(!permitted()||!isOpen())return;
-    const i=active(),next=M.step(i,n);
+    const i=active(),next=M.step(i,n,items);
     if(!next)return;
     Object.assign(i,next);draw();save();
   }
@@ -117,6 +117,7 @@
       const id=Date.now().toString(36)+'-'+(++serial).toString(36);
       const i=M.add(items,tool,tool==='wall'?p.x:Math.floor(p.x),tool==='wall'?p.y:Math.floor(p.y),tool==='green'?hero:'',id);
       if(i){selected=i.id;tool='move';hero='';draw();save();if(i.type==='red'||i.type==='yellow')nameInput.focus();}
+      else if(tool!=='wall'&&M.occupied(items,Math.min(M.COLS-1,Math.floor(p.x)),Math.min(M.ROWS-1,Math.floor(p.y))))hint.textContent='Клетка занята. Выбери свободную.';
       return;
     }
     selected=hit?.dataset.piece||null;
@@ -128,7 +129,7 @@
   function move(e){
     if(!drag||e.pointerId!==drag.pointer||!permitted())return;
     const i=items.find(i=>i.id===drag.id), p=point(e);if(!i||!p)return;
-    const pos=M.snap(i.type,p.x-drag.dx,p.y-drag.dy);
+    const pos=M.moveToward(items,i,p.x-drag.dx,p.y-drag.dy);
     if(i.x!==pos.x||i.y!==pos.y){Object.assign(i,pos);draw();}
   }
   function up(e){if(!drag||e.pointerId!==drag.pointer)return;drag=null;save();}
@@ -169,7 +170,7 @@
     let d='';for(let x=0;x<=M.COLS;x++)d+='M'+x+' 0V'+M.ROWS;for(let y=0;y<=M.ROWS;y++)d+='M0 '+y+'H'+M.COLS;
     svg.append(se('path',{d,stroke:'#151515','stroke-width':.035,fill:'none','pointer-events':'none'}));
     shapes=se('g');svg.append(shapes);
-    svg.addEventListener('pointerdown',down);svg.addEventListener('pointermove',move);svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);svg.addEventListener('lostpointercapture',up);
+    svg.addEventListener('pointerdown',down);svg.addEventListener('pointermove',move);svg.addEventListener('pointerup',e=>{move(e);up(e);});svg.addEventListener('pointercancel',up);svg.addEventListener('lostpointercapture',up);
     const workspace=el('div',{class:'tactical-workspace'});
     const gridPane=el('div',{class:'tactical-grid-pane'});
     gridPane.append(svg);
