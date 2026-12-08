@@ -1,6 +1,6 @@
 /* V64: player sheets isolated from map, journal and tactical state. */
 import {ref,onValue,get,runTransaction} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import * as M from './sheet-model.mjs?v=64';
+import * as M from './sheet-model.mjs?v=64.1';
 import {EQUIPMENT} from '../data/sheet-equipment.mjs?v=64';
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
 const btn=(label,fn,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',fn);return b;};
@@ -89,7 +89,18 @@ function importEditor(area,id,existing,expected){
   user.i.readOnly=!!id;
   const raw=el('textarea',{'aria-label':'Структурированные данные листа',spellcheck:'false'});
   raw.value=JSON.stringify(existing||M.cleanProfile({}),null,2);
-  form.append(el('h3',{},existing?'Редактирование исходных данных':'Назначить лист игроку'),user.l,name.l,el('p',{},'Импорт структурированного JSON: характеристики, предметы, заклинания, предыстория. При отсутствии исходных данных поля остаются пустыми. Изменение профиля не заменяет уже сохранённое состояние инвентаря.'),raw,btn('Сохранить лист',()=>{
+  const file=el('input',{type:'file',accept:'.json,application/json','aria-label':'Импорт подготовленного файла персонажа'});
+  file.addEventListener('change',async()=>{
+    const chosen=file.files?.[0];if(!chosen)return;
+    try{
+      if(chosen.size>1000000)throw Error('Файл слишком большой.');
+      const data=JSON.parse(await chosen.text());
+      if(!data||typeof data!=='object'||Array.isArray(data)||typeof data.name!=='string'||!data.name.trim())throw Error('Файл не является листом персонажа.');
+      if(!gm()||!file.isConnected)return;
+      name.i.value=data.name;raw.value=JSON.stringify(data,null,2);error='';paintStatus();
+    }catch(e){if(file.isConnected){error='Импорт: '+e.message;paintStatus();}}
+  });
+  form.append(el('h3',{},existing?'Редактирование исходных данных':'Назначить лист игроку'),user.l,name.l,el('p',{},'Выбери подготовленный JSON, укажи UID владельца и сохрани лист. При отсутствии исходных данных поля остаются пустыми. Изменение профиля не заменяет уже сохранённое состояние инвентаря.'),file,raw,btn('Сохранить лист',()=>{
     try{const parsed=JSON.parse(raw.value);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('Нужен объект JSON');parsed.name=name.i.value.trim();if(!M.uidValid(user.i.value.trim()))throw Error('Некорректный UID');void saveProfile(user.i.value.trim(),parsed,expected);}
     catch(e){error=e.message;paintStatus();}
   }));
@@ -102,11 +113,30 @@ function overview(area){
   const combat=el('div',{class:'sheet-stats combat'});
   combat.append(card('КД',fmt(profile.ac)),card('Хиты',fmt(state?.hp)+' / '+fmt(profile.maxHp)),card('Скорость',fmt(profile.speedFt)+' фт.'),card('Бонус мастерства',fmt(profile.proficiency)));area.append(combat);
   if(state&&profile.maxHp!==null){const row=el('div',{class:'sheet-actions'});const hp=field('Текущие хиты',state.hp,'number'),temp=field('Временные хиты',state.tempHp,'number');hp.i.min=0;hp.i.max=profile.maxHp;temp.i.min=0;row.append(hp.l,temp.l,btn('Изменить хиты',()=>{const h=Number(hp.i.value),t=Number(temp.i.value);if(!Number.isInteger(h)||h<0||h>profile.maxHp||!Number.isInteger(t)||t<0||t>9999)return;void change(s=>{s.hp=h;s.tempHp=t;});},{...(canEdit()?{}:{disabled:''})}));area.append(row);}
+  if(state){
+    const row=el('div',{class:'sheet-actions'}),ex=field('Истощение (0–6)',state.exhaustion,'number');ex.i.min=0;ex.i.max=6;
+    row.append(ex.l,btn('Изменить истощение',()=>{if(ex.i.value==='')return;const n=Number(ex.i.value);if(Number.isInteger(n)&&n>=0&&n<=6)void change(s=>{s.exhaustion=n;});},{...(canEdit()?{}:{disabled:''})}));
+    if(state.exhaustion===1)row.append(el('small',{},'Помеха на проверки характеристик (2014).'));
+    area.append(row);
+  }
   const j=M.jumps(profile),cap=M.capacity(profile);
   const move=el('div',{class:'sheet-parchment'});move.append(el('h3',{},'Движение и нагрузка'));
   if(j){const jumpRow=el('div',{class:'sheet-stats'});for(const [label,n] of [['В длину с места',j.standing],['В длину с разбегом',j.running],['В высоту с места',j.highStanding],['В высоту с разбегом',j.highRunning]])jumpRow.append(card(label,fmt(n)+' фт. / '+fmt(n/5)+' кл.'));move.append(jumpRow,el('p',{},'Разбег: 10 фт. (2 клетки). Прыжок расходует движение; указана максимальная дистанция без учёта оставшегося движения.'));}else move.append(el('p',{},'Укажи Силу в исходном листе для расчёта прыжков.'));
   move.append(el('p',{},'Переносимый вес: '+fmt(cap)+' фунтов'+(cap!==null?' ('+fmt(cap*.45359237)+' кг)':'')+'. Базовые правила 2014; без автоматического штрафа вариантной нагрузки.'));
   area.append(move);
+}
+function renderResources(area){
+  if(!state||!profile.resources?.length)return;
+  area.append(el('h3',{},'Особые применения и способности'));
+  const grid=el('div',{class:'sheet-pools'});
+  for(const r of profile.resources){
+    const box=el('div',{class:'sheet-pool'}),available=r.max-state.resourceUsed[r.id],row=el('div',{class:'sheet-actions'});
+    box.append(el('strong',{},r.name),el('small',{},r.reset==='short'?'Короткий или долгий отдых':r.reset==='long'?'Долгий отдых':'Ручное восстановление'));
+    if(r.details)box.append(el('small',{},r.details));
+    row.append(btn('−',()=>void change(s=>M.resourceChange(s,profile,r.id,1)),{'aria-label':'Потратить применение',...(!canEdit()||available===0?{disabled:''}:{})}),el('strong',{},available+' / '+r.max),btn('+',()=>void change(s=>M.resourceChange(s,profile,r.id,-1)),{'aria-label':'Вернуть применение',...(!canEdit()||available===r.max?{disabled:''}:{})}));
+    box.append(row);grid.append(box);
+  }
+  area.append(grid);
 }
 function spells(area){
   const combat=el('div',{class:'sheet-stats combat'});combat.append(card('Сл заклинаний',fmt(profile.spellDC)),card('Атака заклинанием',fmt(profile.spellAttack)));area.append(combat);
@@ -116,9 +146,9 @@ function spells(area){
     const dots=el('div',{class:'sheet-slot-dots'});
     for(let i=0;i<p.max;i++){const spent=i>=available;dots.append(btn(spent?'◇':'◆',()=>void change(s=>M.slotChange(s,profile,p.id,spent?-1:1)),{'aria-label':spent?'Вернуть одну ячейку':'Потратить одну ячейку','aria-pressed':String(spent),...(canEdit()?{}:{disabled:''})}));}
     box.append(dots);pools.append(box);}
-  area.append(pools);
+  area.append(pools);renderResources(area);
   const rest=el('div',{class:'sheet-actions'});
-  for(const [label,kind] of [['Восстановить ячейки · короткий отдых','short'],['Восстановить ячейки · долгий отдых','long']])rest.append(btn(label,()=>{if(confirm(label+'?'))void change(s=>M.rest(s,profile,kind));},{...(canEdit()?{}:{disabled:''})}));area.append(rest);
+  for(const [label,kind] of [['Восстановить ресурсы · короткий отдых','short'],['Восстановить ресурсы · долгий отдых','long']])rest.append(btn(label,()=>{if(confirm(label+'?'))void change(s=>M.rest(s,profile,kind));},{...(canEdit()?{}:{disabled:''})}));area.append(rest);
   if(!profile.spells.length){area.append(el('p',{},'Список заклинаний пока не импортирован.'));return;}
   const list=el('div',{class:'sheet-spell-grid'});
   for(const sp of profile.spells.slice().sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name,'ru'))){
@@ -126,6 +156,14 @@ function spells(area){
     for(const [label,v] of [['Накладывание',sp.casting],['Дистанция',sp.range],['Длительность',sp.duration],['Компоненты',sp.components]])if(v)c.append(el('p',{},label+': '+v));
     if(sp.description)c.append(el('p',{class:'sheet-description'},sp.description));if(sp.source)c.append(el('small',{},sp.source));
     const ps=M.eligiblePools(profile,sp);if(sp.level===0||sp.atWill)c.append(el('small',{},'Без расхода ячейки'));else if(ps.length){const actions=el('div',{class:'sheet-actions'});for(const p of ps)actions.append(btn('Ячейка '+p.level+' · '+(p.name||'обычная'),()=>void change(s=>M.slotChange(s,profile,p.id,1)),{...(!canEdit()||state.used[p.id]>=p.max?{disabled:''}:{})}));c.append(actions);}
+    if(sp.resourceIds?.length){
+      const actions=el('div',{class:'sheet-actions'});
+      for(const id of sp.resourceIds){
+        const r=profile.resources.find(x=>x.id===id);if(!r)continue;
+        actions.append(btn('Без ячейки · '+(r.max-state.resourceUsed[id])+'/'+r.max,()=>void change(s=>M.resourceChange(s,profile,id,1)),{title:r.name,...(!canEdit()||state.resourceUsed[id]>=r.max?{disabled:''}:{})}));
+      }
+      c.append(actions);
+    }
     list.append(c);
   }area.append(list);
 }
@@ -154,7 +192,7 @@ function render(){
   const header=el('header',{class:'sheet-header'}),back=btn('‹ Отряд',()=>{epoch++;stopTarget();target=null;for(const stop of stops)stop();stops=[];listen();render();});if(!gm()||!target)back.style.visibility='hidden';
   header.append(back,el('h2',{},profile?.name||'Листы персонажей'),btn('×',()=>close(),{class:'sheet-close','aria-label':'Закрыть'}));root.append(header);
   if(profile){root.append(el('div',{class:'sheet-subtitle'},[profile.race,profile.className,profile.level?'Уровень '+profile.level:'',profile.background].filter(Boolean).join(' · ')));
-    const tabs=el('nav',{class:'sheet-tabs'});for(const [key,label] of [['overview','Основное'],['spells','Заклинания'],['inventory','Инвентарь'],['features','Особенности'],['story','Предыстория'],...(gm()?[['edit','Настройка мастера']]:[])])tabs.append(btn(label,()=>{tab=key;render();},{'aria-pressed':String(tab===key)}));root.append(tabs);}
+    const tabs=el('nav',{class:'sheet-tabs'});for(const [key,label] of [['overview','Основное'],['spells','Заклинания'],['inventory','Инвентарь'],['features','Особенности'],['story','Предыстория'],...(profile.notes?[['notes','Заметки из листа']]:[]),...(gm()?[['edit','Настройка мастера']]:[])])tabs.append(btn(label,()=>{tab=key;render();},{'aria-pressed':String(tab===key)}));root.append(tabs);}
   const area=el('div',{class:'sheet-content'});root.append(area);
   if(!target&&gm()){
     const grid=el('div',{class:'sheet-roster'});for(const [id,raw] of Object.entries(profiles)){const p=M.decode(raw);if(M.uidValid(id)&&p)grid.append(btn(p.value.name||'Без имени',()=>selectTarget(id)));}
@@ -164,8 +202,9 @@ function render(){
   else if(tab==='overview')overview(area);
   else if(tab==='spells')spells(area);
   else if(tab==='inventory')inventory(area);
-  else if(tab==='features'){area.append(el('h3',{},'Особенности и способности'),el('p',{class:'sheet-description'},profile.features||'Не заполнено.'),el('h3',{},'Навыки и владения'),el('p',{class:'sheet-description'},profile.skills||'Не заполнено.'));}
+  else if(tab==='features'){renderResources(area);area.append(el('h3',{},'Особенности и способности'),el('p',{class:'sheet-description'},profile.features||'Не заполнено.'),el('h3',{},'Навыки и владения'),el('p',{class:'sheet-description'},profile.skills||'Не заполнено.'));}
   else if(tab==='story')area.append(el('div',{class:'sheet-parchment sheet-description'},profile.backstory||'Предыстория ещё не импортирована.'));
+  else if(tab==='notes')area.append(el('div',{class:'sheet-parchment sheet-description'},profile.notes));
   else if(tab==='edit'&&gm())importEditor(area,target,profile,profileRev);
   const status=el('div',{class:'sheet-status','aria-live':'polite'});root.append(status);paintStatus();area.scrollTop=prior;
 }

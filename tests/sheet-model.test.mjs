@@ -24,3 +24,12 @@ assert.equal(M.eligiblePools(p,{level:0,poolIds:[]}).length,0);
 assert.equal(M.decode({revision:1,payload:'bad'},p),null);
 assert.equal(M.uidValid('x/y'),false);
 assert.equal(M.cleanItem({id:'a',name:'Unknown'}).weightLb,null);
+
+const imported=M.cleanProfile({name:'Test',maxHp:27,initialHp:12,exhaustion:1,notes:'notes',resources:[{id:'free',name:'Free cast',max:1,reset:'long'},{id:'manual',name:'Recovery',max:1,reset:'manual'}],pools:[{id:'pact',level:2,max:2,reset:'short'}],spells:[{id:'misty',name:'Misty',level:2,resourceIds:['free','invalid']}]});
+const state=M.cleanState(null,imported);
+assert.equal(state.hp,12);assert.equal(state.exhaustion,1);assert.equal(imported.notes,'notes');assert.deepEqual(imported.spells[0].resourceIds,['free']);
+assert.equal(M.resourceChange(state,imported,'free',1),true);assert.equal(M.resourceChange(state,imported,'free',1),false);
+assert.equal(M.slotChange(state,imported,'pact',1),true);assert.equal(M.resourceChange(state,imported,'manual',1),true);
+M.rest(state,imported,'short');assert.equal(state.used.pact,0);assert.equal(state.resourceUsed.free,1);
+M.rest(state,imported,'long');assert.equal(state.resourceUsed.free,0);assert.equal(state.resourceUsed.manual,1);assert.equal(state.hp,12);assert.equal(state.exhaustion,1);
+assert.equal(M.cleanState({hp:3,exhaustion:2},imported).hp,3);

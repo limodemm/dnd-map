@@ -41,3 +41,7 @@ body.dnd-sheet-open :is(#map,#celestial-clock,#celestial-clock-join,#party-route
 .sheet-warning{color:#e1b990;}
 @media(max-width:650px){#dnd-player-sheet{gap:4px;padding:4px;font-size:12px;}.sheet-tabs{justify-content:flex-start;}.sheet-content{gap:5px;padding:2px;}.sheet-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;}.sheet-stat{padding:5px 2px;}.sheet-pools,.sheet-spell-grid{grid-template-columns:1fr;}.sheet-item{align-items:flex-start;flex-direction:column;}#dnd-player-sheet button{font-size:12px;min-height:23px;border-width:3px;border-image-width:3px;padding:3px 5px;}.sheet-parchment,.sheet-spell{padding:5px;border-width:4px;border-image-width:4px;}}
 @media(max-height:500px){#dnd-player-sheet{padding:4px;gap:3px;}.sheet-header{padding-bottom:2px;}.sheet-header h2{font-size:20px;}.sheet-subtitle{font-size:11px;}#dnd-player-sheet button{font-size:12px;min-height:22px;}.sheet-content{gap:5px;}}
+
+/* V64.1: imported source notes and tracked class/feat resources. */
+#dnd-player-sheet .sheet-import input[type=file]{padding:6px;max-width:100%;}
+#dnd-player-sheet .sheet-pool .sheet-actions strong{font-variant-numeric:tabular-nums;}
