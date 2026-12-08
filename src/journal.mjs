@@ -3,7 +3,7 @@ import { ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs
 const M=window.DndJournalModel, wrapper=document.getElementById('map-wrapper');
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
 const btn=(label,action,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',action);return b;};
-let uid=null,icon=null,root=null,screen='menu',doc=M.empty(),revision=0,dirty=false,remote=null,cloud='local',pending=false,unsub=null,unsubConnection=null,connected=false,epoch=0,timer=null,selected=null,query='',onlyPinned=false,preview=false,status=null,list=null,detail=null,search=null,syncButton=null,reloadButton=null,localFailure=false,notice='';
+let uid=null,icon=null,root=null,flyout=null,screen='notes',doc=M.empty(),revision=0,dirty=false,remote=null,cloud='local',pending=false,unsub=null,unsubConnection=null,connected=false,epoch=0,timer=null,selected=null,query='',onlyPinned=false,preview=false,status=null,list=null,detail=null,search=null,syncButton=null,reloadButton=null,localFailure=false,notice='';
 const allowed=()=>Boolean(window.dndFirebase?.ready&&window.dndFirebase?.uid&&window.dndFirebase?.auth?.currentUser?.uid===window.dndFirebase.uid);
 const same=()=>allowed()&&window.dndFirebase.uid===uid;
 const storageKey=()=> 'dnd-journal-v1:'+uid;
@@ -23,7 +23,9 @@ function load(){
 function renderStatus(){
   if(!status)return;
   const states={local:'Лично · сохранено в браузере',waiting:'Проверяем облачное хранилище…',ready:connected?'Лично · облачная копия':'Нет связи · сохранено в браузере',denied:'Лично · браузер (облако не настроено)',conflict:'Есть другая облачная версия · локальные записи сохранены',error:'Ошибка облака · записи сохранены в браузере'};
-  status.textContent=localFailure?'Не удалось сохранить в браузере. Не закрывай журнал; сделай резервную копию.':pending?'Синхронизация…':notice||states[cloud]+(dirty&&cloud==='ready'?' · есть изменения':'');
+  // Normal autosave does not clutter the page. Errors and conflicts remain visible.
+  status.textContent=localFailure?'Не удалось сохранить в браузере. Сделай резервную копию.':pending?'Синхронизация…':notice||states[cloud]+(dirty&&cloud==='ready'?' · есть изменения':'');
+  status.hidden=!(localFailure||pending||notice||cloud==='denied'||cloud==='conflict'||cloud==='error'||cloud==='ready'&&!connected);
   if(syncButton){syncButton.disabled=!(cloud==='ready'&&connected&&dirty&&!pending);syncButton.hidden=cloud!=='ready';}
   if(reloadButton)reloadButton.hidden=cloud!=='conflict';
 }
@@ -99,14 +101,51 @@ function acceptRemote(){
   if(!same()||!confirm('Заменить локальную версию облачной? Сначала сохрани резервную копию, если нужны местные изменения.'))return;
   if(remote)applyCloud(remote);else{doc=M.empty();revision=0;dirty=false;cloud='ready';notice='';persist();renderList();renderDetail();}
 }
+function hideMenu(restore=false){
+  if(flyout)flyout.hidden=true;
+  icon?.setAttribute('aria-expanded','false');
+  if(restore&&icon?.isConnected)icon.focus();
+}
+function positionMenu(){
+  if(!flyout||flyout.hidden||!icon?.isConnected)return;
+  const r=icon.getBoundingClientRect(),body=document.body.getBoundingClientRect();
+  const width=flyout.offsetWidth,height=flyout.offsetHeight;
+  const left=Math.max(4,Math.min(r.right-body.left+7,body.width-width-4));
+  const top=Math.max(4,Math.min(r.top-body.top,body.height-height-4));
+  flyout.style.left=left+'px';flyout.style.top=top+'px';
+}
+function toggleMenu(){
+  if(!same()||document.body.classList.contains('dnd-tactical-open')||root&&!root.hidden)return;
+  if(!flyout){
+    flyout=el('div',{id:'dnd-journal-flyout',role:'group','aria-label':'Разделы журнала'});
+    flyout.hidden=true;
+    for(const [name,label,symbol] of [['notes','Записи','✎'],['characters','Персонажи','◈']]){
+      const b=btn('',()=>open(name));
+      b.append(el('span',{'aria-hidden':'true'},symbol),el('strong',{},label));flyout.append(b);
+    }
+    document.body.append(flyout);
+  }
+  if(!flyout.hidden){hideMenu();return;}
+  flyout.hidden=false;icon.setAttribute('aria-expanded','true');positionMenu();
+  flyout.querySelector('button').focus({preventScroll:true});
+}
+document.addEventListener('pointerdown',e=>{
+  if(flyout&&!flyout.hidden&&!flyout.contains(e.target)&&!icon?.contains(e.target))hideMenu();
+},true);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&flyout&&!flyout.hidden){e.preventDefault();e.stopPropagation();hideMenu(true);}
+},true);
+window.addEventListener('resize',positionMenu,{passive:true});
+window.visualViewport?.addEventListener('resize',positionMenu,{passive:true});
 function setScreen(next){
   screen=next;preview=false;render();
 }
-function open(){
+function open(next){
   if(!same()||document.body.classList.contains('dnd-tactical-open'))return;
+  hideMenu();
   if(!root)build();
   root.hidden=false;document.body.classList.add('dnd-journal-open');
-  setScreen('menu');connect();root.querySelector('.journal-close').focus();
+  setScreen(next);if(next==='notes')connect();root.querySelector('.journal-close').focus();
 }
 function close(restore=true){
   if(!root)return;
@@ -128,30 +167,22 @@ function build(){
 }
 function render(){
   if(!root||root.hidden)return;
-  root.replaceChildren();
+  root.replaceChildren();status=null;syncButton=null;reloadButton=null;
+  root.dataset.section=screen;
   const header=el('header',{class:'journal-header'});
-  const title=el('h2',{},screen==='notes'?'Личные хроники':screen==='characters'?'Персонажи':'Журнал приключений');
-  if(screen!=='menu')header.append(btn('‹ Журнал',()=>setScreen('menu'),{class:'journal-back'}));
-  header.append(title,btn('×',()=>close(),{class:'journal-close','aria-label':'Закрыть журнал'}));
+  const title=el('h2',{},screen==='notes'?'Личные хроники':'Персонажи');
+  header.append(btn('‹ Назад',()=>{close(false);toggleMenu();},{class:'journal-back'}),title,btn('×',()=>close(),{class:'journal-close','aria-label':'Закрыть журнал'}));
   root.append(header);
-  if(screen==='menu'){
-    const panel=el('div',{class:'journal-menu'});
-    for(const [name,label,sub,symbol] of [['notes','Записи','Твои личные хроники и заметки','✎'],['characters','Персонажи','Лица мира и открытые сведения','?']]){
-      const b=btn('',()=>setScreen(name),{class:'journal-menu-card'});
-      b.append(el('span',{class:'journal-menu-symbol','aria-hidden':'true'},symbol),el('strong',{},label),el('small',{},sub));panel.append(b);
-    }
-    root.append(panel);
-  }else if(screen==='characters'){
+  if(screen==='characters'){
     const area=el('div',{class:'journal-character-area'});
-    area.append(el('p',{class:'journal-character-caption'},'Энциклопедия · неизвестные персонажи'));
     const grid=el('div',{class:'journal-character-grid'});
-    // Six visual placeholders, not actual unrevealed NPC records.
-    for(let n=0;n<6;n++){
-      const card=el('div',{class:'journal-character-card'});
-      card.append(el('div',{class:'journal-portrait','aria-hidden':'true'},'?'),el('strong',{},'Неизвестен'));
-      grid.append(card);
+    // One cached portrait asset, 100 visual slots; no hidden NPC records.
+    for(let n=0;n<100;n++){
+      const card=el('div',{class:'journal-character-card','data-slot':n+1});
+      const portrait=el('img',{class:'journal-portrait',src:'assets/ui/v63-1/unknown.webp',alt:'',width:192,height:256,loading:n<20?'eager':'lazy',decoding:'async',draggable:'false'});
+      card.append(portrait,el('strong',{},'Неизвестен'));grid.append(card);
     }
-    area.append(grid,el('p',{class:'journal-character-caption'},'Портреты и раскрытие сведений мастером появятся в следующем этапе.'));root.append(area);
+    area.append(grid);root.append(area);
   }else{
     const top=el('div',{class:'journal-note-tools'});
     search=el('input',{type:'search',placeholder:'Поиск по записям…','aria-label':'Поиск записей'});search.value=query;
@@ -166,11 +197,14 @@ function render(){
     if(!note())selected=doc.entries.at(-1)?.id||null;
     renderList();renderDetail();
   }
-  const footer=el('footer',{class:'journal-footer'});
-  status=el('span',{'aria-live':'polite'});
-  syncButton=btn('Сохранить в облако',()=>void sync());reloadButton=btn('Принять облачную версию',acceptRemote);
-  footer.append(status,syncButton,reloadButton,btn('Резервная копия',exportBackup));
-  root.append(footer);renderStatus();
+  if(screen==='notes'){
+    const footer=el('footer',{class:'journal-footer'});
+    status=el('span',{'aria-live':'polite'});
+    syncButton=btn('Сохранить в облако',()=>void sync(),{title:'Сохранить изменения сейчас, не дожидаясь автоматического сохранения'});
+    reloadButton=btn('Принять облачную версию',acceptRemote);
+    footer.append(status,syncButton,reloadButton,btn('Резервная копия',exportBackup,{title:'Скачать файл JSON со всеми твоими записями'}));
+    root.append(footer);renderStatus();
+  }
 }
 function create(type){
   if(!same())return;
@@ -251,6 +285,7 @@ function renderDetail(){
   detail.append(bottom);
 }
 function reset(){
+  hideMenu();flyout?.remove();flyout=null;
   clearTimeout(timer);epoch++;unsub?.();unsubConnection?.();unsub=null;unsubConnection=null;connected=false;remote=null;pending=false;cloud='local';close(false);root?.remove();root=null;status=null;syncButton=null;reloadButton=null;list=null;detail=null;selected=null;query='';onlyPinned=false;doc=M.empty();revision=0;dirty=false;
 }
 function syncAuth(){
@@ -261,9 +296,9 @@ function syncAuth(){
   if(uid!==current){reset();uid=current;load();}
   const bar=window.map?.zoomControl?.getContainer();if(!bar)return;
   if(!icon||!icon.isConnected){
-    icon=el('a',{id:'dnd-journal-icon',href:'#',role:'button','aria-label':'Журнал приключений',title:'Журнал приключений'});
-    icon.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();open();});
-    icon.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();open();}});
+    icon=el('a',{id:'dnd-journal-icon',href:'#',role:'button','aria-label':'Журнал приключений',title:'Журнал приключений','aria-expanded':'false','aria-controls':'dnd-journal-flyout'});
+    icon.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();toggleMenu();});
+    icon.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();toggleMenu();}});
     bar.insertBefore(icon,bar.querySelector('#dnd-tactical-eye'));
   }
 }

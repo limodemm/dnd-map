@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,600;1,400&family=Cormorant+Garamond:wght@600;700&display=swap');
 /* V63: journal only; all approved map artwork and travel controls unchanged. */
 body .leaflet-control-zoom.leaflet-bar > #dnd-journal-icon::before {
   background:url('assets/ui/v63/journal.svg') center / contain no-repeat;
@@ -82,4 +83,115 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   .journal-page{padding:8px;gap:5px;}
   #dnd-journal .journal-page textarea{min-height:65px;font-size:13px;}
   .journal-footer{gap:4px;}
+}
+
+/* V63.1 — textured codex; reuse the atlas's actual bronze artwork. */
+#dnd-journal,#dnd-journal-flyout {
+  --journal-display:"Cormorant Garamond",Georgia,serif;
+  --journal-text:"Alegreya",Georgia,serif;
+  font-family:var(--journal-text);
+}
+#dnd-journal-flyout[hidden]{display:none!important;}
+#dnd-journal-flyout {
+  position:absolute;z-index:3100;display:grid;gap:4px;
+  width:clamp(112px,17vw,160px);max-width:calc(100% - 8px);
+  pointer-events:auto;
+}
+#dnd-journal-flyout button {
+  position:relative;display:flex;align-items:center;gap:7px;min-width:0;
+  color:#d5be9a;font:700 16px/1.1 var(--journal-display);text-align:left;
+  min-height:28px;padding:5px 10px;cursor:pointer;touch-action:manipulation;
+  background:linear-gradient(100deg,#30271ee8,#201d1be8),url('background.jpg') center/250px auto;
+  border:5px solid transparent;
+  border-image:url('assets/ui/v61-4/bronze-atlas.webp') 56 / 5px stretch;
+  text-shadow:0 1px 2px #000b;
+}
+#dnd-journal-flyout button span{font-size:15px;color:#b29a76;}
+#dnd-journal-flyout button:focus-visible{outline:1px solid #b29a76;outline-offset:1px;}
+#dnd-journal {
+  background:linear-gradient(135deg,#31271edb,#191715ed),url('background.jpg') center/380px auto;
+  font:15px/1.25 var(--journal-text);
+  padding:clamp(6px,1vw,14px);
+}
+.journal-header {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr) minmax(0,1fr);
+  gap:4px;align-items:center;min-height:36px;padding:4px 5px 9px;
+  border:0;border-bottom:5px solid transparent;
+  border-image:url('assets/ui/v61-4/bronze-atlas.webp') 56 / 0 0 5px 0 stretch;
+}
+#dnd-journal .journal-header h2 {
+  font:700 clamp(19px,2.4vw,36px)/1.05 var(--journal-display);
+  letter-spacing:.035em;text-shadow:0 2px 3px #0009;
+  color:#d8bd94;text-align:center;min-width:0;
+}
+#dnd-journal .journal-back{justify-self:start;max-width:100%;white-space:nowrap;}
+#dnd-journal .journal-close{justify-self:end;}
+#dnd-journal button {
+  font-family:var(--journal-display);font-weight:700;
+  border:5px solid transparent;
+  border-image:url('assets/ui/v61-4/bronze-atlas.webp') 56 / 5px stretch;
+  background:linear-gradient(140deg,#49392add,#241e19eb),url('background.jpg') center/240px auto;
+  text-shadow:0 1px 2px #000a;color:#d9c39d;
+  border-radius:0;padding:3px 7px;
+}
+#dnd-journal button[aria-pressed=true]{background:linear-gradient(140deg,#655037d9,#33281d),url('background.jpg') center/240px auto;}
+#dnd-journal .journal-note-tools input{font-family:var(--journal-text);background:#201c18e8;}
+.journal-list {
+  border:8px solid transparent;border-image:url('assets/ui/v61-4/bronze-atlas.webp') 56 / 8px stretch;
+  background:linear-gradient(#2c241bd9,#191613e8),url('background.jpg') center/320px auto;
+}
+.journal-page {
+  border:9px solid transparent;
+  border-image:url('assets/ui/v61-4/bronze-atlas.webp') 56 / 9px stretch;
+  background:linear-gradient(100deg,#8c704426,#fff0cf22 13%,#fff0cf05 87%,#8c704426),linear-gradient(#dfd0acec,#c8af85ec),url('background.jpg') center/400px auto;
+  box-shadow:inset 0 0 22px #70522d40;
+}
+#dnd-journal .journal-title {font-family:var(--journal-display);font-size:clamp(22px,2.5vw,36px);color:#39291c;}
+#dnd-journal .journal-page textarea {font-family:var(--journal-text);font-size:16px;background:#fff2d21c;line-height:1.55;border-color:#ac936e80;}
+#dnd-journal .journal-page-empty h3,#dnd-journal .journal-preview :is(h3,h4,h5){font-family:var(--journal-display);font-size:24px;}
+#dnd-journal .journal-footer{justify-content:flex-end;gap:5px;}
+#dnd-journal .journal-footer span[hidden]{display:none!important;}
+#dnd-journal .journal-footer button{font:700 13px/1 var(--journal-display);min-height:26px;}
+.journal-character-area{container-type:inline-size;padding:6px;min-height:0;overflow:auto;overscroll-behavior:contain;}
+.journal-character-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(5px,.85vw,13px);
+  width:100%;max-width:1520px;margin:0 auto 4px;align-items:start;
+}
+@container (min-width:280px){.journal-character-grid{grid-template-columns:repeat(4,minmax(0,1fr));}}
+@container (min-width:560px){.journal-character-grid{grid-template-columns:repeat(5,minmax(0,1fr));}}
+@container (min-width:1100px){.journal-character-grid{grid-template-columns:repeat(10,minmax(0,1fr));}}
+.journal-character-card {
+  padding:0 0 5px;border:0;background:linear-gradient(#30261e,#1f1b18);
+  box-shadow:0 2px 4px #0007;min-width:0;text-align:center;overflow:hidden;
+}
+#dnd-journal .journal-portrait{
+  display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;
+  margin:0 0 3px;background:#211e1a;box-shadow:none;
+}
+.journal-character-card strong {
+  display:block;font:700 clamp(11px,1.3vw,19px)/1.05 var(--journal-display);
+  color:#bba384;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;padding:1px 2px;
+}
+@media(max-width:650px) and (orientation:portrait){
+  #dnd-journal{padding:4px;gap:4px;}
+  #dnd-journal .journal-header h2{font-size:20px;}
+  .journal-header{min-height:30px;padding:2px 3px 5px;}
+  #dnd-journal button{border-width:3px;border-image-width:3px;padding:3px 4px;font-size:12px;}
+  #dnd-journal .journal-back{font-size:12px;}
+  #dnd-journal .journal-close{font-size:19px;min-width:25px;}
+  .journal-page,.journal-list{border-width:5px;border-image-width:5px;padding:5px;}
+  #dnd-journal .journal-page textarea{font-size:14px;}
+  .journal-character-area{padding:2px;}
+  .journal-character-card strong{font-size:12px;}
+  #dnd-journal-flyout button{font-size:14px;min-height:25px;padding:3px 6px;}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #dnd-journal{padding:4px;gap:4px;font-size:13px;}
+  .journal-header{min-height:28px;padding:1px 3px 4px;}
+  #dnd-journal .journal-header h2{font-size:22px;}
+  #dnd-journal button{border-width:3px;border-image-width:3px;padding:2px 5px;font-size:12px;}
+  #dnd-journal .journal-close{font-size:20px;min-width:26px;}
+  .journal-page,.journal-list{border-width:5px;border-image-width:5px;padding:5px;}
+  .journal-character-area{padding:2px;}
+  #dnd-journal-flyout button{font-size:14px;min-height:23px;padding:2px 6px;}
 }
