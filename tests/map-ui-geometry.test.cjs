@@ -18,4 +18,11 @@ assert.deepEqual(g.resizedView({overview:true,zoom:-4,center:previousCenter},-3.
 assert.deepEqual(g.resizedView({overview:true,zoom:-3.5,center},-4,0,center),{zoom:-4,center});
 assert.deepEqual(g.resizedView({overview:false,zoom:-1,center:previousCenter},-3.5,0,center),{zoom:-1,center:previousCenter});
 assert.deepEqual(g.resizedView({overview:false,zoom:-4,center:previousCenter},-3.5,0,center),{zoom:-3.5,center});
-console.log('Map UI geometry, viewport and rotation tests passed');
+// Symmetric panel joins never collide with the painted corners, including
+// the CSS-scaled mobile travel panel.
+assert.deepEqual(g.jointWidth(100,1100,400,800,80,1,29),73);
+assert.deepEqual(g.jointWidth(20,380,45,355,50,1,25),0);
+assert.deepEqual(g.jointWidth(100,700,245,555,42,.6,25),64);
+assert.deepEqual(g.jointWidth(0,400,36,364,42,1,29),0);
+assert.deepEqual(g.jointWidth(0,400,0,0,0,0,29),0);
+console.log('Map UI geometry, viewport, rotation and atlas join tests passed');

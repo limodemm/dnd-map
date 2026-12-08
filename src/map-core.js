@@ -321,6 +321,41 @@ if (window.visualViewport) {
   let trackingStartedAt = 0;
   let lastRect = null;
   let stableFrames = 0;
+  let atlasFrameEdges = null;
+  const atlasPanels = new Set();
+
+  function syncAtlasJoints() {
+    if (!atlasFrameEdges) return;
+    const corner = window.matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px)').matches ? 25 : 29;
+    atlasPanels.forEach(function(panel) {
+      if (!panel.isConnected) { atlasPanels.delete(panel); return; }
+      const rect = panel.getBoundingClientRect();
+      const scale = panel.offsetWidth ? rect.width / panel.offsetWidth : 0;
+      const width = DndMapUiGeometry.jointWidth(atlasFrameEdges.left, atlasFrameEdges.right,
+        rect.left, rect.right, rect.height, scale, corner);
+      const value = width + "px";
+      if (panel.style.getPropertyValue("--atlas-joint-width") !== value) {
+        panel.style.setProperty("--atlas-joint-width", value);
+      }
+    });
+  }
+  // These panels are created later by main.mjs. Observe their size/display
+  // changes as well as zoom, without replacing their existing controls.
+  const panelObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncAtlasJoints) : null;
+  function findAtlasPanels() {
+    ['party-route-launch-panel','party-route-panel'].forEach(function(id) {
+      const panel = document.getElementById(id);
+      if (panel && !atlasPanels.has(panel)) {
+        atlasPanels.add(panel);
+        if (panelObserver) panelObserver.observe(panel);
+      }
+    });
+    syncAtlasJoints();
+  }
+  findAtlasPanels();
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(findAtlasPanels).observe(document.body, {childList:true});
+  }
 
   const applyClip = function() {
     const image = overlay && overlay._image;
@@ -358,6 +393,8 @@ if (window.visualViewport) {
     mapElement.style.setProperty("--map-zoom-left", placement.zoomLeft + "px");
     mapElement.style.setProperty("--map-zoom-top", placement.zoomTop + "px");
     document.body.style.setProperty("--map-panel-bottom", placement.panelBottom + "px");
+    atlasFrameEdges = {left:mapRect.left+left-13, right:mapRect.right-right+13};
+    syncAtlasJoints();
 
     if (imageRect.right <= mapRect.left || imageRect.left >= mapRect.right ||
         imageRect.bottom <= mapRect.top || imageRect.top >= mapRect.bottom) {

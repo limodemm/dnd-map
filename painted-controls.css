@@ -336,15 +336,18 @@ body #party-route-panel .route-heading {
   text-shadow: 0 1px 2px #000d;
 }
 
-/* The two travelling panels share the atlas material and bottom engraving.
-   Side shoulders join the panel to the frame without changing its hitboxes. */
+/* V61 — the same painted bronze material frames both lower consoles.
+   The joining shoulders are raster assets from the approved concept.
+   They never intercept map interaction or extend beyond the frame. */
 body #party-route-launch-panel,
 body #party-route-panel {
-  background: linear-gradient(145deg, rgba(58,47,36,.67), rgba(26,23,20,.58)),
+  background: linear-gradient(145deg, rgba(43,35,28,.66), rgba(21,19,17,.76)),
     url('background.jpg') center / cover fixed !important;
-  border: 1px solid #78634c !important;
-  border-radius: 4px 4px 0 0 !important;
-  box-shadow: inset 0 0 0 2px #191613a0, inset 0 0 0 3px #8b72514a, 0 -2px 5px #0003 !important;
+  border: 1px solid #67533f !important;
+  border-image: url('assets/ui/v61/atlas-frame.webp') 40 / 18px stretch !important;
+  border-radius: 6px 6px 0 0 !important;
+  box-shadow: none !important;
+  --atlas-joint-width: 0px;
 }
 body #party-route-launch-panel::before,
 body #party-route-launch-panel::after,
@@ -353,20 +356,12 @@ body #party-route-panel::after {
   content: "";
   position: absolute;
   bottom: -1px;
-  width: 18px;
-  height: 14px;
-  background: url('assets/ui/v60-8/atlas-shoulder.svg') center / 100% 100% no-repeat;
+  width: var(--atlas-joint-width);
+  height: calc(100% + 2px);
+  background: url('assets/ui/v61/atlas-joint.webp') center / 100% 100% no-repeat;
   pointer-events: none;
 }
 body #party-route-launch-panel::before,
-body #party-route-panel::before { right: 100%; }
+body #party-route-panel::before { right: calc(100% - 1px); }
 body #party-route-launch-panel::after,
-body #party-route-panel::after { left: 100%; transform: scaleX(-1); }
-/* At narrow widths the frame and panel already meet, so skip protruding
-   shoulders rather than covering the frame corners. */
-@media (max-width: 480px) {
-  body #party-route-launch-panel::before,
-  body #party-route-launch-panel::after,
-  body #party-route-panel::before,
-  body #party-route-panel::after { width: 7px; height: 9px; }
-}
+body #party-route-panel::after { left: calc(100% - 1px); transform: scaleX(-1); }

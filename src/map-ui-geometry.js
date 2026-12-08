@@ -40,6 +40,14 @@ var DndMapUiGeometry = (function() {
     var zoom = previous.overview ? min : Math.max(min, Math.min(max, previous.zoom));
     return {zoom:zoom, center:previous.overview || zoom <= min + 1e-6 ? mapCenter : previous.center};
   }
-  return {place:place, viewport:viewport, resizedView:resizedView};
+  // Width is in untransformed panel CSS pixels, with symmetric clearance.
+  function jointWidth(frameLeft, frameRight, panelLeft, panelRight, panelHeight, scale, corner) {
+    if (!(scale > 0) || !(panelHeight > 0)) return 0;
+    var space = Math.min(panelLeft-frameLeft-corner, frameRight-panelRight-corner);
+    var desired = Math.min(panelHeight*.92, 82*scale);
+    var visible = Math.min(space, desired);
+    return visible >= 12 ? Math.floor(visible/scale) : 0;
+  }
+  return {place:place, viewport:viewport, resizedView:resizedView, jointWidth:jointWidth};
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = DndMapUiGeometry;
