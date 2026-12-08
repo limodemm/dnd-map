@@ -21,7 +21,7 @@ function reset(){epoch++;stopTarget();for(const stop of stops)stop();stops=[];pr
 function listen(){
   if(stops.length||!same())return;
   const e=epoch;
-  stops.push(onValue(ref(db(),'.info/connected'),s=>{if(e!==epoch||!same())return;connected=s.val()===true;paintStatus();}));
+  stops.push(onValue(ref(db(),'.info/connected'),s=>{if(e!==epoch||!same())return;const was=connected;connected=s.val()===true;if(view()&&was!==connected&&profile&&tab!=='edit')render();else paintStatus();}));
   if(gm())stops.push(onValue(path('profiles'),s=>{if(e!==epoch||!same())return;profiles=s.val()||{};if(view()&&!target)render();},()=>{if(e===epoch){error='Правила листов ещё не настроены.';render();}}));
 }
 function selectTarget(id){
@@ -33,7 +33,7 @@ function selectTarget(id){
   const valid=()=>e===epoch&&allowedTarget()&&target===id;
   function refresh(){if(profile&&stateLoaded){const parsed=M.decode(rawState,profile);state=parsed?.value||M.cleanState(null,profile);stateRev=parsed?.revision||0;if(rawState!==null&&!parsed){error='Некорректное состояние. Редактирование остановлено.';state=null;}}if(view())render();}
   sessionStops.push(onValue(path('profiles',id),s=>{if(!valid())return;const raw=s.val(),p=M.decode(raw);profile=p?.value||null;profileRev=p?.revision||0;profileLoaded=true;if(raw!==null&&!p)error='Некорректный лист персонажа.';refresh();},()=>{if(valid()){error='Нет доступа к листу. Проверь правила Firebase.';profileLoaded=true;render();}}));
-  sessionStops.push(onValue(path('states',id),s=>{if(!valid())return;rawState=s.val();stateLoaded=true;refresh();},()=>{if(valid()){error='Нет доступа к состоянию листа.';stateLoaded=true;render();}}));
+  sessionStops.push(onValue(path('states',id),s=>{if(!valid())return;rawState=s.val();stateLoaded=true;refresh();},()=>{if(valid()){error='Нет доступа к состоянию листа.';stateLoaded=false;state=null;render();}}));
   render();
 }
 function close(restore=true){if(!root)return;root.hidden=true;document.body.classList.remove('dnd-sheet-open');icon?.setAttribute('aria-expanded','false');if(restore&&icon?.isConnected)icon.focus();}

@@ -327,7 +327,7 @@ function syncAuth(){
     icon=el('a',{id:'dnd-journal-icon',href:'#',role:'button','aria-label':'Журнал приключений',title:'Журнал приключений','aria-expanded':'false','aria-controls':'dnd-journal'});
     icon.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();open();});
     icon.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();open();}});
-    bar.insertBefore(icon,bar.querySelector('#dnd-tactical-eye'));
+    bar.insertBefore(icon,bar.querySelector('#dnd-player-sheet-icon')||bar.querySelector('#dnd-tactical-eye'));
   }
 }
 const wait=setInterval(()=>{
