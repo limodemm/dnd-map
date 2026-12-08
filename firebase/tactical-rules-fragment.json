@@ -1,0 +1,24 @@
+{
+  "tacticalDarknessV1": {
+    ".read": "(auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1' || auth.uid === 'GxDHXVutaKS30q4aNJ1KhROHueF3'))",
+    "enabled": {
+      ".write": false
+    },
+    "state": {
+      ".write": "(auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1' || auth.uid === 'GxDHXVutaKS30q4aNJ1KhROHueF3')) && root.child('tacticalDarknessV1/enabled').val() === true && newData.exists() && (data.exists() || (auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')))",
+      ".validate": "newData.hasChildren(['revision','payload','updatedBy']) && newData.child('updatedBy').val() === auth.uid && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1))",
+      "revision": {
+        ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 2147483647"
+      },
+      "payload": {
+        ".validate": "newData.isString() && newData.val().length <= 200000"
+      },
+      "updatedBy": {
+        ".validate": "newData.isString() && newData.val() === auth.uid"
+      },
+      "$other": {
+        ".validate": false
+      }
+    }
+  }
+}

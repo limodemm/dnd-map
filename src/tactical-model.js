@@ -120,7 +120,22 @@
   function canAccess(auth,allowed=[]){
     return Boolean(auth?.ready&&auth?.uid&&(auth.isGameMaster||allowed.includes(auth.uid)));
   }
-  const api={COLS,ROWS,HEROES,sizeFor,snap,clean,add,DIRECTIONS,step,occupied,moveToward,darknessCells,darknessOrigin,canAccess,shuffleDirections,resize,fits};
+  function encodeShared(items,numbers){
+    const labels=Array.isArray(numbers)&&numbers.length===8&&numbers.every(n=>Number.isInteger(n)&&n>=1&&n<=8)&&new Set(numbers).size===8?numbers:[1,2,3,4,5,6,7,8];
+    return JSON.stringify({items:clean(items),numbers:labels});
+  }
+  function decodeShared(record){
+    if(!record||!Number.isInteger(record.revision)||record.revision<1||typeof record.payload!=='string'||record.payload.length>200000)return null;
+    try{
+      const data=JSON.parse(record.payload);
+      if(!data||!Array.isArray(data.items)||!Array.isArray(data.numbers)||data.numbers.length!==8||!data.numbers.every(n=>Number.isInteger(n)&&n>=1&&n<=8)||new Set(data.numbers).size!==8)return null;
+      return {revision:record.revision,items:clean(data.items),numbers:data.numbers.slice()};
+    }catch(e){return null;}
+  }
+  function canEditRoom(mode,isMaster,connected,pending,hasState){
+    return !pending&&(mode==='local'&&isMaster||mode==='shared'&&connected&&hasState);
+  }
+  const api={COLS,ROWS,HEROES,sizeFor,snap,clean,add,DIRECTIONS,step,occupied,moveToward,darknessCells,darknessOrigin,canAccess,shuffleDirections,resize,fits,encodeShared,decodeShared,canEditRoom};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.DndTacticalModel=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

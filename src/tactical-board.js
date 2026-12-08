@@ -1,4 +1,4 @@
-/* Local magical-darkness board. Never writes to Firebase. */
+/* Magical-darkness board; isolated shared room after server activation. */
 (function(){
   'use strict';
   const M=window.DndTacticalModel, wrapper=document.getElementById('map-wrapper');
@@ -8,35 +8,124 @@
   let eye=null, root=null, svg=null, shapes=null, nameInput=null, removeButton=null, hint=null;
   let directionPanel=null, tokenPreview=null, directionButtons=[];
   // Add only explicitly approved player UID; this does not grant GM access.
-  const TACTICAL_PLAYER_UIDS=Object.freeze([]);
+  const TACTICAL_PLAYER_UIDS=Object.freeze(['GxDHXVutaKS30q4aNJ1KhROHueF3']);
   const permitted=()=>M.canAccess(window.dndFirebase,TACTICAL_PLAYER_UIDS);
   let directionNumbers=[1,2,3,4,5,6,7,8],sizeSelect=null,creationSize=1;
   const directionNames=['вверх-вправо','вправо','вниз-вправо','вниз','вниз-влево','влево','вверх-влево','вверх'];
   const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(label)n.textContent=label;return n;};
   const se=(tag,attrs={})=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;};
   const key=()=> 'dnd-tactical-v1:'+uid;
-  function save(){if(!permitted()||window.dndFirebase.uid!==uid)return;try{localStorage.setItem(key(),JSON.stringify(items));}catch(e){if(hint)hint.textContent='Расстановка хранится до закрытия страницы: браузер не разрешил сохранение.';}}
-  function load(){try{items=M.clean(JSON.parse(localStorage.getItem(key())||'[]'));}catch(e){items=[];}}
+  const isMaster=()=>Boolean(window.dndFirebase?.isGameMaster);
+  let stopSync=null, epoch=0, mode='waiting', connected=false, activated=false,
+      remote=null, pending=false, syncStatus=null, initButton=null, syncMessage='';
+  const editable=()=>permitted()&&window.dndFirebase.uid===uid&&M.canEditRoom(mode,isMaster(),connected,pending,!!remote);
+  function loadLocal(){try{items=isMaster()?M.clean(JSON.parse(localStorage.getItem(key())||'[]')):[];}catch(e){items=[];}}
+  function refresh(){if(root&&!root.hidden)draw();}
+  function renderSync(){
+    if(!syncStatus)return;
+    const label=mode==='local'?(isMaster()?'Локально · общая комната не включена':'Ожидается настройка общей комнаты'):
+      mode==='missing'?'Общая комната · мастер должен перенести расстановку':
+      mode==='shared'?(connected?'Общая комната · синхронизация':'Нет связи · редактирование остановлено'):
+      mode==='error'?'Нет доступа к общей комнате / ошибка синхронизации':'Подключение общей комнаты…';
+    syncStatus.textContent=syncMessage|| (pending?'Сохранение…':label);
+    initButton.hidden=!(mode==='missing'&&isMaster());
+    initButton.disabled=!connected||pending;
+  }
+  function applyRemote(record){
+    if(record===null){
+      remote=null;mode='missing';drag=null;selected=null;items=[];directionNumbers=[1,2,3,4,5,6,7,8];refresh();return;
+    }
+    const decoded=M.decodeShared(record);
+    if(!decoded){mode='error';syncMessage='Неверный формат общей расстановки. Запись остановлена.';refresh();return;}
+    if(remote&&decoded.revision<remote.revision)return;
+    if(remote&&decoded.revision===remote.revision&&mode==='shared')return;
+    remote=decoded;mode='shared';drag=null;
+    items=decoded.items.map(i=>({...i}));directionNumbers=decoded.numbers.slice();
+    if(!active())selected=null;
+    if(nameInput&&document.activeElement===nameInput)nameInput.value=active()?.name||'';
+    refresh();
+  }
+  function restoreRemote(){
+    if(remote){items=remote.items.map(i=>({...i}));directionNumbers=remote.numbers.slice();}
+    else items=[];
+    if(!active())selected=null;
+  }
+  function disconnectSync(){
+    epoch++;if(stopSync)stopSync();stopSync=null;pending=false;connected=false;activated=false;remote=null;mode='waiting';syncMessage='';drag=null;
+  }
+  function startSync(){
+    if(stopSync||!permitted()||!window.dndTacticalSync)return;
+    const session=epoch;
+    stopSync=window.dndTacticalSync.watch(event=>{
+      if(session!==epoch||!permitted())return;
+      if(event.type==='connection'){
+        connected=event.connected;
+        if(!connected&&drag&&mode==='shared'){drag=null;restoreRemote();}
+        refresh();return;
+      }
+      if(event.type==='gate'){
+        activated=event.enabled;syncMessage='';drag=null;
+        if(activated){mode='waiting';remote=null;items=[];selected=null;}
+        else{mode='local';remote=null;selected=null;loadLocal();directionNumbers=[1,2,3,4,5,6,7,8];}
+        refresh();return;
+      }
+      if(event.type==='state'){syncMessage='';applyRemote(event.value);return;}
+      if(event.type==='error'){
+        drag=null;
+        if(!activated&&isMaster()){mode='local';loadLocal();}
+        else{mode='error';restoreRemote();}
+        syncMessage=mode==='local'?'Локально · серверные правила ещё не настроены':'Общая комната недоступна';
+        refresh();
+      }
+    });
+  }
+  async function commitShared(initial=false){
+    if(pending||!permitted()||!connected||!activated)return;
+    if(initial?!(mode==='missing'&&isMaster()):!(mode==='shared'&&remote))return;
+    const session=epoch, expected=initial?0:remote.revision;
+    let payload;
+    if(initial){
+      let backup=[];try{backup=M.clean(JSON.parse(localStorage.getItem(key())||'[]'));}catch(e){}
+      payload=M.encodeShared(backup,[1,2,3,4,5,6,7,8]);
+    }else payload=M.encodeShared(items,directionNumbers);
+    pending=true;syncMessage='';refresh();
+    try{
+      const result=await window.dndTacticalSync.commit(expected,payload);
+      if(session!==epoch||!permitted())return;
+      if(!result.committed){restoreRemote();applyRemote(result.value);syncMessage='Другой участник изменил поле. Повтори действие.';}
+      else {applyRemote(result.value);syncMessage='';}
+    }catch(e){
+      if(session!==epoch)return;
+      restoreRemote();syncMessage='Не сохранено · проверь подключение и права.';
+    }finally{
+      if(session===epoch){pending=false;refresh();}
+    }
+  }
+  function save(){
+    if(!editable())return;
+    if(mode==='local'){try{localStorage.setItem(key(),JSON.stringify(items));}catch(e){syncMessage='Не удалось сохранить локальную расстановку';renderSync();}return;}
+    void commitShared();
+  }
   function isOpen(){return root&&!root.hidden;}
   function active(){return items.find(i=>i.id===selected);}
   function setTool(t,h=''){tool=t;hero=h;renderToolbar();}
   function renderToolbar(){
     if(!root)return;
-    const i=active();
+    const i=active(), canEdit=editable();
     root.querySelectorAll('[data-tool]').forEach(b=>{
       const chosen=b.dataset.tool===tool&&(tool!=='green'||b.dataset.hero===hero);
       b.setAttribute('aria-pressed',String(chosen));
-      b.disabled=b.dataset.tool==='green'&&items.some(i=>i.type==='green'&&i.name===b.dataset.hero);
+      b.disabled=!canEdit||(b.dataset.tool==='green'&&items.some(i=>i.type==='green'&&i.name===b.dataset.hero));
     });
     const creating=tool==='red'||tool==='yellow';
     const resizing=tool==='move'&&i&&['red','yellow'].includes(i.type);
-    sizeSelect.disabled=!creating&&!resizing;
+    sizeSelect.disabled=!canEdit||(!creating&&!resizing);
     sizeSelect.value=String(creating?creationSize:resizing?M.sizeFor(i.type,i.size):1);
-    removeButton.disabled=!i;
-    nameInput.disabled=!i||!['red','yellow'].includes(i.type);
+    removeButton.disabled=!canEdit||!i;
+    nameInput.disabled=!canEdit||!i||!['red','yellow'].includes(i.type);
     if(document.activeElement!==nameInput)nameInput.value=i?.name||'';
     hint.textContent=tool==='move'?'Выбери жетон или область тьмы; перетащи или удали.':tool==='wall'?'Выбери пересечение линий — центр тьмы.':'Нажми на свободную клетку.';
-    renderDirections(i);
+    renderDirections(i);renderSync();
   }
   const TOKEN_COLORS={red:'#a83b40',yellow:'#e1b83d',green:'#477b4a'};
   function renderDirections(i){
@@ -52,17 +141,17 @@
       b.querySelector('.tactical-number').textContent=String(label);
       b.setAttribute('aria-label',label+' — '+directionNames[index]);
       b.title=label+' — '+directionNames[index]+(token&&!M.step(token,index+1,items)?' (препятствие)':'');
-      b.disabled=!token;
+      b.disabled=!editable()||!token;
     });
   }
   function moveDirection(n){
-    if(!permitted()||!isOpen())return;
+    if(!editable()||!isOpen())return;
     const i=active();
     if(!i||i.type==='wall')return;
     const next=M.step(i,n,items);
     directionNumbers=M.shuffleDirections(directionNumbers);
     if(next){Object.assign(i,next);draw();save();}
-    else {renderToolbar();hint.textContent='Движение заблокировано: занятая клетка или край поля.';}
+    else {renderToolbar();save();hint.textContent='Движение заблокировано: занятая клетка или край поля.';}
   }
   function buildDirections(){
     directionPanel=el('aside',{class:'tactical-directions','aria-label':'Управление выбранным жетоном'});
@@ -132,7 +221,7 @@
     return p.matrixTransform(ctm.inverse());
   }
   function down(e){
-    if(!permitted()||!isOpen()||!e.isPrimary||e.button!==0)return;
+    if(!editable()||!isOpen()||!e.isPrimary||e.button!==0)return;
     const p=point(e);if(!p||p.x<0||p.y<0||p.x>M.COLS||p.y>M.ROWS)return;
     e.preventDefault();
     const hit=e.target.closest('[data-piece]');
@@ -152,16 +241,16 @@
     svg.setPointerCapture(e.pointerId);
   }
   function move(e){
-    if(!drag||e.pointerId!==drag.pointer||!permitted())return;
+    if(!drag||e.pointerId!==drag.pointer||!editable())return;
     const i=items.find(i=>i.id===drag.id), p=point(e);if(!i||!p)return;
     const pos=M.moveToward(items,i,p.x-drag.dx,p.y-drag.dy);
     if(i.x!==pos.x||i.y!==pos.y){Object.assign(i,pos);draw();}
   }
   function up(e){if(!drag||e.pointerId!==drag.pointer)return;drag=null;save();}
-  function remove(){if(!permitted())return;items=items.filter(i=>i.id!==selected);selected=null;draw();save();}
+  function remove(){if(!editable())return;items=items.filter(i=>i.id!==selected);selected=null;draw();save();}
   function close(restore=true){
     if(!root)return;
-    const wasOpen=!root.hidden;drag=null;root.hidden=true;
+    const wasOpen=!root.hidden;if(drag&&mode==='shared')restoreRemote();drag=null;root.hidden=true;
     document.body.classList.remove('dnd-tactical-open');
     if(wasOpen&&restore&&eye?.isConnected)eye.focus();
   }
@@ -185,7 +274,8 @@
     closeButton.addEventListener('click',()=>close());
     const editRow=el('div',{class:'tactical-edit'});
     nameInput=el('input',{type:'text',maxlength:'40',placeholder:'Название жетона','aria-label':'Название выбранного жетона'});
-    nameInput.addEventListener('input',()=>{const i=active();if(permitted()&&i&&['red','yellow'].includes(i.type)){i.name=nameInput.value.slice(0,40);draw();save();}});
+    // Commit a completed name edit, not every keystroke.
+    nameInput.addEventListener('change',()=>{const i=active();if(editable()&&i&&['red','yellow'].includes(i.type)){i.name=nameInput.value.slice(0,40);draw();save();}});
     nameInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();nameInput.blur();}});
     removeButton=el('button',{type:'button',class:'tactical-remove'},'Удалить');removeButton.addEventListener('click',remove);
     hint=el('span',{class:'tactical-hint','aria-live':'polite'});
@@ -194,14 +284,20 @@
       sizeSelect.append(el('option',{value:String(value)},label));
     }
     sizeSelect.addEventListener('change',()=>{
-      if(!permitted()||!isOpen())return;
+      if(!editable()||!isOpen())return;
       const size=Number(sizeSelect.value);
       if(tool==='red'||tool==='yellow'){creationSize=size;return;}
       const i=active(),next=M.resize(items,i,size);
       if(next){Object.assign(i,next);draw();save();}
       else {renderToolbar();hint.textContent='Недостаточно свободных клеток для увеличения.';}
     });
-    editRow.append(nameInput,sizeSelect,removeButton,hint);toolbar.append(tools,closeButton,editRow);
+    editRow.append(nameInput,sizeSelect,removeButton,hint);
+    const syncRow=el('div',{class:'tactical-sync-row'});
+    syncStatus=el('span',{'aria-live':'polite',class:'tactical-sync-status'});
+    initButton=el('button',{type:'button'},'Перенести мою расстановку в общую комнату');
+    initButton.hidden=true;initButton.addEventListener('click',()=>commitShared(true));
+    syncRow.append(syncStatus,initButton);
+    toolbar.append(tools,closeButton,editRow,syncRow);
     svg=se('svg',{class:'tactical-grid',viewBox:'-.025 -.025 22.05 16.05',preserveAspectRatio:'xMidYMid meet','aria-label':'Белое поле: 22 столбца, 16 строк'});
     svg.append(se('rect',{x:0,y:0,width:M.COLS,height:M.ROWS,fill:'#fff'}));
     let d='';for(let x=0;x<=M.COLS;x++)d+='M'+x+' 0V'+M.ROWS;for(let y=0;y<=M.ROWS;y++)d+='M0 '+y+'H'+M.COLS;
@@ -220,7 +316,7 @@
         if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
         else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
       }
-      if(e.target.matches('input,select'))return;
+      if(e.target.matches('input,select')||!editable())return;
       if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();remove();}
       if(/^[1-8]$/.test(e.key)&&active()?.type!=='wall'){e.preventDefault();moveDirection(directionNumbers.indexOf(Number(e.key))+1);return;}
       const keys={ArrowLeft:6,ArrowRight:2,ArrowUp:8,ArrowDown:4};
@@ -233,10 +329,11 @@
   }
   function syncAuth(){
     if(!permitted()){
-      close(false);eye?.remove();eye=null;uid=null;items=[];selected=null;return;
+      if(uid!==null)disconnectSync();close(false);eye?.remove();eye=null;uid=null;items=[];selected=null;return;
     }
     const current=window.dndFirebase.uid;
-    if(uid!==current){close(false);uid=current;selected=null;load();}
+    if(uid!==current){disconnectSync();close(false);uid=current;selected=null;loadLocal();}
+    startSync();
     const bar=window.map?.zoomControl?.getContainer();
     if(!bar)return;
     if(!eye||!eye.isConnected){

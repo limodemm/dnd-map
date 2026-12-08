@@ -136,6 +136,10 @@ body.dnd-tactical-open #marker-form {visibility:hidden!important;}
   .tactical-rule p {font-size:10px;}
 }
 
+/* Shared room status; stays visible even in narrow mobile view. */
+.tactical-sync-row {grid-column:1/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;}
+.tactical-sync-status {color:#b9a98e;font-size:11px;line-height:1.2;}
+#dnd-tactical-board .tactical-sync-row button[hidden] {display:none!important;}
 /* Size selector belongs only to the tactical board. */
 #dnd-tactical-board .tactical-size {
   min-width:0;max-width:48%;height:26px;padding:2px 4px;

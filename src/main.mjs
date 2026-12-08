@@ -12036,6 +12036,48 @@ map.on("zoomend", function() {
     saveTerrainPoints: null
   };
 
+  // V62.7: isolated tactical room. Only its three authorized accounts.
+  // Server rules are mandatory; an administrator explicitly enables the room
+  // after verifying access. The old travel and player paths are untouched.
+  const TACTICAL_PLAYER_UID = "GxDHXVutaKS30q4aNJ1KhROHueF3";
+  const tacticalAllowed = () => {
+    const current = auth.currentUser?.uid;
+    return Boolean(current && (GAME_MASTER_UIDS.includes(current) || current === TACTICAL_PLAYER_UID));
+  };
+  window.dndTacticalSync = {
+    watch(callback) {
+      if (!tacticalAllowed()) throw new Error("Нет доступа к полю");
+      let stopped = false, stopState = null;
+      const emit = event => { if (!stopped && tacticalAllowed()) callback(event); };
+      const stopConnection = onValue(ref(database, ".info/connected"), snapshot =>
+        emit({type:"connection", connected:snapshot.val() === true}));
+      const stopGate = onValue(ref(database, "tacticalDarknessV1/enabled"), snapshot => {
+        if (stopState) { stopState(); stopState = null; }
+        const enabled = snapshot.val() === true;
+        emit({type:"gate", enabled});
+        if (enabled && !stopped && tacticalAllowed()) {
+          stopState = onValue(ref(database, "tacticalDarknessV1/state"),
+            data => emit({type:"state", value:data.val()}),
+            error => emit({type:"error", message:error.message}));
+        }
+      }, error => emit({type:"error", message:error.message}));
+      return () => { stopped = true; stopGate(); stopConnection(); if (stopState) stopState(); };
+    },
+    async commit(expectedRevision, payload) {
+      if (!tacticalAllowed() || !firebaseServerConnected) throw new Error("Нет подключения или доступа");
+      const actor = auth.currentUser.uid;
+      if (expectedRevision === 0 && !GAME_MASTER_UIDS.includes(actor)) throw new Error("Первое сохранение выполняет мастер");
+      if (typeof payload !== "string" || payload.length > 200000) throw new Error("Слишком большой объём расстановки");
+      const result = await runTransaction(ref(database, "tacticalDarknessV1/state"), current => {
+        if (!tacticalAllowed() || auth.currentUser.uid !== actor) return undefined;
+        const revision = current === null ? 0 : current.revision;
+        if (revision !== expectedRevision) return undefined;
+        return {revision:expectedRevision + 1, payload, updatedBy:actor};
+      }, {applyLocally:false});
+      return {committed:result.committed, value:result.snapshot.val()};
+    }
+  };
+
   async function initializePersonalMarkers(uid) {
     const personalMarkersRef = ref(database, "players/" + uid + "/markers");
 
@@ -12113,7 +12155,6 @@ map.on("zoomend", function() {
 
   // Анонимная авторизация игрока
   onAuthStateChanged(auth, function(user) {
-    if (typeof window.dndTemporaryUid === 'function') window.dndTemporaryUid(user ? user.uid : null);
     if (user) {
       window.dndFirebase.uid = user.uid;
       window.dndFirebase.ready = true;
