@@ -1,7 +1,7 @@
 /* V64: player sheets isolated from map, journal and tactical state. */
 import {ref,onValue,get,runTransaction} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
 import * as M from './sheet-model.mjs?v=64.4.1';
-import {EQUIPMENT} from '../data/sheet-equipment.mjs?v=64.4';
+import {EQUIPMENT} from '../data/sheet-equipment.mjs?v=64.7';
 import {startRestSync,stopRestSync,restSnapshot,restSyncStatus} from './sheet-rest-sync.mjs?v=64.4.1';
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
 const btn=(label,fn,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',fn);return b;};
@@ -239,13 +239,13 @@ function inventory(area){
   const add=el('div',{class:'sheet-parchment sheet-add-item'}),search=el('input',{type:'search',placeholder:'Поиск по названию…','aria-label':'Поиск предметов'}),pick=el('select',{'aria-label':'Справочник снаряжения'});
   const catalogToggle=btn('Загрузить все официальные книги',async()=>{
     catalogToggle.disabled=true;catalogStatus.textContent='Загрузка справочника…';
-    try{const module=await import('../data/sheet-equipment-extra.mjs?v=64.5');if(!add.isConnected)return;catalog=[...EQUIPMENT,...module.EXTRA_EQUIPMENT];catalogStatus.textContent='';catalogToggle.hidden=true;fillBooks();fill();}
+    try{const module=await import('../data/sheet-equipment-extra.mjs?v=64.7');if(!add.isConnected)return;catalog=[...EQUIPMENT,...module.EXTRA_EQUIPMENT].sort((a,b)=>a.name.localeCompare(b.name,'ru'));catalogStatus.textContent='';catalogToggle.hidden=true;fillBooks();fill();}
     catch(error){if(add.isConnected){catalogToggle.disabled=false;catalogStatus.textContent='Не удалось загрузить. Повтори попытку.';}}
   });
   const catalogStatus=el('small',{'aria-live':'polite'}),refWeight=field('Вес (фн.)','','number'),refPrice=field('Цена (см)','','number');refWeight.i.step='any';refPrice.i.step='any';refWeight.i.min=0;refPrice.i.min=0;
   const itemMeta=el('small',{'aria-live':'polite'});
 
-  let catalog=EQUIPMENT,selected=null;
+  let catalog=[...EQUIPMENT].sort((a,b)=>a.name.localeCompare(b.name,'ru')),selected=null;
   const book=el('select',{'aria-label':'Книга-источник'});
   const bookName=i=>i.source.split(' · ')[0];
   function fillBooks(){
@@ -256,7 +256,7 @@ function inventory(area){
   }
   fillBooks();book.addEventListener('change',fill);
   function fill(){
-    const q=search.value.trim().toLocaleLowerCase('ru'),matches=catalog.filter(i=>(!book.value||bookName(i)===book.value)&&i.name.toLocaleLowerCase('ru').includes(q));
+    const q=search.value.trim().toLocaleLowerCase('ru'),matches=catalog.filter(i=>(!book.value||bookName(i)===book.value)&&(i.name.toLocaleLowerCase('ru').includes(q)||(i.searchAlias||'').toLocaleLowerCase('en').includes(q)));
     pick.replaceChildren(el('option',{value:''},'Выбрать предмет…'));
     for(const i of matches.slice(0,60))pick.append(el('option',{value:i.id},i.name+(i.priceSp!==null?' · '+M.money(i.priceSp):'')));
     catalogStatus.textContent=matches.length>60?'Найдено '+matches.length+' · уточни поиск (первые 60)':matches.length?'Найдено: '+matches.length:'Ничего не найдено';
