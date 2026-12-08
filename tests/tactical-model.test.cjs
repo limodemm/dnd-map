@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const M=require('../src/tactical-model.js');
+assert.deepEqual(M.snap('wall',20,15),{x:16,y:10});
+assert.deepEqual(M.snap('wall',3.6,-2),{x:4,y:0});
+assert.deepEqual(M.snap('red',21.9,15.9),{x:21,y:15});
+assert.deepEqual(M.snap('green',-1,8.5),{x:0,y:9});
+const items=[];
+assert.ok(M.add(items,'green',2,3,'Анмор','a'));
+assert.equal(M.add(items,'green',3,4,'Анмор','b'),null);
+assert.ok(M.add(items,'green',3,4,'Рэйн','b'));
+assert.ok(M.add(items,'green',4,4,'Вениамин','c'));
+assert.ok(M.add(items,'red',6,7,'Гоблин','d'));
+assert.ok(M.add(items,'yellow',7,7,'Страж','e'));
+assert.ok(M.add(items,'wall',16,10,'','f'));
+assert.equal(M.clean([...items,{id:'g',type:'green',name:'Анмор',x:0,y:0}]).length,6);
+assert.deepEqual(M.clean(items),items);
+assert.equal(M.clean([{id:'x',type:'bad'}]).length,0);
+console.log('Tactical board tests passed');

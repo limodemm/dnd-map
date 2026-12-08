@@ -1,0 +1,78 @@
+/* Shared atlas UI finish. Preserve original pace art, clock and city art. */
+body :is(#marker-form,#party-action-confirmation-dialog,#settlement-tools,#camp-encounter-dialog,#dnd-travel-event-dialog,.marker-popup,.leaflet-popup-content-wrapper) {
+  color:#d4c6a9 !important;
+  background:linear-gradient(145deg,#302820e8,#1b1917f5),url('background.jpg') center / 420px auto repeat !important;
+  border:1px solid #78644f !important;
+  border-radius:5px !important;
+  box-shadow:inset 0 0 0 2px #191614,inset 0 0 0 3px #4c4033,0 5px 16px #0008 !important;
+  font-family:Georgia,serif !important;
+}
+body :is(#marker-form,#party-action-confirmation-dialog,#settlement-tools,#camp-encounter-dialog,#dnd-travel-event-dialog,.marker-popup,#party-route-panel) button:not(.route-speed),
+body #dnd-tactical-board button {
+  color:#d4c6a9 !important;
+  background:linear-gradient(150deg,#302a24,#211f1e 58%,#242120) !important;
+  border:1px solid #78644f !important;
+  border-radius:4px !important;
+  box-shadow:inset 0 0 0 1px #171514,inset 0 0 0 2px #4a3e33 !important;
+  -webkit-tap-highlight-color:transparent;
+}
+body :is(#marker-form,#party-action-confirmation-dialog,#settlement-tools,#camp-encounter-dialog,#dnd-travel-event-dialog,.marker-popup,#party-route-panel) button:not(.route-speed):is(:active,.active,[aria-pressed="true"]),
+body #dnd-tactical-board button:is(:active,[aria-pressed="true"]) {
+  background:radial-gradient(ellipse,#806039,#32291f 80%) !important;
+  border-color:#a48a65 !important;
+}
+body :is(#marker-form,#party-action-confirmation-dialog,#settlement-tools,#camp-encounter-dialog,#dnd-travel-event-dialog,.marker-popup,#party-route-panel,#dnd-tactical-board) button:disabled {opacity:.48;cursor:default;}
+body :is(#marker-form,#party-action-confirmation-dialog,#settlement-tools,#camp-encounter-dialog,#dnd-travel-event-dialog,#dnd-tactical-board) :is(input:not([type="range"]),select,textarea){
+  color:#d4c6a9 !important;background:#211e1a !important;border:1px solid #78644f !important;border-radius:4px !important;
+  box-sizing:border-box;accent-color:#b29465;
+}
+body #party-action-confirmation-buttons button[data-answer="yes"] {border-color:#788361 !important;}
+body #party-route-panel .route-forced-march.active {background:radial-gradient(ellipse,#704036,#30241e) !important;border-color:#97634e !important;}
+body #party-route-panel .route-stat {background:#231f1c !important;border-color:#675541 !important;}
+body #city-menu-close {color:#b69a72 !important;text-shadow:0 1px 2px #000;}
+/* Eye inherits the exact same responsive dimensions and internal glow as +/-. */
+body .leaflet-control-zoom.leaflet-bar > #dnd-tactical-eye::before {
+  background: url('assets/ui/v62/eye.svg') center / contain no-repeat;
+}
+body .leaflet-control-zoom.leaflet-bar > #dnd-tactical-eye {margin-top:4px;}
+/* Only the visible interior of the existing atlas is covered. No map state
+   or travel data is mutated. Keep frame and corner artwork outside the field. */
+#dnd-tactical-board[hidden]{display:none!important;}
+#dnd-tactical-board {
+  position:absolute;z-index:6;inset:var(--map-frame-inset,-9px);
+  margin:var(--atlas-rail-thickness,11.54px);
+  display:flex;flex-direction:column;min-width:0;min-height:0;
+  box-sizing:border-box;padding:5px;gap:4px;overflow:hidden;
+  background:linear-gradient(145deg,#302820,#1b1917);color:#d4c6a9;
+  font:12px Georgia,serif;pointer-events:auto;
+}
+body.dnd-tactical-open #map,
+body.dnd-tactical-open #celestial-clock,
+body.dnd-tactical-open #celestial-clock-join,
+body.dnd-tactical-open #party-route-launch-panel,
+body.dnd-tactical-open #party-route-panel,
+body.dnd-tactical-open #settlement-tools,
+body.dnd-tactical-open #settlement-tools-toggle,
+body.dnd-tactical-open #marker-form {visibility:hidden!important;}
+.tactical-toolbar {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px;flex:none;}
+.tactical-tools {display:flex;flex-wrap:wrap;gap:3px;align-items:center;}
+#dnd-tactical-board button {min-height:26px;padding:3px 7px;cursor:pointer;font:inherit;white-space:nowrap;touch-action:manipulation;}
+#dnd-tactical-board button:focus-visible,#dnd-tactical-board input:focus-visible {outline:1px solid #b39a79;outline-offset:1px;}
+#dnd-tactical-board .tactical-close {font:22px/1 Georgia,serif;padding:0 8px;align-self:start;}
+.tactical-tools [data-tool="red"]::before,.tactical-tools [data-tool="yellow"]::before,.tactical-tools [data-tool="green"]::before {content:"";display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:4px;vertical-align:baseline;background:#a83b40;}
+.tactical-tools [data-tool="yellow"]::before {background:#e1b83d;}
+.tactical-tools [data-tool="green"]::before {background:#477b4a;}
+.tactical-edit {grid-column:1/-1;display:flex;gap:4px;align-items:center;min-width:0;}
+.tactical-edit input {min-width:0;width:150px;max-width:48%;height:26px;padding:3px 5px;font:inherit;}
+.tactical-edit input:disabled {opacity:.5;}
+.tactical-hint {font-size:11px;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tactical-grid {display:block;flex:1 1 0;min-height:0;min-width:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair;}
+.tactical-piece {cursor:grab;}
+.tactical-piece:active {cursor:grabbing;}
+@media(max-width:600px),(max-height:430px) and (pointer:coarse){
+  #dnd-tactical-board {font-size:10px;padding:3px;gap:2px;}
+  #dnd-tactical-board button {min-height:22px;padding:2px 4px;}
+  .tactical-edit input {height:22px;font-size:12px;}
+  .tactical-hint {display:none;}
+  .tactical-tools {gap:2px;}
+}
