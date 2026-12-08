@@ -263,6 +263,17 @@ function isMapOverview() {
 // Сохраняем детализацию и центр при изменении viewport, а в режиме обзора
 // вписываем карту целиком заново. Координаты маркеров и маршрутов не меняются.
 var mapResizeFrame = 0;
+var resizingMapViewport = false;
+var appliedMapSize = map.getSize();
+var stableMapView = {overview:isMapOverview(), zoom:map.getZoom(), center:map.getCenter()};
+function rememberStableMapView() {
+  var element = map.getContainer();
+  // Ignore move events caused by Leaflet's bounds correction while the
+  // container is between its old and new dimensions.
+  if (resizingMapViewport || !appliedMapSize.equals(L.point(element.clientWidth, element.clientHeight))) return;
+  stableMapView = {overview:isMapOverview(), zoom:map.getZoom(), center:map.getCenter()};
+}
+map.on('moveend zoomend', rememberStableMapView);
 function scheduleMapViewportResize() {
   if (mapResizeFrame) return;
   mapResizeFrame = requestAnimationFrame(function() {
@@ -270,17 +281,21 @@ function scheduleMapViewportResize() {
     var element = map.getContainer();
     var nextSize = L.point(element.clientWidth, element.clientHeight);
     var nextMin = getMapOverviewZoom(nextSize);
-    if (nextMin === null || nextSize.equals(map.getSize())) return;
-    var wasOverview = isMapOverview();
-    var previousZoom = map.getZoom();
-    var previousCenter = map.getCenter();
-    map.invalidateSize({ pan: false, animate: false });
-    map.setMinZoom(nextMin);
-    var nextZoom = wasOverview ? nextMin : Math.max(nextMin, Math.min(mapNativeZoom, previousZoom));
-    var nextCenter = wasOverview || nextZoom <= nextMin + mapOverviewEpsilon
-      ? L.latLngBounds(bounds).getCenter() : previousCenter;
-    map.setView(nextCenter, nextZoom, { animate: false });
-    map.panInsideBounds(bounds, { animate: false });
+    if (nextMin === null || nextSize.equals(appliedMapSize)) return;
+    var previous = stableMapView;
+    var view = DndMapUiGeometry.resizedView(previous, nextMin, mapNativeZoom, L.latLngBounds(bounds).getCenter());
+    resizingMapViewport = true;
+    try {
+      map.invalidateSize({pan:false, animate:false});
+      map.setMinZoom(nextMin);
+      // Reset the map pane origin even when the fractional zoom did not
+      // change. An animated pan from a stale origin misplaces the overview.
+      map.setView(view.center, view.zoom, {animate:false, reset:true});
+      appliedMapSize = map.getSize();
+    } finally {
+      resizingMapViewport = false;
+    }
+    rememberStableMapView();
     updateFrame();
   });
 }

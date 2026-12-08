@@ -34,9 +34,11 @@ body {
   position: absolute;
   z-index: -1;
   inset: var(--map-frame-inset, -13px);
-  border: 1px solid rgba(139, 111, 76, .48);
-  background: linear-gradient(145deg, rgba(53,47,40,.96), rgba(27,26,25,.98) 48%, rgba(15,16,17,.98));
-  box-shadow: 0 14px 38px rgba(0,0,0,.62), 0 3px 10px rgba(0,0,0,.48), inset 0 1px 0 rgba(218,195,157,.10), inset 0 0 0 4px rgba(0,0,0,.32);
+  border: 1px solid #78634c;
+  background: linear-gradient(145deg, rgba(58,47,36,.57), rgba(26,23,20,.43)),
+    url('background.jpg') center / cover fixed;
+  box-shadow: 0 2px 6px #0005, inset 0 0 0 2px #1916139c;
+  border-radius: 2px;
   pointer-events: none;
 }
 
@@ -74,7 +76,7 @@ body {
 }
 @media (pointer: coarse) and (max-height: 600px) {
   #map-wrapper {
-    bottom: max(5%, calc(23px + env(safe-area-inset-bottom, 0px)));
+    bottom: max(5%, calc(29px + env(safe-area-inset-bottom, 0px)));
   }
 }
 
@@ -83,8 +85,8 @@ body {
   position: absolute;
   z-index: 1050;
   inset: var(--map-image-inset, 0px);
-  border: 2px solid rgba(164, 132, 91, .68);
-  box-shadow: 0 0 0 3px rgba(12,12,12,.72), 0 0 26px rgba(0,0,0,.58), inset 0 0 18px rgba(0,0,0,.20);
+  border: 1px solid rgba(164,132,91,.58);
+  box-shadow: 0 0 0 2px rgba(14,12,10,.48), inset 0 0 8px rgba(0,0,0,.13);
   pointer-events: none;
 }
 
@@ -907,5 +909,17 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
   background: #24211ee8;
   border: 1px solid #78634c;
   border-radius: 5px;
+  pointer-events: none;
+}
+
+/* Atlas engraving: a nine-sliced perimeter keeps the four small ornaments
+   proportional even when the map viewport is very wide or tall. */
+#map-wrapper::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: var(--map-frame-inset, -13px);
+  border: 14px solid transparent;
+  border-image: url('assets/ui/v60-8/atlas-frame.svg') 24 / 14px stretch;
   pointer-events: none;
 }

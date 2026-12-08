@@ -183,16 +183,16 @@ body #party-route-launch-panel .camp-safety {
   height: 42px !important;
   justify-content: center !important;
   gap: 0 !important;
-  --safety-light: #ad7062;
-  --safety-deep: #70443b;
-  --safety-rim: #876451;
-  --safety-glow: #ad706255;
+  --safety-light: #a42e3b;
+  --safety-deep: #4c101c;
+  --safety-glow: #921d3255;
+  --safety-thumb-rim: #685145;
 }
 body #party-route-launch-panel .camp-safety[data-safety="safe"] {
-  --safety-light: #c3a466;
-  --safety-deep: #82683c;
-  --safety-rim: #9c8050;
-  --safety-glow: #c3a46655;
+  --safety-light: #d7ad4c;
+  --safety-deep: #88621e;
+  --safety-glow: #d0a23c55;
+  --safety-thumb-rim: #817044;
 }
 body #party-route-launch-panel .camp-safety svg { display: none !important; }
 body #party-route-launch-panel .camp-safety input {
@@ -209,7 +209,7 @@ body #party-route-launch-panel .camp-safety input::-webkit-slider-runnable-track
   box-sizing: border-box;
   width: 7px !important;
   height: 100%;
-  border: 1px solid var(--safety-rim);
+  border: 0;
   border-radius: 6px;
   background: linear-gradient(90deg, var(--safety-deep), var(--safety-light), var(--safety-deep)) !important;
   box-shadow: inset 0 0 0 1px #211a1555, 0 0 4px var(--safety-glow);
@@ -221,7 +221,7 @@ body #party-route-launch-panel .camp-safety input::-webkit-slider-thumb {
   height: 15px !important;
   margin-left: -5px !important;
   border-radius: 50%;
-  border: 1px solid #aa8d6a !important;
+  border: 1px solid var(--safety-thumb-rim) !important;
   background: radial-gradient(circle at 38% 30%, var(--safety-light) 0%, var(--safety-light) 35%, var(--safety-deep) 75%) !important;
   box-shadow: inset 0 0 0 2px #30241c80, 0 0 5px var(--safety-glow), 0 1px 2px #000b;
 }
@@ -229,7 +229,7 @@ body #party-route-launch-panel .camp-safety input::-moz-range-track {
   box-sizing: border-box;
   width: 7px !important;
   height: 100%;
-  border: 1px solid var(--safety-rim);
+  border: 0;
   border-radius: 6px;
   background: linear-gradient(90deg, var(--safety-deep), var(--safety-light), var(--safety-deep)) !important;
   box-shadow: inset 0 0 0 1px #211a1555, 0 0 4px var(--safety-glow);
@@ -239,7 +239,7 @@ body #party-route-launch-panel .camp-safety input::-moz-range-thumb {
   width: 15px !important;
   height: 15px !important;
   border-radius: 50%;
-  border: 1px solid #aa8d6a !important;
+  border: 1px solid var(--safety-thumb-rim) !important;
   background: radial-gradient(circle at 38% 30%, var(--safety-light) 0%, var(--safety-light) 35%, var(--safety-deep) 75%) !important;
   box-shadow: inset 0 0 0 2px #30241c80, 0 0 5px var(--safety-glow), 0 1px 2px #000b;
 }
@@ -297,4 +297,39 @@ body .marker-popup {
 body #party-route-launch-panel .launch-heading,
 body #party-route-panel .route-heading {
   text-shadow: 0 1px 2px #000d;
+}
+
+/* The two travelling panels share the atlas material and bottom engraving.
+   Side shoulders join the panel to the frame without changing its hitboxes. */
+body #party-route-launch-panel,
+body #party-route-panel {
+  background: linear-gradient(145deg, rgba(58,47,36,.67), rgba(26,23,20,.58)),
+    url('background.jpg') center / cover fixed !important;
+  border: 1px solid #78634c !important;
+  border-radius: 4px 4px 0 0 !important;
+  box-shadow: inset 0 0 0 2px #191613a0, inset 0 0 0 3px #8b72514a, 0 -2px 5px #0003 !important;
+}
+body #party-route-launch-panel::before,
+body #party-route-launch-panel::after,
+body #party-route-panel::before,
+body #party-route-panel::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  width: 18px;
+  height: 14px;
+  background: url('assets/ui/v60-8/atlas-shoulder.svg') center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+body #party-route-launch-panel::before,
+body #party-route-panel::before { right: 100%; }
+body #party-route-launch-panel::after,
+body #party-route-panel::after { left: 100%; transform: scaleX(-1); }
+/* At narrow widths the frame and panel already meet, so skip protruding
+   shoulders rather than covering the frame corners. */
+@media (max-width: 480px) {
+  body #party-route-launch-panel::before,
+  body #party-route-launch-panel::after,
+  body #party-route-panel::before,
+  body #party-route-panel::after { width: 7px; height: 9px; }
 }

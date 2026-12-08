@@ -18,13 +18,28 @@ var DndMapUiGeometry = (function() {
       var valid = values.filter(function(v) { return Number.isFinite(v) && v > 0; });
       return valid.length ? Math.floor(Math.min.apply(Math, valid)) : 0;
     }
+    // During rotation the layout and visual viewport may briefly report
+    // opposite orientations. Do not mix the width of one with the height
+    // of the other to produce an artificial square viewport.
+    var baseWidth = minimum([innerWidth, clientWidth]);
+    var baseHeight = minimum([innerHeight, clientHeight]);
+    if (innerWidth > 0 && innerHeight > 0 && clientWidth > 0 && clientHeight > 0 &&
+        (innerWidth > innerHeight) !== (clientWidth > clientHeight)) {
+      baseWidth = innerWidth; baseHeight = innerHeight;
+    }
+    var usableVisual = normalScale && visual.width > 0 && visual.height > 0 &&
+      (visual.width > visual.height) === (baseWidth > baseHeight);
     return {
-      width: minimum([innerWidth, clientWidth, normalScale ? visual.width : 0]),
-      height: minimum([innerHeight, clientHeight, normalScale ? visual.height : 0]),
-      left: normalScale && Number.isFinite(visual.offsetLeft) ? Math.max(0, visual.offsetLeft) : 0,
-      top: normalScale && Number.isFinite(visual.offsetTop) ? Math.max(0, visual.offsetTop) : 0
+      width: minimum([baseWidth, usableVisual ? visual.width : 0]),
+      height: minimum([baseHeight, usableVisual ? visual.height : 0]),
+      left: usableVisual && Number.isFinite(visual.offsetLeft) ? Math.max(0, visual.offsetLeft) : 0,
+      top: usableVisual && Number.isFinite(visual.offsetTop) ? Math.max(0, visual.offsetTop) : 0
     };
   }
-  return {place:place, viewport:viewport};
+  function resizedView(previous, min, max, mapCenter) {
+    var zoom = previous.overview ? min : Math.max(min, Math.min(max, previous.zoom));
+    return {zoom:zoom, center:previous.overview || zoom <= min + 1e-6 ? mapCenter : previous.center};
+  }
+  return {place:place, viewport:viewport, resizedView:resizedView};
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = DndMapUiGeometry;

@@ -10,4 +10,12 @@ assert.deepEqual(g.viewport(900,400,900,400,{width:450,height:200,scale:2}),{wid
 assert.deepEqual(g.viewport(2560,1440,2560,1440,null),{width:2560,height:1440,left:0,top:0});
 assert.deepEqual(g.viewport(390,840,390,840,{width:390,height:680,scale:1,offsetLeft:0,offsetTop:10}),{width:390,height:680,left:0,top:10});
 assert.deepEqual(g.place(120,0,0,297,320,26),{zoomLeft:71,zoomTop:10,panelBottom:10});
-console.log('Map UI geometry and viewport tests passed');
+// A rotation must not mix a stale portrait width with a landscape height.
+assert.deepEqual(g.viewport(840,390,390,840,{width:390,height:780,scale:1}),{width:840,height:390,left:0,top:0});
+assert.deepEqual(g.viewport(840,390,840,390,{width:820,height:320,scale:1}),{width:820,height:320,left:0,top:0});
+const center=[2480,3508], previousCenter=[2000,3100];
+assert.deepEqual(g.resizedView({overview:true,zoom:-4,center:previousCenter},-3.5,0,center),{zoom:-3.5,center});
+assert.deepEqual(g.resizedView({overview:true,zoom:-3.5,center},-4,0,center),{zoom:-4,center});
+assert.deepEqual(g.resizedView({overview:false,zoom:-1,center:previousCenter},-3.5,0,center),{zoom:-1,center:previousCenter});
+assert.deepEqual(g.resizedView({overview:false,zoom:-4,center:previousCenter},-3.5,0,center),{zoom:-3.5,center});
+console.log('Map UI geometry, viewport and rotation tests passed');
