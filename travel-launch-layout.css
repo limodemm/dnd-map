@@ -1,0 +1,51 @@
+/* V62.5: independent compact travel-in-progress console.
+   Loaded after painted-controls.css. Preserve all artwork and hitboxes. */
+body #party-route-launch-panel {
+  --launch-control-width: 44px;
+  --launch-control-gap: 3px;
+  --launch-padding-x: 12px;
+  /* Six buttons, one 22px slider, six gaps, two sides of padding. */
+  width: calc(6 * var(--launch-control-width) + 22px + 6 * var(--launch-control-gap) + 2 * var(--launch-padding-x) + 2px) !important;
+  max-width: calc((100% - 24px) / var(--travel-console-scale, 1)) !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  padding: 11px var(--launch-padding-x) 6px !important;
+}
+body #party-route-launch-panel .launch-actions {
+  display: flex;
+  height: auto !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--launch-control-gap) !important;
+  margin-top: 3px;
+}
+body #party-route-launch-panel .launch-actions > button {
+  flex: 0 0 var(--launch-control-width) !important;
+  width: var(--launch-control-width) !important;
+  min-width: var(--launch-control-width) !important;
+  max-width: var(--launch-control-width) !important;
+  box-sizing: border-box !important;
+}
+body #party-route-launch-panel .camp-safety {
+  flex: 0 0 22px !important;
+  width: 22px !important;
+}
+@media (max-width:600px) {
+  body #party-route-launch-panel {
+    --launch-padding-x: 9px;
+    padding: 9px var(--launch-padding-x) 5px !important;
+  }
+  body #party-route-launch-panel .launch-actions { margin-top: 2px; }
+}
+@media (max-height:600px) and (orientation:landscape) and (pointer:coarse) {
+  body #party-route-launch-panel {
+    --launch-padding-x: 11px;
+    padding: 10px var(--launch-padding-x) 5px !important;
+  }
+  body #party-route-launch-panel .launch-actions { margin-top: 2px; }
+}
+@media (max-width:480px) {
+  body #party-route-launch-panel { --launch-control-width: 42px; }
+}
