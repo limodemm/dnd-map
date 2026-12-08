@@ -382,6 +382,7 @@ if (window.visualViewport) {
       wrapper.style.setProperty("--map-frame-inset",
         `${frameTop - 13}px ${frameRight - 13}px ${frameBottom - 13}px ${frameLeft - 13}px`);
       wrapper.style.setProperty("--map-clock-top", `${frameTop}px`);
+      wrapper.style.setProperty("--map-clock-left", `${(frameLeft + wrapperRect.width - frameRight) / 2}px`);
     }
     mapElement.style.setProperty("--map-image-inset", `${top}px ${right}px ${bottom}px ${left}px`);
     // Use the very same visible image/frame geometry for the interface.

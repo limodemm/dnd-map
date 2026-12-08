@@ -32,11 +32,11 @@ body {
 #map-wrapper::before {
   content: "";
   position: absolute;
-  z-index: -1;
+  z-index: 2;
   inset: var(--map-frame-inset, -13px);
-  /* Opaque bronze backing closes subpixel gaps under the raster rails.
-     It has no fill, so the center of the map remains untouched. */
-  border: 14px solid #30251d;
+  /* The backing overlaps the actual image by 4px; it sits above the
+     image and below the artwork, so no page background can peek through. */
+  border: 17px solid #332a21;
   background: transparent;
   box-shadow: none;
   pointer-events: none;
@@ -914,17 +914,16 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
   pointer-events: none;
 }
 
-/* V61.1: rebuilt raster atlas, with continuous opaque rails.
-   36 source pixels of a 64px slice produce 16.3px on desktop and
-   14.06px on mobile, both overlapping the 13px outside rim.
-   Repeat/round the painted texture instead of stretching it across the map. */
+/* V61.2: bronze rails sampled from the original celestial clock ring.
+   Fixed corner slices; continuous 38px source rails, aged with the
+   same color treatment as the clock. Preserve the existing frame geometry. */
 #map-wrapper::after {
   content: "";
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   inset: var(--map-frame-inset, -13px);
   border: 29px solid transparent;
-  border-image: url('assets/ui/v61-1/atlas-frame.webp') 64 / 29px round;
+  border-image: url('assets/ui/v61-2/clock-bronze-atlas.webp') 56 / 29px round;
   pointer-events: none;
 }
 @media (pointer: coarse) and (max-width: 600px),
@@ -934,34 +933,32 @@ body > div[style*="bottom: 12px"][style*="left: 12px"] {
     border-image-width: 25px;
   }
 }
-/* The painted shoulders join the top rail to the original clock rim.
-   Separate from the clipped clock container: its upper half stays hidden.
-   Both use the same top coordinate and responsive diameter. */
-#celestial-clock-join {
-  position: absolute;
-  z-index: 3;
-  left: 50%;
+/* An interrupted top rail, not a separate wing laid over the clock.
+   The two opaque side regions and the region below the top rail form
+   a mask with a central cutout; neither the map nor the clock is masked. */
+#map-wrapper::before,
+#map-wrapper::after {
+  --clock-cutout: calc(var(--clock-diameter) * .43);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0 24px, #000 24px),
+    linear-gradient(to right, #000 0 calc(50% - var(--clock-cutout)),
+      transparent calc(50% - var(--clock-cutout)) calc(50% + var(--clock-cutout)),
+      #000 calc(50% + var(--clock-cutout)));
+  mask-image: linear-gradient(to bottom, transparent 0 24px, #000 24px),
+    linear-gradient(to right, #000 0 calc(50% - var(--clock-cutout)),
+      transparent calc(50% - var(--clock-cutout)) calc(50% + var(--clock-cutout)),
+      #000 calc(50% + var(--clock-cutout)));
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+}
+/* Expose the circle at the upper edge of the rail, and put its equator
+   through the rail's center. Its actual diameter and original image stay. */
+#celestial-clock {
   top: calc(var(--map-clock-top, 0px) - 13px);
-  width: 0;
-  height: 0;
-  pointer-events: none;
-  --clock-join-width: calc(var(--clock-diameter) * .49);
-  --clock-join-height: calc(var(--clock-diameter) * .235);
+  left: var(--map-clock-left, 50%);
 }
-#celestial-clock-join::before,
-#celestial-clock-join::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  width: var(--clock-join-width);
-  height: var(--clock-join-height);
-  background: url('assets/ui/v61-1/clock-joint.webp') center / 100% 100% no-repeat;
-  pointer-events: none;
+#celestial-clock-disc {
+  top: calc(var(--clock-diameter) * -.45454545 + 8px);
 }
-#celestial-clock-join::before {
-  right: calc(var(--clock-diameter) * .5 - 5px);
-}
-#celestial-clock-join::after {
-  left: calc(var(--clock-diameter) * .5 - 5px);
-  transform: scaleX(-1);
+#celestial-clock-frame {
+  top: calc(var(--clock-diameter) * -.5 + 8px);
 }

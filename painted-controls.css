@@ -344,7 +344,7 @@ body #party-route-panel {
   background: linear-gradient(145deg, rgba(43,35,28,.66), rgba(21,19,17,.76)),
     url('background.jpg') center / cover fixed !important;
   border: 1px solid #67533f !important;
-  border-image: url('assets/ui/v61-1/atlas-frame.webp') 64 / 18px round !important;
+  border-image: url('assets/ui/v61-2/clock-bronze-atlas.webp') 56 / 18px round !important;
   border-radius: 6px 6px 0 0 !important;
   box-shadow: none !important;
   --atlas-joint-width: 0px;
@@ -359,6 +359,7 @@ body #party-route-panel::after {
   width: var(--atlas-joint-width);
   height: calc(100% + 2px);
   background: url('assets/ui/v61/atlas-joint.webp') center / 100% 100% no-repeat;
+  filter: saturate(.72) brightness(.92);
   pointer-events: none;
 }
 body #party-route-launch-panel::before,
