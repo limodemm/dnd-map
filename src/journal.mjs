@@ -6,7 +6,7 @@ const M=window.DndJournalModel, wrapper=document.getElementById('map-wrapper');
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
 const btn=(label,action,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',action);return b;};
 let uid=null,icon=null,root=null,screen='menu',doc=M.empty(),revision=0,dirty=false,remote=null,cloud='local',pending=false,unsub=null,unsubConnection=null,connected=false,epoch=0,timer=null,selected=null,query='',onlyPinned=false,preview=false,status=null,list=null,detail=null,search=null,syncButton=null,reloadButton=null,localFailure=false,notice='';
-let collapsedSessions=new Set(),sessionFilter='all';
+let collapsedSessions=new Set(),sessionFilter='all',collectionArea=null,collectionSelected=null,collectionQuery='',collectionDraft=null;
 const allowed=()=>Boolean(window.dndFirebase?.ready&&window.dndFirebase?.uid&&window.dndFirebase?.auth?.currentUser?.uid===window.dndFirebase.uid);
 const same=()=>allowed()&&window.dndFirebase.uid===uid;
 const storageKey=()=> 'dnd-journal-v1:'+uid;
@@ -55,6 +55,7 @@ function applyCloud(r){
   if(!note())selected=null;
   if(screen==='notes'&&root&&!root.hidden){renderList();renderDetail();}
   if(screen==='characters'&&characterSlot!==null&&root&&!root.hidden)renderCharacterLinks();
+  if(['taxidermy','maps'].includes(screen)&&collectionArea&&root&&!root.hidden&&!collectionDraft)renderCollection();
 }
 function receive(value){
   if(value===null){
@@ -116,11 +117,11 @@ function exportBackup(){
 function acceptRemote(){
   if(!same()||!confirm('Принять облачную версию? Текущие записи будут сохранены отдельным локальным черновиком.'))return;
   try{localStorage.setItem(storageKey()+':recovery:'+Date.now(),JSON.stringify(M.clean(doc)));}catch(e){notice='Не удалось сохранить черновик. Сначала скачай его.';renderStatus();return;}
-  if(remote)applyCloud(remote);else{doc=M.empty();revision=0;dirty=false;cloud='ready';notice='';persist();renderList();renderDetail();}
+  if(remote)applyCloud(remote);else{doc=M.empty();revision=0;dirty=false;cloud='ready';notice='';persist();renderList();renderDetail();}if(['taxidermy','maps'].includes(screen)){collectionDraft=null;collectionSelected=null;renderCollection();}
 }
 function setScreen(next){
-  screen=next;preview=false;characterSlot=null;galleryInsert=null;gallerySelection=null;render();
-  if(next==='notes')connect();
+  screen=next;preview=false;characterSlot=null;galleryInsert=null;gallerySelection=null;collectionSelected=null;collectionQuery='';collectionDraft=null;render();
+  if(['notes','taxidermy','maps'].includes(next))connect();
   if(next!=='menu')codex.start();
 }
 function openCharacter(slot,fromNote=false){
@@ -139,6 +140,63 @@ function renderCharacterLinks(){
     b.append(el('strong',{},entry.title||'Без названия'),el('small',{},M.sessionTitle(doc,entry.session)));section.append(b);
   }
   codexArea.append(section);
+}
+function renderCollection(){
+  if(!collectionArea||!['taxidermy','maps'].includes(screen))return;
+  const kind=screen,maps=kind==='maps',area=collectionArea;
+  area.replaceChildren();
+  const toolbar=el('div',{class:'journal-collection-tools'}),search=el('input',{type:'search',placeholder:maps?'Поиск карт…':'Поиск трофеев…','aria-label':'Поиск в коллекции'});
+  search.value=collectionQuery;
+  const list=el('div',{class:'journal-collection-list'}),page=el('section',{class:'journal-collection-page'});
+  function showList(){
+    list.replaceChildren();
+    const q=collectionQuery.trim().toLocaleLowerCase('ru'),records=M.collection(doc,kind).filter(v=>[v.name,v.origin,v.description].join(' ').toLocaleLowerCase('ru').includes(q));
+    for(const v of records){
+      const b=btn('',()=>{collectionSelected=v.id;collectionDraft=null;renderCollection();},{'aria-pressed':String(collectionSelected===v.id)});
+      b.append(el('strong',{},v.name),el('small',{},(maps?'':v.quantity+' шт. · ')+(v.origin||'Место не указано')));list.append(b);
+    }
+    if(!records.length)list.append(el('p',{},q?'Ничего не найдено':maps?'Пока нет карт.':'Пока нет трофеев.'));
+  }
+  search.addEventListener('input',()=>{collectionQuery=search.value;showList();});
+  toolbar.append(btn(maps?'+ Карта':'+ Трофей',()=>{collectionSelected=null;collectionDraft={id:id(),name:'',origin:'',description:'',quantity:1,imageId:'',createdAt:Date.now()};renderCollection();collectionArea.querySelector('.journal-collection-page input')?.focus();}),search);
+  if(maps)toolbar.append(btn('Библиотека рисунков',()=>openGallery()));
+  area.append(toolbar);
+  const workspace=el('div',{class:'journal-collection-workspace'});workspace.append(list,page);area.append(workspace);
+  showList();
+  const record=M.collection(doc,kind).find(v=>v.id===collectionSelected);
+  if(!record&&!collectionDraft){page.append(el('h3',{},maps?'Мои карты':'Мои трофеи'),el('p',{},maps?'Храни названия карт, сведения о местности и рисунки из открытой библиотеки.':'Записывай добытые части существ, ингредиенты и памятные трофеи. Количество вводится вручную.'));return;}
+  if(!collectionDraft&&record)collectionDraft={...record,baseRecord:JSON.stringify(record)};
+  const draft=collectionDraft;
+  const fields=[['Название','name','input',140],[maps?'Местность / источник':'Существо / источник','origin','input',160],['Описание','description','textarea',4000]];
+  if(!maps)fields.splice(2,0,['Количество','quantity','input',4]);
+  for(const [label,key,tag,max] of fields){
+    const wrap=el('label',{class:'journal-collection-field'}),input=el(tag,{'aria-label':label,maxlength:max});
+    if(key==='quantity'){input.type='number';input.min=1;input.max=9999;input.step=1;}
+    input.value=draft[key];input.addEventListener('input',()=>{draft[key]=key==='quantity'?Number(input.value):input.value;});
+    wrap.append(el('span',{},label),input);page.append(wrap);
+  }
+  if(maps){
+    const image=el('div',{class:'journal-collection-image'});
+    if(draft.imageId){codex.renderImageReference(image,draft.imageId);page.append(image);}
+    page.append(btn(draft.imageId?'Заменить рисунок':'Выбрать рисунок',()=>openGallery(token=>{
+      const link=parseReference(token);if(!link||link.type!=='image'||!same())return;
+      draft.imageId=link.id;screen='maps';galleryInsert=null;render();
+    })));
+    if(draft.imageId)page.append(btn('Убрать рисунок',()=>{draft.imageId='';renderCollection();}));
+  }
+  const message=el('p',{class:'journal-collection-message','aria-live':'polite'}),actions=el('div',{class:'journal-collection-actions'});
+  actions.append(btn('Сохранить',()=>{
+    if(!same()||!draft.name.trim()||!Number.isInteger(draft.quantity)||draft.quantity<1||draft.quantity>9999){message.textContent='Укажи название и корректное количество.';return;}
+    // Do not exceed the existing per-user journal payload limit.
+    if(draft.baseRecord!==undefined&&JSON.stringify(M.collection(doc,kind).find(v=>v.id===draft.id))!==draft.baseRecord){message.textContent='Запись изменилась на другом устройстве. Открой её заново.';return;}
+    const copy=M.clean(doc);
+    if(!M.saveCollectible(copy,kind,draft)){message.textContent='Не удалось сохранить: достигнут предел коллекции.';return;}
+    try{M.encode(copy);}catch(e){message.textContent=e.message;return;}
+    doc=copy;collectionSelected=draft.id;collectionDraft=null;changed();renderCollection();
+    const saved=collectionArea.querySelector('.journal-collection-message');if(saved)saved.textContent='Сохранено.';
+  }),btn('Отмена',()=>{collectionDraft=null;collectionSelected=null;renderCollection();}));
+  if(record)actions.append(btn('Удалить',()=>{if(!same()||!confirm('Удалить эту запись из коллекции?'))return;if(draft.baseRecord!==undefined&&JSON.stringify(M.collection(doc,kind).find(v=>v.id===draft.id))!==draft.baseRecord){message.textContent='Запись изменилась. Открой её заново.';return;}M.removeCollectible(doc,kind,record.id);collectionSelected=null;collectionDraft=null;changed();renderCollection();}));
+  page.append(actions,message);
 }
 function openGallery(insert=null,selection=null){
   returnScreen=screen;galleryInsert=insert;gallerySelection=selection;screen='gallery';render();codex.start();
@@ -177,19 +235,19 @@ function build(){
 }
 function render(){
   if(!root||root.hidden)return;
-  root.replaceChildren();status=null;syncButton=null;reloadButton=null;codexArea=null;codexPicker=null;
+  root.replaceChildren();status=null;syncButton=null;reloadButton=null;codexArea=null;codexPicker=null;collectionArea=null;
   root.dataset.section=screen;
   const header=el('header',{class:'journal-header'});
-  const title=el('h2',{},screen==='notes'?'Личные хроники':screen==='characters'?'Лица этого мира':screen==='gallery'?'Библиотека рисунков':'Журнал приключений');
+  const title=el('h2',{},screen==='notes'?'Личные хроники':screen==='characters'?'Лица этого мира':screen==='gallery'?'Библиотека рисунков':screen==='taxidermy'?'Таксидермия':screen==='maps'?'Карты':'Журнал приключений');
   const back=btn('‹ Назад',backSection,{class:'journal-back'});
   if(screen==='menu')back.style.visibility='hidden';
   header.append(back,title,btn('×',()=>close(),{class:'journal-close','aria-label':'Закрыть журнал'}));
   root.append(header);
   if(screen==='menu'){
     const panel=el('div',{class:'journal-menu'});
-    for(const [name,label,sub,symbol] of [['notes','Записи','Личные хроники приключений','✎'],['characters','Персонажи','Лица этого мира','◈']]){
+    for(const [name,label,sub,symbol] of [['characters','Персонажи','Лица этого мира','◈'],['notes','Записи','Личные хроники приключений','✎'],['taxidermy','Таксидермия','Трофеи и материалы',''],['maps','Карты','Личный атлас','']]){
       const b=btn('',()=>setScreen(name),{class:'journal-menu-card'});
-      b.append(el('img',{class:'journal-menu-emblem',src:'assets/ui/v64/'+name+'-2d.webp',alt:'','aria-hidden':'true',draggable:'false'}),el('strong',{},label),el('small',{},sub));panel.append(b);
+      b.append(el('img',{class:'journal-menu-emblem',src:'assets/ui/v64/'+name+(['taxidermy','maps'].includes(name)?'-2d.svg':'-2d.webp'),alt:'','aria-hidden':'true',draggable:'false'}),el('strong',{},label),el('small',{},sub));panel.append(b);
     }
     root.append(panel);
   }else if(screen==='characters'){
@@ -200,6 +258,8 @@ function render(){
       connect();
       renderCharacterLinks();
     }
+  }else if(['taxidermy','maps'].includes(screen)){
+    collectionArea=el('div',{class:'journal-collection-area'});root.append(collectionArea);renderCollection();
   }else if(screen==='gallery'){
     codexArea=el('div',{class:'journal-character-area codex-gallery'});root.append(codexArea);
     codex.renderGallery(codexArea,galleryInsert);
@@ -223,7 +283,7 @@ function render(){
     if(!note())selected=lastNote();
     renderList();renderDetail();
   }
-  if(screen==='notes'){
+  if(['notes','taxidermy','maps'].includes(screen)){
     const footer=el('footer',{class:'journal-footer'});
     status=el('span',{'aria-live':'polite'});
     reloadButton=btn('Принять облачную версию',acceptRemote);
@@ -374,7 +434,7 @@ function renderDetail(){
 }
 function reset(){
   codex.reset();codexArea=null;codexPicker=null;characterSlot=null;galleryInsert=null;
-  clearTimeout(timer);epoch++;unsub?.();unsubConnection?.();unsub=null;unsubConnection=null;connected=false;remote=null;pending=false;cloud='local';close(false);root?.remove();root=null;status=null;syncButton=null;reloadButton=null;list=null;detail=null;selected=null;query='';onlyPinned=false;collapsedSessions.clear();sessionFilter='all';doc=M.empty();revision=0;dirty=false;
+  clearTimeout(timer);epoch++;unsub?.();unsubConnection?.();unsub=null;unsubConnection=null;connected=false;remote=null;pending=false;cloud='local';close(false);root?.remove();root=null;status=null;syncButton=null;reloadButton=null;list=null;detail=null;selected=null;query='';onlyPinned=false;collapsedSessions.clear();sessionFilter='all';collectionArea=null;collectionSelected=null;collectionDraft=null;collectionQuery='';doc=M.empty();revision=0;dirty=false;
 }
 function syncAuth(){
   if(!allowed()){
