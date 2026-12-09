@@ -1,8 +1,9 @@
 /* V64: player sheets isolated from map, journal and tactical state. */
-import {ref,onValue,get,runTransaction} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
+import {ref,onValue,get,runTransaction,update} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
 import * as M from './sheet-model.mjs?v=64.4.1';
 import {EQUIPMENT} from '../data/sheet-equipment.mjs?v=64.7';
 import {startRestSync,stopRestSync,restSnapshot,restSyncStatus} from './sheet-rest-sync.mjs?v=64.4.1';
+import {planUidTransfer} from './sheet-uid-transfer.mjs?v=64.11';
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
 const btn=(label,fn,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',fn);return b;};
 const auth=()=>window.dndFirebase,ready=()=>Boolean(auth()?.ready&&auth()?.uid&&auth()?.auth?.currentUser?.uid===auth().uid);
@@ -47,7 +48,7 @@ function open(){
   if(!gm()&&target!==owner)selectTarget(owner);else render();
   root.querySelector('.sheet-close')?.focus();
 }
-function paintStatus(){const n=root?.querySelector('.sheet-status');if(n)n.textContent=error||(busy?'Сохранение…':!connected?'Нет соединения с базой':restSyncStatus());}
+function paintStatus(){const n=root?.querySelector('.sheet-status');if(n)n.textContent=error||(busy?'Сохранение…':!connected?'Нет соединения с базой':restSyncStatus());const move=root?.querySelector('.sheet-uid-transfer button');if(move)move.disabled=!gm()||!connected||busy||!stateLoaded;}
 function canEdit(){return allowedTarget()&&connected&&!busy&&profile&&state&&stateLoaded;}
 async function change(mutator){
   if(!canEdit())return;
@@ -89,6 +90,25 @@ async function saveProfile(id,value,expected){
     busy=false;selectTarget(id);
   }catch(err){if(e===epoch){error=err.message;busy=false;paintStatus();}}
 }
+async function transferUid(from,to,button){
+  if(!gm()||!connected||busy||target!==from||!profile||!stateLoaded)return;
+  if(!M.uidValid(to)||to===from){error='Укажи другой корректный UID.';paintStatus();return;}
+  if(!window.confirm('Перенести «'+profile.name+'» на новый UID '+to+'? Старый владелец потеряет доступ к листу. Несохранённые изменения формы не переносятся.'))return;
+  const e=epoch;busy=true;button.disabled=true;error='';paintStatus();
+  try{
+    const [sp,ss,dp,ds]=await Promise.all([get(path('profiles',from)),get(path('states',from)),get(path('profiles',to)),get(path('states',to))]);
+    if(e!==epoch||!gm()||!same()||!connected||target!==from)throw Error('Сеанс изменился. Повтори действие.');
+    const updates=planUidTransfer({from,to,profile:sp.val(),state:ss.val(),destinationProfile:dp.val(),destinationState:ds.val(),token:makeId()});
+    // Rules compare both source revisions and payloads against the server's live
+    // values; the multi-location update either moves everything or nothing.
+    await update(ref(db(),'characterSheetsV1'),updates);
+    if(e!==epoch||!same())return;
+    busy=false;selectTarget(to);
+    error='Лист успешно перенесён на новый UID.';paintStatus();
+  }catch(err){
+    if(e===epoch){error=/permission.denied|permission_denied/i.test(String(err?.message||err))?'Перенос отклонён. Проверь правила Firebase V64.11 и отсутствие изменений листа во время переноса; повтори действие.':String(err?.message||err);paintStatus();}
+  }finally{if(e===epoch){busy=false;if(button.isConnected)button.disabled=false;paintStatus();}}
+}
 function importEditor(area,id,existing,expected){
   const form=el('div',{class:'sheet-import'}),user=field('UID владельца',id||''),name=field('Имя персонажа',existing?.name||'');
   user.i.readOnly=!!id;
@@ -109,6 +129,14 @@ function importEditor(area,id,existing,expected){
     try{const parsed=JSON.parse(raw.value);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error('Нужен объект JSON');parsed.name=name.i.value.trim();if(!M.uidValid(user.i.value.trim()))throw Error('Некорректный UID');void saveProfile(user.i.value.trim(),parsed,expected);}
     catch(e){error=e.message;paintStatus();}
   }));
+  if(id&&existing&&gm()){
+    const section=el('section',{class:'sheet-parchment sheet-uid-transfer'});
+    const next=field('Новый UID владельца','');next.i.autocomplete='off';next.i.spellcheck=false;next.i.maxLength=128;
+    const move=btn('Перенести на новый UID',()=>void transferUid(id,next.i.value.trim(),move));
+    move.disabled=!connected||busy||!stateLoaded;
+    section.append(el('h3',{},'Смена владельца листа'),el('p',{},'Переносит сохранённый лист целиком: хиты, инвентарь, деньги, ячейки, ресурсы и историю отдыха. Новый UID должен быть свободен. Сначала сохрани другие изменения листа.'),next.l,move);
+    form.prepend(section);
+  }
   area.append(form);
 }
 function compactValues(title,values,kind){
