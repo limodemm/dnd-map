@@ -128,8 +128,9 @@ function openCharacter(slot,fromNote=false){
   returnScreen=fromNote?'notes':'characters';characterSlot=slot;screen='characters';render();
 }
 function renderCharacterLinks(){
-  if(!codexArea||screen!=='characters'||characterSlot===null||!codex.getCharacter(characterSlot))return;
+  if(!codexArea||screen!=='characters'||characterSlot===null)return;
   codexArea.querySelector('.journal-character-links')?.remove();
+  if(!codex.getCharacter(characterSlot))return;
   const section=el('section',{class:'journal-character-links'}),notes=M.linkedNotes(doc,characterSlot);
   section.append(el('h3',{},'Упоминания в моих записях · '+notes.length));
   if(!notes.length)section.append(el('p',{},'Пока нет записей со ссылкой на этого персонажа.'));
@@ -207,7 +208,7 @@ function render(){
     search=el('input',{type:'search',placeholder:'Поиск по записям…','aria-label':'Поиск записей'});search.value=query;
     search.addEventListener('input',()=>{query=search.value;renderList();});
     const pin=btn('★',()=>{onlyPinned=!onlyPinned;pin.setAttribute('aria-pressed',String(onlyPinned));renderList();},{'aria-label':'Только закладки','aria-pressed':String(onlyPinned)});
-    const sessions=el('select',{'aria-label':'Фильтр по сессии'});
+    const sessions=el('select',{class:'journal-session-filter','aria-label':'Фильтр по сессии'});
     sessions.append(el('option',{value:'all'},'Все сессии'));
     for(const g of M.timeline(doc))sessions.append(el('option',{value:g.session},M.sessionTitle(doc,g.session)));
     if(!Array.from(sessions.options).some(o=>o.value===String(sessionFilter)))sessionFilter='all';
@@ -245,6 +246,18 @@ function create(type){
 function renderList(){
   if(!list||screen!=='notes')return;
   const scrollTop=list.scrollTop,scrollLeft=list.scrollLeft;
+  const sessionSelect=root?.querySelector('.journal-session-filter');
+  if(sessionSelect){
+    const groups=M.timeline(doc);
+    if(sessionFilter!=='all'&&!groups.some(g=>g.session===sessionFilter))sessionFilter='all';
+    const signature=JSON.stringify(groups.map(g=>[g.session,M.sessionTitle(doc,g.session)]));
+    if(sessionSelect.dataset.signature!==signature){
+      sessionSelect.replaceChildren(el('option',{value:'all'},'Все сессии'));
+      for(const g of groups)sessionSelect.append(el('option',{value:g.session},M.sessionTitle(doc,g.session)));
+      sessionSelect.dataset.signature=signature;
+    }
+    sessionSelect.value=String(sessionFilter);
+  }
   list.replaceChildren();
   let count=0;
   for(const group of M.timeline(doc,query,onlyPinned)){
