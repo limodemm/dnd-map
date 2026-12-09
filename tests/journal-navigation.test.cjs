@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');const M=require('../src/journal-model.js');
+const d=M.empty();M.add(d,'note','a',60,1).body='[[npc:12]]';M.add(d,'session','s',1500,2);M.add(d,'note','b',1600,3).body='[[npc:1]]';
+assert.equal(M.renameSession(d,1,'В таверне'),true);assert.equal(M.renameSession(d,2,'Город'),true);
+assert.equal(M.sessionTitle(d,1),'В таверне');assert.equal(M.renameSession(d,3,'bad'),false);
+assert.deepEqual(M.timeline(d,'город').map(g=>g.session),[2]);
+assert.deepEqual(M.linkedNotes(d,1).map(e=>e.id),['b']);assert.deepEqual(M.linkedNotes(d,12).map(e=>e.id),['a']);
+assert.equal(M.moveNote(d,'a',2,5),true);assert.equal(M.moveNote(d,'s',1,5),false);assert.equal(M.moveNote(d,'b',3,5),false);
+assert.deepEqual(M.timeline(d).map(g=>[g.session,g.notes.map(e=>e.id)]),[[1,[]],[2,['a','b']]]);
+assert.deepEqual(M.decode({revision:2,payload:M.encode(d)}).doc,M.clean(d));
+assert.equal(M.renameSession(d,1,''),true);assert.equal(M.sessionTitle(d,1),'Сессия 1');
+assert.deepEqual(M.clean({session:1,entries:[]}),M.empty());
