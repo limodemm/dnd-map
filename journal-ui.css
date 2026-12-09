@@ -286,20 +286,3 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 /* V64: engraved solid emblems instead of typographic symbols. */
 #dnd-journal .journal-menu-emblem{display:block;width:clamp(48px,10vw,130px);height:auto;max-height:42%;filter:drop-shadow(0 3px 4px #0009);object-fit:contain;flex-shrink:0;}
 @media(max-height:500px){#dnd-journal .journal-menu-emblem{width:clamp(36px,8vh,64px);}}
-
-/* V64.13: session navigation and character search. */
-#dnd-journal :is(.journal-session-notes,.journal-character-card,.codex-empty-search)[hidden]{display:none!important}
-.journal-session-group{min-width:0;display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
-.journal-session-heading{display:flex;align-items:center;gap:3px;border-bottom:1px solid #90734d;padding-bottom:3px}
-#dnd-journal .journal-list .journal-session-toggle{flex:1;min-width:0;width:auto;padding:4px;text-align:left;background:#382b20;font-size:13px;margin:0}
-#dnd-journal .journal-list .journal-session-rename{width:27px;min-width:27px;flex:none;display:grid;place-items:center;margin:0;padding:2px}
-.journal-session-notes{display:flex;flex-direction:column;gap:3px}
-#dnd-journal .journal-note-tools select,#dnd-journal .codex-grid-tools input{min-width:0;max-width:100%;background:#211e1a;color:#d4c6a9;border:1px solid #78644f;padding:5px 7px;font:inherit}
-#dnd-journal .journal-page-meta select{max-width:100%;min-width:0;background:#e1ceaa;color:#4a3424;border:1px solid #90734d;padding:4px;font:inherit}
-.codex-grid-tools{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;max-width:1100px;margin:0 auto 8px}
-.codex-grid-tools input{flex:1;min-width:140px!important}
-.journal-character-links{max-width:850px;margin:10px auto;padding:10px;border:1px solid #826b4f;background:#28211b;display:flex;flex-direction:column;gap:5px}
-.journal-character-links button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;overflow-wrap:anywhere}
-.journal-character-links small{color:#c3ab84}
-.codex-empty-search{text-align:center;padding:12px}
-@media(max-width:650px){.journal-session-group{flex:none;max-width:100%;margin:0;gap:3px}.journal-session-notes{flex-direction:row;align-items:stretch}.journal-session-heading{min-width:120px}.journal-session-notes .journal-list-note{flex:none}.journal-note-tools select{max-width:44%}.journal-character-links{margin:6px 0;padding:6px}}

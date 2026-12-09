@@ -11,7 +11,7 @@ export function createCodex({el,btn,same,onChange}){
   const path=p=>ref(db(),'codexV1/'+p);
   const current=()=>same()&&owner===window.dndFirebase.uid;
   function reset(){
-    epoch++;for(const stop of stops)stop();stops=[];owner=null;people={};images={};privateImages={};ready={characters:false,images:false,privateImages:false};errors={};cache.clear();gridQuery='';knownOnly=false;
+    epoch++;for(const stop of stops)stop();stops=[];owner=null;people={};images={};privateImages={};ready={characters:false,images:false,privateImages:false};errors={};cache.clear();
   }
   function start(){
     if(!same())return;
@@ -50,34 +50,22 @@ export function createCodex({el,btn,same,onChange}){
     else if(id)getImageData(id,hidden).then(src=>{if(src&&img.isConnected)img.src=src;});
     return img;
   }
-  let gridQuery='',knownOnly=false;
   function renderGrid(area,open){
     const scroll=area.scrollTop;area.replaceChildren();
-    const tools=el('div',{class:'codex-grid-tools'});
-    const search=el('input',{type:'search',placeholder:'Имя, роль, местонахождение…','aria-label':'Поиск персонажей'});search.value=gridQuery;
-    const count=el('small',{'aria-live':'polite'}),known=btn('Только открытые',()=>{knownOnly=!knownOnly;known.setAttribute('aria-pressed',String(knownOnly));filter();},{'aria-pressed':String(knownOnly)});
-    tools.append(search,known,count);area.append(tools);
-    const grid=el('div',{class:'journal-character-grid'}),cards=[];
+    if(master()){
+      const tools=el('div',{class:'codex-grid-tools'});
+      tools.append(el('span',{},ready.characters?'Открыто персонажей: '+Object.keys(people).length+' / 100':errors.characters?'База персонажей ещё не настроена':'Загрузка персонажей…'));
+      area.append(tools);
+    }
+    const grid=el('div',{class:'journal-character-grid'});
     for(let n=1;n<=100;n++){
       const record=getCharacter(n),canOpen=!!record||master()&&ready.characters;
       const card=canOpen?btn('',()=>open(n),{class:'journal-character-card','data-slot':n,'aria-label':record?.name||'Редактировать слот '+n}):el('div',{class:'journal-character-card','data-slot':n});
       card.append(portrait(record?.portrait,{class:'journal-portrait',loading:n<=20?'eager':'lazy'}),el('div',{class:'journal-nameplate'},record?.name||''));
-      grid.append(card);cards.push({card,record,n});
+      grid.append(card);
     }
-    const empty=el('p',{class:'codex-empty-search'},'Персонажи не найдены.');
-    function filter(){
-      const q=gridQuery.trim().toLocaleLowerCase('ru');let visible=0;
-      for(const {card,record,n} of cards){
-        const matches=record?[record.name,record.role,record.location].join(' ').toLocaleLowerCase('ru').includes(q):master()&&String(n)===q;
-        const show=(!knownOnly||!!record)&&(!q||matches);card.hidden=!show;if(show)visible++;
-      }
-      count.textContent=errors.characters?'База недоступна':ready.characters?'Открыто: '+Object.keys(people).length+' / 100':'Загрузка…';
-      empty.hidden=visible!==0;
-    }
-    search.addEventListener('input',()=>{gridQuery=search.value;filter();});
-    area.append(grid,empty);filter();area.scrollTop=scroll;
+    area.append(grid);area.scrollTop=scroll;
   }
-
   function field(label,tag,value,limit){
     const box=el('label',{class:'codex-field'}),input=el(tag,{maxlength:limit});
     if(tag==='input')input.type='text';

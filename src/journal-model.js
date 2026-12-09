@@ -15,13 +15,6 @@
       const e={id:entry.id,type:entry.type,session:int(entry.session,1,9999,1),title:string(entry.title,140),body:entry.type==='note'?string(entry.body,MAX_BODY):'',tags:entry.type==='note'?string(entry.tags,200):'',pinned:entry.type==='note'&&entry.pinned===true,gameMinutes:int(entry.gameMinutes,0,1000000000,null),createdAt:int(entry.createdAt,0,Number.MAX_SAFE_INTEGER,0),updatedAt:int(entry.updatedAt,0,Number.MAX_SAFE_INTEGER,0)};
       doc.entries.push(e);doc.session=Math.max(doc.session,e.session);
     }
-    if(raw.sessionTitles&&typeof raw.sessionTitles==='object'){
-      const titles={};for(const [k,v] of Object.entries(raw.sessionTitles)){
-        const n=Number(k),title=string(v,100).trim();
-        if(Number.isInteger(n)&&n>=1&&n<=doc.session&&String(n)===k&&title)titles[k]=title;
-      }
-      if(Object.keys(titles).length)doc.sessionTitles=titles;
-    }
     return doc;
   }
   function encode(doc){const payload=JSON.stringify(clean(doc));if(payload.length>MAX_PAYLOAD)throw Error('Журнал достиг лимита хранения.');return payload;}
@@ -40,24 +33,6 @@
     const hh=Math.floor(minutes/60)%24,mm=minutes%60;
     return 'День '+(Math.floor(minutes/1440)+1)+' · '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
   }
-  function sessionTitle(doc,n){return doc.sessionTitles?.[n]||'Сессия '+n;}
-  function renameSession(doc,n,title){
-    if(!Number.isInteger(n)||n<1||n>doc.session||typeof title!=='string')return false;
-    const value=title.trim().slice(0,100);
-    if(value){doc.sessionTitles??={};doc.sessionTitles[n]=value;}
-    else if(doc.sessionTitles){delete doc.sessionTitles[n];if(!Object.keys(doc.sessionTitles).length)delete doc.sessionTitles;}
-    return true;
-  }
-  function moveNote(doc,id,n,now){
-    const e=doc.entries.find(e=>e.type==='note'&&e.id===id);
-    if(!e||!Number.isInteger(n)||n<1||n>doc.session)return false;
-    e.session=n;e.updatedAt=now;return true;
-  }
-  function linkedNotes(doc,slot){
-    if(!Number.isInteger(Number(slot))||Number(slot)<1||Number(slot)>100)return [];
-    const token='[[npc:'+Number(slot)+']]';
-    return doc.entries.filter(e=>e.type==='note'&&e.body.includes(token)).sort((a,b)=>a.session-b.session||a.createdAt-b.createdAt);
-  }
   function matches(entry,q,pinned=false){
     return (!pinned||entry.pinned)&&[entry.title,entry.body,entry.tags,'сессия '+entry.session].join(' ').toLocaleLowerCase('ru').includes(String(q||'').trim().toLocaleLowerCase('ru'));
   }
@@ -71,11 +46,11 @@
     const group=n=>{if(!groups.has(n))groups.set(n,{session:n,marker:null,notes:[]});return groups.get(n);};
     for(const e of doc.entries){
       if(e.type==='session')group(e.session).marker=e;
-      else if((!onlyPinned||e.pinned)&&(matches(e,query,onlyPinned)||sessionTitle(doc,e.session).toLocaleLowerCase('ru').includes(String(query||'').trim().toLocaleLowerCase('ru'))))group(e.session).notes.push(e);
+      else if(matches(e,query,onlyPinned))group(e.session).notes.push(e);
     }
-    if(!query&&!onlyPinned){group(doc.session);for(const n of Object.keys(doc.sessionTitles||{}))group(Number(n));}
+    if(!query&&!onlyPinned)group(doc.session);
     return [...groups.values()].filter(g=>g.notes.length||(!query&&!onlyPinned)).sort((a,b)=>a.session-b.session);
   }
-  const api={MAX_ENTRIES,MAX_BODY,MAX_PAYLOAD,empty,clean,encode,decode,add,formatTime,matches,insert,timeline,sessionTitle,renameSession,moveNote,linkedNotes};
+  const api={MAX_ENTRIES,MAX_BODY,MAX_PAYLOAD,empty,clean,encode,decode,add,formatTime,matches,insert,timeline};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.DndJournalModel=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
