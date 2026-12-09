@@ -173,7 +173,7 @@ function render(){
     const panel=el('div',{class:'journal-menu'});
     for(const [name,label,sub,symbol] of [['notes','Записи','Личные хроники приключений','✎'],['characters','Персонажи','Лица этого мира','◈']]){
       const b=btn('',()=>setScreen(name),{class:'journal-menu-card'});
-      b.append(el('img',{class:'journal-menu-emblem',src:'assets/ui/v64/'+name+'-detailed.svg',alt:'','aria-hidden':'true',draggable:'false'}),el('strong',{},label),el('small',{},sub));panel.append(b);
+      b.append(el('img',{class:'journal-menu-emblem',src:'assets/ui/v64/'+name+'-2d.webp',alt:'','aria-hidden':'true',draggable:'false'}),el('strong',{},label),el('small',{},sub));panel.append(b);
     }
     root.append(panel);
   }else if(screen==='characters'){
