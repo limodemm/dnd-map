@@ -250,3 +250,12 @@ body.dnd-sheet-open :is(#map,#celestial-clock,#celestial-clock-join,#party-route
   .sheet-spell-detail{padding:7px 8px}
 }
 @media(prefers-reduced-motion:reduce){.sheet-spell-chevron{transition:none}}
+
+/* V64.13: close button never inherits stretched dimensions. */
+#dnd-player-sheet .sheet-header>.sheet-close{display:grid;place-items:center;justify-self:end;align-self:center;box-sizing:border-box;width:34px;height:34px;min-width:34px;min-height:34px;max-width:34px;max-height:34px;aspect-ratio:1;padding:0;line-height:1;font-size:23px!important;}
+@media(max-width:650px),(max-height:500px){#dnd-player-sheet .sheet-header>.sheet-close{width:28px;height:28px;min-width:28px;min-height:28px;max-width:28px;max-height:28px;font-size:21px!important;}}
+
+/* Close glyph only: centre text within the existing square button. */
+#dnd-player-sheet .sheet-header>.sheet-close{position:relative;font-size:0!important;line-height:0;}
+#dnd-player-sheet .sheet-header>.sheet-close::after{content:"×";position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font:400 23px/1 Arial,sans-serif;transform:translateY(-1px);}
+@media(max-width:650px),(max-height:500px){#dnd-player-sheet .sheet-header>.sheet-close::after{font-size:21px;}}
