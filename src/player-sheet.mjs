@@ -9,6 +9,7 @@ const btn=(label,fn,attrs={})=>{const b=el('button',{type:'button',...attrs},lab
 const auth=()=>window.dndFirebase,ready=()=>Boolean(auth()?.ready&&auth()?.uid&&auth()?.auth?.currentUser?.uid===auth().uid);
 const gm=()=>ready()&&auth().isGameMaster===true;
 let icon=null,root=null,owner=null,target=null,tab='overview',profile=null,state=null,profileRev=0,stateRev=0,profiles={},stops=[],sessionStops=[],epoch=0,connected=false,busy=false,error='',profileLoaded=false,stateLoaded=false;
+let spellFilter='all',expandedSpell=null;
 const same=()=>ready()&&owner===auth().uid;
 const db=()=>auth().database;
 const path=(key,id)=>ref(db(),'characterSheetsV1/'+key+(id?'/'+id:''));
@@ -18,7 +19,7 @@ const fmt=n=>n===null||n===undefined?'—':Number(n.toFixed(2)).toLocaleString('
 const makeId=()=>crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const card=(title,value)=>{const n=el('div',{class:'sheet-stat'});n.append(el('small',{},title),el('strong',{},String(value)));return n;};
 const field=(label,value,type='text')=>{const l=el('label',{class:'sheet-field'}),i=el('input',{type,'aria-label':label});i.value=value??'';l.append(el('span',{},label),i);return {l,i};};
-function stopTarget(){for(const stop of sessionStops)stop();sessionStops=[];profile=null;state=null;profileRev=0;stateRev=0;profileLoaded=false;stateLoaded=false;busy=false;error='';}
+function stopTarget(){spellFilter='all';expandedSpell=null;for(const stop of sessionStops)stop();sessionStops=[];profile=null;state=null;profileRev=0;stateRev=0;profileLoaded=false;stateLoaded=false;busy=false;error='';}
 function reset(){stopRestSync();epoch++;stopTarget();for(const stop of stops)stop();stops=[];profiles={};connected=false;target=null;close(false);root?.remove();root=null;}
 function listen(){
   if(stops.length||!same())return;
@@ -228,23 +229,82 @@ function spells(area){
   side.append(pools);renderResources(side);
   // Rest recovery is triggered by the confirmed party rest, not by sheet buttons.
   if(!profile.spells.length){side.append(el('p',{},'Список заклинаний пока не импортирован.'));return;}
-  const list=el('div',{class:'sheet-spell-grid'});
-  for(const sp of profile.spells.slice().sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name,'ru'))){
-    const c=el('article',{class:'sheet-spell'});c.append(el('h3',{},sp.name),el('small',{},(sp.level?'Круг '+sp.level:'Заговор')+(sp.school?' · '+sp.school:'')+(sp.concentration?' · Концентрация':'')+(sp.ritual?' · Ритуал':'')));
-    for(const [label,v] of [['Накладывание',sp.casting],['Дистанция',sp.range],['Длительность',sp.duration],['Компоненты',sp.components]])if(v)c.append(el('p',{},label+': '+v));
-    if(sp.description)c.append(el('p',{class:'sheet-description'},sp.description));if(sp.source)c.append(el('small',{},sp.source));
-    const ps=M.eligiblePools(profile,sp);if(sp.level===0||sp.atWill)c.append(el('small',{},'Без расхода ячейки'));else if(ps.length){const actions=el('div',{class:'sheet-actions'});for(const p of ps)actions.append(btn('Ячейка '+p.level+' · '+(p.name||'обычная'),()=>void change(s=>M.slotChange(s,profile,p.id,1)),{...(!canEdit()||state.used[p.id]>=p.max?{disabled:''}:{})}));c.append(actions);}
-    if(sp.resourceIds?.length){
-      const actions=el('div',{class:'sheet-actions'});
-      for(const id of sp.resourceIds){
-        const r=profile.resources.find(x=>x.id===id);if(!r)continue;
-        actions.append(btn('Без ячейки · '+(r.max-state.resourceUsed[id])+'/'+r.max,()=>void change(s=>M.resourceChange(s,profile,id,1)),{title:r.name,...(!canEdit()||state.resourceUsed[id]>=r.max?{disabled:''}:{})}));
-      }
-      c.append(actions);
+  const catalog=el('section',{class:'sheet-spell-catalog','aria-label':'Список заклинаний'});
+  const header=el('div',{class:'sheet-spell-catalog-header'});
+  const count=el('small',{'aria-live':'polite'});
+  header.append(el('h3',{},'Заклинания'),count);
+  const filters=el('div',{class:'sheet-spell-filters',role:'group','aria-label':'Фильтр по кругу'});
+  const sorted=profile.spells.slice().sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name,'ru'));
+  const levels=[...new Set(sorted.map(sp=>sp.level))];
+  if(spellFilter!=='all'&&!levels.includes(spellFilter))spellFilter='all';
+  const filterButtons=[];
+  const list=el('div',{class:'sheet-spell-list'});
+  function selectFilter(value){
+    spellFilter=value;
+    for(const [v,b] of filterButtons)b.setAttribute('aria-pressed',String(v===value));
+    for(const group of list.children)group.hidden=value!=='all'&&Number(group.dataset.level)!==value;
+    count.textContent=(value==='all'?sorted.length:sorted.filter(sp=>sp.level===value).length)+' из '+sorted.length;
+  }
+  for(const [value,label] of [['all','Все'],...levels.map(l=>[l,l===0?'Заговоры':l+' круг'])]){
+    const b=btn(label,()=>selectFilter(value),{'aria-pressed':String(spellFilter===value)});
+    filters.append(b);filterButtons.push([value,b]);
+  }
+  catalog.append(header,filters,list);area.append(catalog);
+  const entries=[];
+  function expand(id){
+    expandedSpell=expandedSpell===id?null:id;
+    for(const entry of entries){
+      const open=entry.id===expandedSpell;
+      entry.detail.hidden=!open;entry.toggle.setAttribute('aria-expanded',String(open));entry.article.classList.toggle('is-open',open);
     }
-    list.append(c);
-  }area.append(list);
+  }
+  for(const level of levels){
+    const group=el('section',{class:'sheet-spell-group','data-level':level});
+    const groupSpells=sorted.filter(sp=>sp.level===level);
+    group.append(el('h3',{class:'sheet-spell-level'},(level===0?'Заговоры':level+' круг')+' · '+groupSpells.length));
+    for(const sp of groupSpells){
+      const article=el('article',{class:'sheet-spell-row'}),line=el('div',{class:'sheet-spell-line'});
+      const detailId='sheet-spell-detail-'+sp.id,open=expandedSpell===sp.id;
+      const toggle=btn('',()=>expand(sp.id),{class:'sheet-spell-toggle','aria-expanded':String(open),'aria-controls':detailId});
+      const name=el('span',{class:'sheet-spell-name'},sp.name);
+      const meta=el('small',{class:'sheet-spell-meta'},(sp.level?'Круг '+sp.level:'Заговор')+' · '+(sp.school||'Школа не указана'));
+      const text=el('span',{class:'sheet-spell-text'});text.append(name,meta);
+      toggle.append(text,el('span',{class:'sheet-spell-chevron','aria-hidden':'true'},'⌄'));
+      line.append(toggle);
+      const actions=el('div',{class:'sheet-spell-cast',role:'group','aria-label':'Применить: '+sp.name});
+      const ps=M.eligiblePools(profile,sp).slice().sort((a,b)=>a.level-b.level||a.id.localeCompare(b.id));
+      if(sp.level===0||sp.atWill)actions.append(el('small',{class:'sheet-spell-free'},'Без ячейки'));
+      else for(const pool of ps){
+        const available=pool.max-state.used[pool.id];
+        const description='Потратить ячейку '+pool.level+' круга'+(pool.name?' · '+pool.name:'')+' ('+available+' / '+pool.max+')';
+        actions.append(btn(String(pool.level),()=>void change(s=>M.slotChange(s,profile,pool.id,1)),{class:'sheet-spell-cast-btn',title:description,'aria-label':description,...(!canEdit()||available<=0?{disabled:''}:{})}));
+      }
+      for(const id of sp.resourceIds||[]){
+        const r=profile.resources.find(x=>x.id===id);if(!r)continue;
+        const available=r.max-state.resourceUsed[id];
+        const description='Без ячейки · '+r.name+' ('+available+'/'+r.max+')';
+        actions.append(btn('✦ '+available,()=>void change(s=>M.resourceChange(s,profile,id,1)),{class:'sheet-spell-cast-btn',title:description,'aria-label':description,...(!canEdit()||available<=0?{disabled:''}:{})}));
+      }
+      if(actions.childElementCount)line.append(actions);
+      const detail=el('div',{id:detailId,class:'sheet-spell-detail'});
+      detail.hidden=!open;article.classList.toggle('is-open',open);
+      const tags=[sp.concentration?'Концентрация':'',sp.ritual?'Ритуал':''].filter(Boolean);
+      if(tags.length)detail.append(el('small',{class:'sheet-spell-tags'},tags.join(' · ')));
+      const facts=el('div',{class:'sheet-spell-facts'});
+      for(const [label,v] of [['Накладывание',sp.casting],['Дистанция',sp.range],['Длительность',sp.duration],['Компоненты',sp.components]])if(v){
+        const fact=el('div');fact.append(el('small',{},label),el('span',{},v));facts.append(fact);
+      }
+      if(facts.childElementCount)detail.append(facts);
+      if(sp.description)detail.append(el('p',{class:'sheet-description'},sp.description));
+      if(sp.source)detail.append(el('small',{},sp.source));
+      if(!detail.childElementCount)detail.append(el('small',{},'Дополнительные сведения не внесены в лист.'));
+      article.append(line,detail);group.append(article);entries.push({id:sp.id,article,toggle,detail});
+    }
+    list.append(group);
+  }
+  selectFilter(spellFilter);
 }
+
 function inventory(area){
   area.classList.add('sheet-inventory-page');
   if(!state){area.append(el('p',{},'Загрузка состояния…'));return;}

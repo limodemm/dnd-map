@@ -200,3 +200,53 @@ body.dnd-sheet-open :is(#map,#celestial-clock,#celestial-clock-join,#party-route
   .sheet-overview .sheet-overview-checks{grid-template-columns:1fr}
   .sheet-overview .sheet-check-grid.sheet-saves{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* V64.12: a compact, accessible spell index; details expand only on demand. */
+#dnd-player-sheet .sheet-spell-catalog{display:flex;flex-direction:column;gap:7px;min-width:0;align-self:start;width:100%}
+.sheet-spell-catalog-header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.sheet-spell-catalog-header h3{font-size:21px;color:#dfc59c}
+.sheet-spell-catalog-header small{color:#b9a489;font-variant-numeric:tabular-nums}
+.sheet-spell-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px}
+#dnd-player-sheet .sheet-spell-filters button{min-height:30px;font-size:14px;padding:3px 4px;white-space:nowrap}
+.sheet-spell-list{display:flex;flex-direction:column;gap:8px;min-width:0}
+.sheet-spell-group{display:flex;flex-direction:column;border:1px solid #806647;background:#272119;min-width:0}
+#dnd-player-sheet :is(.sheet-spell-group,.sheet-spell-detail)[hidden]{display:none!important}
+#dnd-player-sheet .sheet-spell-level{font-size:15px;line-height:1.2;color:#dec49a;background:#3c3023;padding:4px 8px;border-bottom:1px solid #806647}
+.sheet-spell-row{min-width:0;border-bottom:1px solid #80664755}
+.sheet-spell-row:last-child{border-bottom:0}
+.sheet-spell-line{display:flex;align-items:center;gap:5px;padding:2px 6px;min-width:0}
+#dnd-player-sheet .sheet-spell-toggle{flex:1;display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;min-height:34px;padding:3px 2px;text-align:left;background:none;border:0;border-image:none;box-shadow:none;color:#dfc59c}
+.sheet-spell-text{display:flex;align-items:baseline;gap:8px;flex:1;min-width:0}
+.sheet-spell-name{font:700 16px/1.2 "Cormorant Garamond",Georgia,serif;overflow-wrap:anywhere;flex:1}
+.sheet-spell-meta{font:12px/1.15 "Alegreya",Georgia,serif;color:#b9a489;overflow-wrap:anywhere;flex:0 1 43%;text-align:left}
+.sheet-spell-chevron{font-size:17px;line-height:1;color:#b59a72;flex:none;width:15px;text-align:center;transition:transform .12s}
+.sheet-spell-toggle[aria-expanded=true] .sheet-spell-chevron{transform:rotate(180deg)}
+.sheet-spell-cast{display:flex;justify-content:flex-end;align-items:center;gap:3px;flex-wrap:wrap;flex:0 0 auto;max-width:48%}
+#dnd-player-sheet .sheet-spell-cast-btn{width:30px;min-width:30px;height:28px;min-height:28px;padding:2px;border-width:3px;border-image-width:3px;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}
+.sheet-spell-free{font-size:11px;color:#a89a83;white-space:nowrap}
+.sheet-spell-row.is-open>.sheet-spell-line{background:#443424}
+.sheet-spell-detail{display:flex;flex-direction:column;gap:7px;padding:10px 12px;color:#392c20;background:linear-gradient(#e2d3b3ec,#c9b18aec),url('background.jpg') center/400px auto;border-top:1px solid #806647}
+.sheet-spell-detail .sheet-description{line-height:1.5}
+.sheet-spell-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;padding-bottom:5px;border-bottom:1px solid #96734b66}
+.sheet-spell-facts>div{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.sheet-spell-facts small,.sheet-spell-tags{font-weight:bold;color:#715238}
+@media(min-width:1000px) and (hover:hover) and (pointer:fine){
+  #dnd-player-sheet .sheet-spell-catalog{gap:7px}
+  .sheet-spell-line{min-height:36px}
+  .sheet-spell-cast{min-width:100px}
+  #dnd-player-sheet .sheet-battle-side{gap:6px}
+  #dnd-player-sheet .sheet-battle-side .sheet-weapon{padding:6px;gap:2px}
+  #dnd-player-sheet .sheet-battle-side .sheet-weapon-heading h3{font-size:18px}
+  #dnd-player-sheet .sheet-battle-side .sheet-pool{padding:5px;gap:3px}
+}
+@media(max-width:650px){
+  .sheet-spell-text{flex-direction:column;align-items:flex-start;gap:1px}
+  .sheet-spell-meta{flex:auto;font-size:11px}
+  .sheet-spell-name{font-size:15px}
+  #dnd-player-sheet .sheet-spell-toggle{min-height:36px}
+  #dnd-player-sheet .sheet-spell-cast-btn{width:28px;min-width:28px;height:28px;min-height:28px}
+  .sheet-spell-filters{grid-template-columns:repeat(auto-fit,minmax(62px,1fr))}
+  #dnd-player-sheet .sheet-spell-filters button{font-size:12px;min-height:28px}
+  .sheet-spell-detail{padding:7px 8px}
+}
+@media(prefers-reduced-motion:reduce){.sheet-spell-chevron{transition:none}}
