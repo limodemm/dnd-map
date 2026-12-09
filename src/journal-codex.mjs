@@ -51,7 +51,9 @@ export function createCodex({el,btn,same,onChange}){
     const img=el('img',{src:UNKNOWN,alt:'',width:384,height:512,loading:'lazy',decoding:'async',draggable:'false',...attrs});
     if(APPROVED[id])img.src=APPROVED[id].src;
     else if(id)getImageData(id,hidden).then(src=>{if(src&&img.isConnected)img.src=src;});
-    return img;
+    const frame=el('span',{class:'journal-portrait-frame'});
+    frame.append(img);
+    return frame;
   }
   let gridQuery='',knownOnly=false;
   function renderGrid(area,open){
@@ -64,7 +66,7 @@ export function createCodex({el,btn,same,onChange}){
     for(let n=1;n<=100;n++){
       const published=getCharacter(n),draft=master()?drafts[String(n)]:null,record=published||draft,canOpen=!!published||master()&&ready.characters&&ready.drafts;
       const card=canOpen?btn('',()=>open(n),{class:'journal-character-card','data-slot':n,'aria-label':record?.name||'Редактировать слот '+n}):el('div',{class:'journal-character-card','data-slot':n});
-      card.append(portrait(record?.portrait,{class:'journal-portrait',loading:n<=20?'eager':'lazy'}),el('div',{class:'journal-nameplate'},published?published.name:draft?'Черновик: '+(draft.name||'№'+n):''));
+      card.append(portrait(record?.portrait,{class:'journal-portrait',loading:n<=20?'eager':'lazy'},!published&&!!draft&&!images[draft.portrait]),el('div',{class:'journal-nameplate'},published?published.name:draft?'Черновик: '+(draft.name||'№'+n):''));
       grid.append(card);cards.push({card,record,published,n});
     }
     const empty=el('p',{class:'codex-empty-search'},'Персонажи не найдены.');

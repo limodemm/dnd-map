@@ -250,7 +250,7 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   display:block;width:100%;padding:0 0 5px;border:0;background:#292119;
   box-shadow:0 2px 4px #0007;min-height:0;
 }
-#dnd-journal button.journal-character-card:hover{outline:1px solid #a68a62;}
+
 #dnd-journal .journal-nameplate{font:700 clamp(11px,1.3vw,19px)/1.1 var(--journal-display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d9bf92;}
 .codex-top-tools,.codex-grid-tools{display:flex;justify-content:flex-end;align-items:center;gap:6px;flex:none;color:#bba384;font-size:12px;}
 .codex-grid-tools{margin-bottom:5px;}
@@ -303,3 +303,47 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 .journal-character-links small{color:#c3ab84}
 .codex-empty-search{text-align:center;padding:12px}
 @media(max-width:650px){.journal-session-group{flex:none;max-width:100%;margin:0;gap:3px}.journal-session-notes{flex-direction:row;align-items:stretch}.journal-session-heading{min-width:120px}.journal-session-notes .journal-list-note{flex:none}.journal-note-tools select{max-width:44%}.journal-character-links{margin:6px 0;padding:6px}}
+
+/* V64.13.6: reuse the original ornate unknown portrait rim for every NPC.
+   The original art fills the frame; a portrait is visible only in its opening. */
+#dnd-journal .journal-portrait-frame{
+  display:block;position:relative;width:100%;aspect-ratio:3/4;overflow:hidden;
+  margin:0 0 3px;background:#211e1a url('assets/ui/v63-2/unknown.webp') center/100% 100% no-repeat;
+}
+#dnd-journal .journal-portrait-frame>.journal-portrait{
+  display:block;width:100%;height:100%;margin:0;object-fit:cover;
+  clip-path:polygon(4.5% 9%,10% 4%,46% 4%,50% 6.5%,54% 4%,90% 4%,95.5% 9%,95.5% 91%,90% 96%,54% 96%,50% 93.5%,46% 96%,10% 96%,4.5% 91%);
+}
+#dnd-journal .journal-character-grid .journal-character-card{
+  display:block;width:100%;padding:0 0 5px;border:0;border-image:none;border-radius:0;
+  background:#292119;box-shadow:0 2px 4px #0007;min-height:0;
+}
+#dnd-journal .journal-character-grid button.journal-character-card{
+  -webkit-tap-highlight-color:transparent;
+}
+#dnd-journal .journal-character-grid button.journal-character-card:is(:hover,:active,:focus-visible){
+  outline:none;outline-offset:0;background:#292119;box-shadow:0 2px 4px #0007;
+}
+#dnd-journal .journal-character-grid .journal-nameplate{
+  transition:background .15s ease,color .15s ease,box-shadow .15s ease,text-shadow .15s ease;
+}
+@media (hover:hover) and (pointer:fine){
+  #dnd-journal .journal-character-grid button.journal-character-card:hover .journal-nameplate{
+    color:#fff0c8;background:linear-gradient(100deg,#4b321b,#896238,#4b321b);
+    box-shadow:inset 0 0 6px #f4c57875,0 0 4px #d2a35a88;
+    text-shadow:0 0 5px #f2c575,0 1px 2px #1c1007;
+  }
+}
+#dnd-journal .journal-character-grid button.journal-character-card:focus-visible .journal-nameplate{
+  color:#fff0c8;background:linear-gradient(100deg,#4b321b,#896238,#4b321b);
+  box-shadow:inset 0 0 0 1px #e6c07b,inset 0 0 6px #e6c07b75;
+  text-shadow:0 1px 2px #1c1007;
+}
+#dnd-journal .journal-character-grid button.journal-character-card:active .journal-nameplate{
+  color:#fff8df;background:linear-gradient(100deg,#674522,#b18548,#674522);
+  box-shadow:inset 0 1px 5px #211209aa,inset 0 0 0 1px #f1c47e,0 0 5px #e7ae5999;
+  text-shadow:0 1px 2px #38200e;
+}
+@media (prefers-reduced-motion:reduce){
+  #dnd-journal .journal-character-grid .journal-nameplate{transition:none;}
+}
