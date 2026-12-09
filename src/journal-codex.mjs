@@ -1,17 +1,17 @@
 /* V63.3: independent codex and image library. Never reads private nodes for players. */
 import { ref, get, set, update, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import {slotId,mediaId,validImage,publicCharacter,draftCharacter,imageMeta,readCharacters,readImages} from './codex-model.mjs?v=63.3';
+import {slotId,mediaId,validImage,publicCharacter,draftCharacter,imageMeta,readCharacters,readImages,readDrafts,characterTransaction} from './codex-model.mjs?v=64.13.5';
 import { PORTRAITS } from './portrait-catalog.mjs?v=64.13.4';
 const APPROVED=Object.fromEntries(PORTRAITS.map(p=>[p.id,p]));
 const UNKNOWN='assets/ui/v63-2/unknown.webp';
 export function createCodex({el,btn,same,onChange}){
-  let owner=null,epoch=0,stops=[],people={},images={},privateImages={},ready={characters:false,images:false,privateImages:false},errors={},cache=new Map();
+  let owner=null,epoch=0,stops=[],people={},drafts={},images={},privateImages={},ready={characters:false,drafts:false,images:false,privateImages:false},errors={},cache=new Map();
   const master=()=>same()&&window.dndFirebase.isGameMaster===true;
   const db=()=>window.dndFirebase.database;
   const path=p=>ref(db(),'codexV1/'+p);
   const current=()=>same()&&owner===window.dndFirebase.uid;
   function reset(){
-    epoch++;for(const stop of stops)stop();stops=[];owner=null;people={};images={};privateImages={};ready={characters:false,images:false,privateImages:false};errors={};cache.clear();gridQuery='';knownOnly=false;
+    epoch++;for(const stop of stops)stop();stops=[];owner=null;people={};drafts={};images={};privateImages={};ready={characters:false,drafts:false,images:false,privateImages:false};errors={};cache.clear();gridQuery='';knownOnly=false;
   }
   function start(){
     if(!same())return;
@@ -26,7 +26,10 @@ export function createCodex({el,btn,same,onChange}){
     }
     watch('publicCharacters','characters',readCharacters,v=>people=v);
     watch('publicImageIndex','images',readImages,v=>images=v);
-    if(master())watch('privateImageIndex','privateImages',readImages,v=>privateImages=v);
+    if(master()){
+      watch('privateCharacters','drafts',readDrafts,v=>drafts=v);
+      watch('privateImageIndex','privateImages',readImages,v=>privateImages=v);
+    }
   }
   const getCharacter=slot=>people[slotId(slot)]||null;
   const getImage=id=>images[mediaId(id)]||null;
@@ -59,19 +62,19 @@ export function createCodex({el,btn,same,onChange}){
     tools.append(search,known,count);area.append(tools);
     const grid=el('div',{class:'journal-character-grid'}),cards=[];
     for(let n=1;n<=100;n++){
-      const record=getCharacter(n),canOpen=!!record||master()&&ready.characters;
+      const published=getCharacter(n),draft=master()?drafts[String(n)]:null,record=published||draft,canOpen=!!published||master()&&ready.characters&&ready.drafts;
       const card=canOpen?btn('',()=>open(n),{class:'journal-character-card','data-slot':n,'aria-label':record?.name||'Редактировать слот '+n}):el('div',{class:'journal-character-card','data-slot':n});
-      card.append(portrait(record?.portrait,{class:'journal-portrait',loading:n<=20?'eager':'lazy'}),el('div',{class:'journal-nameplate'},record?.name||''));
-      grid.append(card);cards.push({card,record,n});
+      card.append(portrait(record?.portrait,{class:'journal-portrait',loading:n<=20?'eager':'lazy'}),el('div',{class:'journal-nameplate'},published?published.name:draft?'Черновик: '+(draft.name||'№'+n):''));
+      grid.append(card);cards.push({card,record,published,n});
     }
     const empty=el('p',{class:'codex-empty-search'},'Персонажи не найдены.');
     function filter(){
       const q=gridQuery.trim().toLocaleLowerCase('ru');let visible=0;
-      for(const {card,record,n} of cards){
+      for(const {card,record,published,n} of cards){
         const matches=record?[record.name,record.role,record.location].join(' ').toLocaleLowerCase('ru').includes(q):master()&&String(n)===q;
-        const show=(!knownOnly||!!record)&&(!q||matches);card.hidden=!show;if(show)visible++;
+        const show=(!knownOnly||!!published)&&(!q||matches);card.hidden=!show;if(show)visible++;
       }
-      count.textContent=errors.characters?'База недоступна':ready.characters?'Открыто: '+Object.keys(people).length+' / 100':'Загрузка…';
+      count.textContent=errors.characters||master()&&errors.drafts?'База недоступна':ready.characters&&(!master()||ready.drafts)?'Открыто: '+Object.keys(people).length+' / 100'+(master()?' · Черновики: '+Object.keys(drafts).filter(id=>!people[id]).length:''):'Загрузка…';
       empty.hidden=visible!==0;
     }
     search.addEventListener('input',()=>{gridQuery=search.value;filter();});
@@ -97,12 +100,12 @@ export function createCodex({el,btn,same,onChange}){
       return;
     }
     right.append(el('p',{},'Загрузка карточки…'));
-    get(path('privateCharacters/'+key)).then(snapshot=>{
+    Promise.all([get(path('privateCharacters/'+key)),get(path('publicCharacters/'+key))]).then(([snapshot,publicSnapshot])=>{
       if(session!==epoch||!current()||!master()||!right.isConnected)return;
-      const raw=snapshot.val(),draft=draftCharacter(raw||visible),draftRevision=raw?.revision||0;
-      let expectedDraft=draftRevision,expectedPublic=visible?.revision||0,busy=false;
+      const raw=snapshot.val(),published=publicSnapshot.val(),draft=draftCharacter(raw||published),draftRevision=raw?.revision||0;
+      let expectedDraft=draftRevision,expectedPublic=published?.revision||0,busy=false;
       right.replaceChildren();
-      right.append(el('h3',{},'Карточка '+key),el('p',{class:'codex-publish-status'},visible?'Открыт игрокам':'Не открыт игрокам'));
+      right.append(el('h3',{},'Карточка '+key),el('p',{class:'codex-publish-status'},published?'Открыт игрокам':'Не открыт игрокам'));
       const fields={name:field('Имя','input',draft.name,100),role:field('Род занятий / роль','input',draft.role,120),location:field('Местонахождение','input',draft.location,160),description:field('Сведения для игроков','textarea',draft.description,8000),secret:field('Только мастер · скрытые сведения','textarea',draft.secret,12000)};
       for(const f of Object.values(fields))right.append(f.box);
       const portraitLabel=el('label',{class:'codex-field'}),select=el('select',{'aria-label':'Портрет'});
@@ -117,13 +120,16 @@ export function createCodex({el,btn,same,onChange}){
       const inputs=[...Object.values(fields).map(f=>f.input),select];
       const data=()=>draftCharacter({name:fields.name.input.value,role:fields.role.input.value,location:fields.location.input.value,description:fields.description.input.value,secret:fields.secret.input.value,portrait:select.value});
       function lock(value){busy=value;for(const x of [...inputs,...actions.querySelectorAll('button')])x.disabled=value;}
+      const canWrite=()=>session===epoch&&current()&&master();
+      function commit(node,expected,next){
+        const target=path(node+'/'+key);
+        return characterTransaction({subscribe:(ok,fail)=>onValue(target,ok,fail),transact:fn=>runTransaction(target,fn,{applyLocally:false}),expected,canWrite,next});
+      }
       async function saveDraft(v){
-        const result=await runTransaction(path('privateCharacters/'+key),old=>{
-          if(session!==epoch||!current()||!master()||(old?.revision||0)!==expectedDraft)return;
-          return {...v,revision:expectedDraft+1};
-        },{applyLocally:false});
-        if(!result.committed)throw Error('Карточка уже изменена на другом устройстве. Открой её заново.');
-        expectedDraft++;
+        const result=await commit('privateCharacters',expectedDraft,()=>({...v,revision:expectedDraft+1}));
+        if(!result.committed)throw Error('Версия черновика изменилась. Скопируй несохранённый текст и открой карточку заново.');
+        expectedDraft=result.snapshot.val().revision;
+        if(canWrite()){drafts[key]=publicCharacter(result.snapshot.val());onChange();}
       }
       async function action(kind){
         if(busy||!current()||!master())return;
@@ -135,26 +141,20 @@ export function createCodex({el,btn,same,onChange}){
         lock(true);message.textContent='Сохранение…';
         try{
           if(kind==='hide'){
-            const result=await runTransaction(path('publicCharacters/'+key),old=>{
-              if(session!==epoch||!current()||!master()||(old?.revision||0)!==expectedPublic)return;
-              return null;
-            },{applyLocally:false});
+            const result=await commit('publicCharacters',expectedPublic,()=>null);
             if(!result.committed)throw Error('Карточка изменилась. Открой её заново.');
-            expectedPublic=0;message.textContent='Карточка скрыта.';right.querySelector('.codex-publish-status').textContent='Не открыт игрокам';
+            expectedPublic=0;if(canWrite()){delete people[key];onChange();}message.textContent='Карточка скрыта.';right.querySelector('.codex-publish-status').textContent='Не открыт игрокам';
           }else{
             await saveDraft(v);
             if(session!==epoch||!current())return;
             if(kind==='publish'){
               if(v.portrait&&!APPROVED[v.portrait]&&!images[v.portrait])await publishImage(v.portrait);
               if(session!==epoch||!current())return;
-              const result=await runTransaction(path('publicCharacters/'+key),old=>{
-                if(session!==epoch||!current()||!master()||(old?.revision||0)!==expectedPublic)return;
-                return {...publicCharacter(v),revision:expectedPublic+1};
-              },{applyLocally:false});
+              const result=await commit('publicCharacters',expectedPublic,()=>({...publicCharacter(v),revision:expectedPublic+1}));
               if(!result.committed)throw Error('Черновик сохранён, но открытая карточка уже изменилась. Открой её заново.');
-              expectedPublic++;right.querySelector('.codex-publish-status').textContent='Открыт игрокам';
+              expectedPublic=result.snapshot.val().revision;if(canWrite()){people[key]=publicCharacter(result.snapshot.val());onChange();}right.querySelector('.codex-publish-status').textContent='Открыт игрокам';
             }
-            message.textContent=kind==='publish'?'Карточка открыта игрокам.':'Черновик сохранён только для мастера.';
+            message.textContent=kind==='publish'?'Карточка открыта игрокам. Публикация подтверждена сервером.':'Черновик сохранён только для мастера.';
           }
         }catch(e){if(session===epoch)message.textContent=e.message||'Не удалось сохранить карточку.';}
         finally{if(session===epoch)lock(false);}

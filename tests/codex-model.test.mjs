@@ -10,3 +10,26 @@ assert.equal(imageMeta({name:'x',width:1201,height:10}),null);
 assert.deepEqual(Object.keys(readImages({a:{name:'x',width:50,height:50},'x/y':{name:'y',width:10,height:10}})),['a']);
 assert.deepEqual(parseReference('[[npc:100]]'),{type:'npc',id:'100'});assert.equal(parseReference('[[npc:101]]'),null);
 assert.deepEqual(parseReference('[[image:a-1]]'),{type:'image',id:'a-1'});assert.equal(parseReference('[[image:a/b]]'),null);
+
+import {characterTransaction,readDrafts} from '../src/codex-model.mjs';
+import {test} from 'node:test';
+test('draft list is distinct and contains no master secret',()=>{
+  const drafts=readDrafts({'1':{name:'Draft',secret:'hidden',revision:2},'2':{name:'',revision:1},'101':{name:'invalid',revision:1}});
+  assert.deepEqual(Object.keys(drafts),['1','2']);
+  assert.equal(Object.hasOwn(drafts['1'],'secret'),false);
+});
+test('transaction holds subscription until completion and rejects real conflicts',async()=>{
+  let server={name:'NPC',revision:3},cached=null,active=false;
+  const subscribe=ok=>{active=true;cached=server;queueMicrotask(ok);return ()=>{active=false;cached=null;};};
+  const transact=async fn=>{assert.equal(active,true);const next=fn(cached);if(next===undefined)return {committed:false};server=next;return {committed:true,snapshot:{val:()=>server}};};
+  const run=expected=>characterTransaction({subscribe,transact,expected,canWrite:()=>true,next:()=>({name:'Edited',revision:expected+1})});
+  assert.equal((await run(3)).committed,true);assert.equal(server.revision,4);assert.equal(active,false);
+  assert.equal((await run(3)).committed,false);assert.equal(server.revision,4);assert.equal(active,false);
+  const closed=await characterTransaction({subscribe,transact,expected:4,canWrite:()=>false,next:()=>null});
+  assert.equal(closed.committed,false);assert.equal(server.revision,4);assert.equal(active,false);
+});
+test('transaction does not skip revision check on server retry',async()=>{
+  let stopped=false;
+  const r=await characterTransaction({subscribe:ok=>{queueMicrotask(ok);return()=>{stopped=true;}},expected:1,canWrite:()=>true,next:()=>({revision:2}),transact:async fn=>{assert.deepEqual(fn({revision:1}),{revision:2});assert.equal(fn({revision:2}),undefined);return {committed:false};}});
+  assert.equal(r.committed,false);assert.equal(stopped,true);
+});

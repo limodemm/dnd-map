@@ -32,3 +32,26 @@ export function parseReference(token){
   const img=token.match(/^\[\[image:([A-Za-z0-9_-]{1,80})\]\]$/);
   return img&&mediaId(img[1])?{type:'image',id:img[1]}:null;
 }
+
+/* Keep an active value listener during the transaction: get() alone may not
+   retain the data in the RTDB transaction cache. Never bypass revision checks. */
+export async function characterTransaction({subscribe,transact,expected,canWrite,next}){
+  let stop=()=>{};
+  try{
+    await new Promise((resolve,reject)=>{stop=subscribe(resolve,reject);});
+    if(!canWrite())return {committed:false};
+    return await transact(old=>{
+      if(!canWrite()||(old?.revision||0)!==expected)return;
+      return next(old);
+    });
+  }finally{stop();}
+}
+export function readDrafts(raw){
+  const out={};
+  if(raw&&typeof raw==='object')for(const [id,v] of Object.entries(raw)){
+    if(slotId(id)!==id)continue;
+    const record=publicCharacter(v);
+    if(record.revision)out[id]=record;
+  }
+  return out;
+}

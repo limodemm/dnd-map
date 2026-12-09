@@ -1,7 +1,7 @@
 /* V63: private journal. Uses the existing Firebase app; never touches map data. */
 import { ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import { createCodex } from './journal-codex.mjs?v=64.13.4';
-import { parseReference } from './codex-model.mjs?v=63.3';
+import { createCodex } from './journal-codex.mjs?v=64.13.5';
+import { parseReference } from './codex-model.mjs?v=64.13.5';
 const M=window.DndJournalModel, wrapper=document.getElementById('map-wrapper');
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
 const btn=(label,action,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',action);return b;};
@@ -18,7 +18,10 @@ const codex=createCodex({el,btn,same,onChange:()=>{
   if(screen==='characters'&&characterSlot===null&&codexArea)codex.renderGrid(codexArea,openCharacter);
   if(screen==='notes'&&codexPicker)codex.refreshPicker(codexPicker);
   if(screen==='notes'&&preview)renderDetail();
-  if(screen==='characters'&&characterSlot!==null&&codexArea)renderCharacterLinks();
+  if(screen==='characters'&&characterSlot!==null&&codexArea){
+    if(window.dndFirebase?.isGameMaster!==true)codex.renderCharacter(codexArea,characterSlot,()=>{characterSlot=null;render();});
+    renderCharacterLinks();
+  }
   if(screen==='gallery'&&codexArea)codex.renderGallery(codexArea,galleryInsert);
 }});
 const gameTime=()=>{try{const h=window.partyPlaybackState&&window.getPartyGameTimeHours?.();return Number.isFinite(h)&&h>=0?Math.floor(h*60):null;}catch(e){return null;}};
