@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Два путешественника на бронзовом медальоне">
+<defs>
+<linearGradient id="bronze" x1="0" y1="0" x2=".95" y2="1"><stop stop-color="#f0d7a4"/><stop offset=".18" stop-color="#b99b6d"/><stop offset=".39" stop-color="#725237"/><stop offset=".57" stop-color="#d0af79"/><stop offset=".78" stop-color="#806044"/><stop offset="1" stop-color="#39291e"/></linearGradient>
+<linearGradient id="dark" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5a4833"/><stop offset=".5" stop-color="#30251c"/><stop offset="1" stop-color="#1b1511"/></linearGradient>
+<linearGradient id="face" x1="0" y1="0" x2="1" y2=".8"><stop stop-color="#e4c594"/><stop offset=".42" stop-color="#ba9366"/><stop offset="1" stop-color="#6d4e36"/></linearGradient>
+<linearGradient id="steel" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#d4c3a0"/><stop offset=".32" stop-color="#847f6d"/><stop offset=".55" stop-color="#b8aa87"/><stop offset="1" stop-color="#514b3d"/></linearGradient>
+<radialGradient id="well"><stop stop-color="#554334"/><stop offset=".7" stop-color="#30251d"/><stop offset="1" stop-color="#1a1511"/></radialGradient>
+<pattern id="engrave" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M-1 5L5-1M3 7L7 3" stroke="#d6b98a" stroke-width=".45" opacity=".19"/></pattern>
+</defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+<!-- The original octagonal medallion and paired portraits, now engraved. -->
+<path d="M120 10L192 35 218 91 222 147 191 200 120 230 49 200 18 147 22 91 48 35Z" fill="#17120f" stroke="#130e0b" stroke-width="8"/>
+<path d="M120 10L192 35 218 91 222 147 191 200 120 230 49 200 18 147 22 91 48 35Z" fill="url(#bronze)" stroke="#4b3524" stroke-width="2.5"/>
+<path d="M120 19L185 42 209 94 213 144 184 193 120 221 56 193 27 144 31 94 55 42Z" fill="url(#dark)" stroke="#dfbf89" stroke-width="1.8"/>
+<path d="M120 30L177 49 199 98 202 141 176 185 120 209 64 185 38 141 41 98 63 49Z" fill="url(#well)" stroke="#896a47" stroke-width="2.2"/>
+<path d="M120 30L177 49 199 98 202 141 176 185 120 209 64 185 38 141 41 98 63 49Z" fill="url(#engrave)" opacity=".6"/>
+<!-- Inlaid edge ornament and rivets. -->
+<g fill="none" stroke="#c7a674" stroke-width="1.4">
+<path d="M65 36Q82 29 99 24M141 24Q158 29 175 36M39 65L28 91M201 65L212 91M27 156L42 183M213 156L198 183M68 203L99 216M141 216L172 203"/>
+<path d="M71 39l7 3 6-7 7 3 6-7M143 31l6 7 7-3 6 7 7-3M40 77l5 8-7 7 5 8M200 77l-5 8 7 7-5 8M56 185l9-1 1 9 10-1 1 8M184 185l-9-1-1 9-10-1-1 8"/>
+</g>
+<g fill="url(#bronze)" stroke="#493321" stroke-width="1.5">
+<path d="M120 11l8 13-8 12-8-12zM120 204l8 12-8 13-8-13zM19 120l11-8 11 8-11 8zM199 120l11-8 11 8-11 8z"/>
+<circle cx="53" cy="40" r="3.2"/><circle cx="187" cy="40" r="3.2"/><circle cx="49" cy="193" r="3.2"/><circle cx="191" cy="193" r="3.2"/>
+</g>
+<!-- Rear portrait: armoured companion with a carved gorget. -->
+<path d="M134 124L129 139Q115 143 110 164L134 187H184L194 174Q191 151 172 143L169 125Z" fill="url(#steel)" stroke="#2b2118" stroke-width="3"/>
+<path d="M133 133Q151 143 172 134L177 146Q157 157 136 148Z" fill="url(#bronze)" stroke="#59422f" stroke-width="2"/>
+<path d="M137 142l-1 6m8-3v7m9-6v8m9-9v7m8-10 2 6" stroke="#594631" stroke-width="1.6"/>
+<path d="M124 146L143 163 134 184 119 181M173 147Q186 150 193 170L177 173 166 157Z" fill="url(#bronze)" stroke="#463326" stroke-width="2"/>
+<path d="M175 154Q187 158 188 165L178 166M140 166l20-10 9 9-7 18h-22" fill="none" stroke="#d7bb88" stroke-width="1.7"/>
+<path d="M131 69Q141 53 160 55 179 56 184 78L181 111 172 128 157 135 143 128 134 115 127 92Z" fill="url(#face)" stroke="#33241a" stroke-width="2.8"/>
+<path d="M132 100l-3-7 4-5m43 9 5-7-2 12" fill="none" stroke="#5d402c" stroke-width="1.7"/>
+<path d="M133 85Q151 75 182 85L182 98 171 99 164 93 157 99 136 96Z" fill="#2b251e" stroke="#5e5038" stroke-width="2"/>
+<path d="M141 88l11 1m16 0 8-1" stroke="#e0bf8c" stroke-width="2.4"/>
+<path d="M160 91l-4 18 7 3m-12 9 13 1 6-4" fill="none" stroke="#67472f" stroke-width="2"/>
+<path d="M126 84L128 66Q136 48 157 47 178 47 188 66L190 85 180 89 175 77 163 71 150 74 139 80 135 90Z" fill="url(#steel)" stroke="#312820" stroke-width="2.6"/>
+<path d="M156 49L155 72M133 67Q152 55 181 67M129 81Q144 68 155 69M174 75l10 10" fill="none" stroke="#e3cda0" stroke-width="1.6"/>
+<path d="M129 66l-4 17 4 22 8 5-2-24M185 66l5 17-4 22-8 5 4-24" fill="url(#bronze)" stroke="#443227" stroke-width="1.8"/>
+<path d="M143 128l14 7 15-7" fill="none" stroke="#d3ae79" stroke-width="1.6"/>
+<!-- Foreground portrait: hooded traveller, cloak and brooch. -->
+<path d="M83 47Q99 53 113 70L126 95 120 125 129 139Q148 148 154 172L146 189H55L47 174Q54 148 73 140L78 129 65 116 61 85Z" fill="url(#dark)" stroke="#231910" stroke-width="3.5"/>
+<path d="M83 49Q100 56 109 71L119 94 111 113 110 132 95 143 79 133 68 115 67 91Z" fill="url(#bronze)" stroke="#443021" stroke-width="2.2"/>
+<path d="M83 62Q96 63 105 80L109 100 104 119 96 128 86 128 77 119 72 102 73 82Z" fill="url(#face)" stroke="#3b291e" stroke-width="2.5"/>
+<path d="M73 87Q83 78 93 82L105 88 100 74 88 66 78 72Z" fill="#4a3326"/>
+<path d="M75 91Q82 87 88 92M95 91Q101 87 105 92" fill="none" stroke="#493326" stroke-width="2.1"/>
+<path d="M77 95l9 1m10 0 7-1" stroke="#f0d7a4" stroke-width="1.4"/>
+<path d="M82 95h1m17 0h1" stroke="#251a13" stroke-width="2.2"/>
+<path d="M91 94l-2 12 5 2m-11 7q8 4 16-1M87 121l8 1" fill="none" stroke="#66452e" stroke-width="1.7"/>
+<path d="M74 105l4 10m25-10-4 11" stroke="#d4ae7d" stroke-width="1.2"/>
+<path d="M83 49Q64 61 55 81L54 105 65 128 78 134 73 119 67 100 69 83 77 69 92 62Z" fill="url(#dark)" stroke="#b8996a" stroke-width="2"/>
+<path d="M84 52l14 10 14 18 6 17-4 22-9 13 14-8 10-24-11-26-18-19Z" fill="url(#bronze)" stroke="#59412d" stroke-width="1.8"/>
+<path d="M62 88l1 20 10 18M102 68l11 18 5 14-4 13" fill="none" stroke="#dfbf88" stroke-width="1.5"/>
+<path d="M78 129L71 141 91 157 111 140 104 128 96 136 88 136Z" fill="url(#face)" stroke="#463021" stroke-width="2"/>
+<path d="M69 138L50 150 42 178 55 190H146L155 174 141 151 115 139 93 157Z" fill="url(#bronze)" stroke="#302218" stroke-width="2.6"/>
+<path d="M68 140L81 163 66 180 53 186 58 164 51 158M115 141L104 163 119 180 139 186 132 163 139 155" fill="url(#dark)" stroke="#98774f" stroke-width="2"/>
+<path d="M70 147L78 169 66 179M115 147l-8 22 15 13M91 162v24" fill="none" stroke="#d9b880" stroke-width="1.6"/>
+<path d="M81 153L92 145 104 153 94 166Z" fill="url(#bronze)" stroke="#39281e" stroke-width="2"/>
+<path d="M92 150l5 5-5 5-5-5z" fill="#773e30" stroke="#d5aa72" stroke-width="1.3"/>
+<path d="M52 189Q100 195 147 189" fill="none" stroke="#d5b57d" stroke-width="2"/>
+<g stroke="#c2a171" fill="none" opacity=".62" stroke-width=".8"><path d="M55 158l-5 14m11-11-6 15m74-16 7 17m-3-20 8 18M134 153l-3 11m48-9 6 8M76 78l6-8m19 40-3 7"/></g>
+</g></svg>

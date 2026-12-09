@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Кожаный журнал с пером и закладкой">
+<defs>
+<linearGradient id="bronze" x1="0" y1="0" x2=".95" y2="1"><stop stop-color="#f0d7a4"/><stop offset=".18" stop-color="#b99b6d"/><stop offset=".39" stop-color="#725237"/><stop offset=".57" stop-color="#d0af79"/><stop offset=".78" stop-color="#806044"/><stop offset="1" stop-color="#39291e"/></linearGradient>
+<linearGradient id="dark" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5a4833"/><stop offset=".5" stop-color="#30251c"/><stop offset="1" stop-color="#1b1511"/></linearGradient>
+<linearGradient id="face" x1="0" y1="0" x2="1" y2=".8"><stop stop-color="#e4c594"/><stop offset=".42" stop-color="#ba9366"/><stop offset="1" stop-color="#6d4e36"/></linearGradient>
+<linearGradient id="steel" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#d4c3a0"/><stop offset=".32" stop-color="#847f6d"/><stop offset=".55" stop-color="#b8aa87"/><stop offset="1" stop-color="#514b3d"/></linearGradient>
+<radialGradient id="well"><stop stop-color="#554334"/><stop offset=".7" stop-color="#30251d"/><stop offset="1" stop-color="#1a1511"/></radialGradient>
+<pattern id="engrave" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M-1 5L5-1M3 7L7 3" stroke="#d6b98a" stroke-width=".45" opacity=".19"/></pattern>
+</defs>
+<defs>
+<linearGradient id="leather" x1="0" y1="0" x2="1" y2=".95"><stop stop-color="#73513a"/><stop offset=".36" stop-color="#4c3427"/><stop offset=".73" stop-color="#34251d"/><stop offset="1" stop-color="#201711"/></linearGradient>
+<linearGradient id="paper" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#e0ca9e"/><stop offset=".46" stop-color="#b9a17b"/><stop offset="1" stop-color="#8e7351"/></linearGradient>
+<linearGradient id="quill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f0dfb8"/><stop offset=".32" stop-color="#c5a474"/><stop offset=".62" stop-color="#92704b"/><stop offset="1" stop-color="#5d442e"/></linearGradient>
+<pattern id="grain" width="14" height="13" patternUnits="userSpaceOnUse"><path d="M1 2l3 1 2-1m4 8 3 1M3 9l2 2m7-8-2 3" fill="none" stroke="#d5b78b" stroke-width=".65" opacity=".16"/><circle cx="8" cy="5" r=".55" fill="#170f0b" opacity=".6"/></pattern>
+<clipPath id="featherClip"><path d="M124 172Q132 130 158 90 177 60 214 36 221 58 207 84L197 98 205 92 194 113 175 131 186 126 170 143 151 153 157 151 144 163Z"/></clipPath>
+</defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+<!-- Book, original slanted silhouette, leather, brass corners, red bookmark. -->
+<path d="M33 36L173 25Q189 28 197 42L197 194 183 210 45 222 24 207 22 56Z" fill="#120e0b" stroke="#160e0a" stroke-width="6"/>
+<path d="M31 40L177 28 193 40 192 199 180 212 43 219 27 204Z" fill="url(#dark)" stroke="#654c32" stroke-width="3"/>
+<path d="M44 50L185 40 183 193 178 204 45 212 35 201Z" fill="url(#paper)" stroke="#4c3826" stroke-width="2"/>
+<g fill="none" stroke="#715535" stroke-width="1.1" opacity=".8"><path d="M43 198L179 190M43 202L179 194M44 206L177 198M47 210L176 202M185 52L183 183M188 49L187 186"/></g>
+<path d="M31 30L171 21Q187 22 189 37L186 187 177 197 40 207Q26 206 25 193L22 48Z" fill="url(#leather)" stroke="#2e2016" stroke-width="3.2"/>
+<path d="M31 30L171 21Q187 22 189 37L186 187 177 197 40 207Q26 206 25 193L22 48Z" fill="url(#grain)"/>
+<path d="M34 34L171 27Q181 28 182 37L179 186 173 191 42 200Q32 199 31 191L29 48Z" fill="none" stroke="#c0a077" stroke-width="1.5"/>
+<path d="M45 42L170 34 174 42 171 180 164 184 49 192Z" fill="none" stroke="#a27e50" stroke-width="2.3"/>
+<path d="M49 48L164 40 168 47 165 174 159 179 53 186Z" fill="none" stroke="#80603f" stroke-width="1.1"/>
+<!-- Spine, raised bands, stitched edges. -->
+<path d="M33 32Q24 35 23 48L25 191Q27 202 39 206L44 195 43 42Z" fill="url(#dark)" stroke="#3c291b" stroke-width="2"/>
+<path d="M33 39L35 194M39 44L40 188" fill="none" stroke="#a88a60" stroke-width="1.6"/>
+<g fill="url(#bronze)" stroke="#4e3827" stroke-width="1.5"><path d="M23 60L44 59 44 67 24 69Z"/><path d="M24 99L44 98 44 106 24 108Z"/><path d="M25 147L44 146 44 154 25 156Z"/><path d="M25 180L44 179 44 187 26 189Z"/></g>
+<g stroke="#d7ba87" stroke-width="1" fill="none" stroke-dasharray="2 4"><path d="M47 51L50 181M54 43L160 37M56 188L161 181"/></g>
+<!-- Brass fittings: individually bevelled corners and clasps. -->
+<g fill="url(#bronze)" stroke="#473222" stroke-width="1.8">
+<path d="M46 41L67 40 62 47 54 49 53 61 46 65Z"/>
+<path d="M162 28L180 27 184 39 182 53 174 47 173 39 164 37Z"/>
+<path d="M47 175L54 181 66 182 69 190 49 193Z"/>
+<path d="M169 174L180 166 180 187 173 194 158 195 163 185Z"/>
+<path d="M178 83L194 81 201 85 201 97 195 101 179 102Z"/>
+<path d="M179 133L194 131 200 135 199 147 194 151 178 152Z"/>
+</g>
+<g fill="#e0c397" stroke="#695033" stroke-width=".8"><circle cx="51" cy="47" r="2"/><circle cx="178" cy="34" r="2"/><circle cx="51" cy="187" r="2"/><circle cx="173" cy="188" r="2"/><circle cx="194" cy="91" r="2.5"/><circle cx="193" cy="141" r="2.5"/></g>
+<!-- Aged title plate and hand-drawn lines. -->
+<path d="M62 58L154 51 161 59 159 151 152 160 66 166 60 159Z" fill="#2c1f17" stroke="#ad8754" stroke-width="2.2"/>
+<path d="M66 62L151 56 156 61 154 149 149 155 70 161 65 156Z" fill="url(#paper)" stroke="#664a30" stroke-width="1.7"/>
+<path d="M71 68L150 62M71 153L150 147" stroke="#80613e" stroke-width="1.1"/>
+<path d="M82 77L139 73 144 78 139 83 82 87 77 82Z" fill="none" stroke="#765335" stroke-width="1.6"/>
+<g fill="none" stroke="#5b3e2a" stroke-width="1.9" opacity=".9"><path d="M74 98q4-6 8-1t7-1 7 0 7-1 8 0 7-1 8 0 6-1 8 0M75 108q4-5 8-1t8-1 6 0 8-1 7 0 8-1 7 0M75 119q3-5 7-1t8-1 7 0 7-1 9 0 8-1 7 0 7-1M76 130q4-5 8-1t7-1 8 0 6-1 8 0 8-1M76 140q4-4 8-1t9-1 6 0 8-1 7 0"/></g>
+<path d="M108 87l-2 5-4-4 4-5z" fill="#8b5138"/>
+<!-- Wine red ribbon and embossed end. -->
+<path d="M56 201L77 199 82 226 70 220 62 231Z" fill="#6c3029" stroke="#352016" stroke-width="2.2"/>
+<path d="M60 205L65 224M73 203L77 219" stroke="#af6951" stroke-width="1.3"/>
+<!-- Quill laid diagonally over the front cover. -->
+<path d="M122 177L109 200 105 203 107 192 129 156" fill="url(#bronze)" stroke="#332419" stroke-width="2.2"/>
+<path d="M124 172Q132 130 158 90 177 60 214 36 221 58 207 84L197 98 205 92 194 113 175 131 186 126 170 143 151 153 157 151 144 163Z" fill="#21170f" stroke="#21170f" stroke-width="5"/>
+<path d="M124 172Q132 130 158 90 177 60 214 36 221 58 207 84L197 98 205 92 194 113 175 131 186 126 170 143 151 153 157 151 144 163Z" fill="url(#quill)" stroke="#65492e" stroke-width="1.8"/>
+<g clip-path="url(#featherClip)" fill="none" stroke-width="1.35">
+<g stroke="#725235"><path d="M136 152Q142 139 144 111M144 142Q152 122 153 98M153 130Q160 109 161 88M161 118Q168 97 170 76M170 106Q177 84 179 66M179 94Q187 74 190 55M188 81Q198 61 201 46M136 153Q154 155 164 147M144 143Q166 145 178 134M151 132Q172 132 189 118M159 120Q180 119 200 103M168 107Q190 104 207 86M177 94Q200 88 214 65M187 80Q207 69 218 50"/></g>
+<g stroke="#ead1a0" opacity=".86" stroke-width=".8"><path d="M139 151Q146 131 147 116M147 139Q155 118 156 99M155 126Q163 106 165 87M163 114Q172 92 174 75M172 102Q180 80 182 65M181 90Q190 69 193 52M190 77Q201 55 204 44M141 149Q155 151 171 142M149 137Q167 140 183 128M157 125Q179 126 194 111M165 113Q187 112 202 96M174 100Q196 94 210 78M183 87Q204 76 217 58"/></g>
+</g>
+<path d="M111 194Q146 135 173 99T214 38" fill="none" stroke="#493222" stroke-width="3.2"/>
+<path d="M112 192Q146 134 173 98T213 40" fill="none" stroke="#e6c891" stroke-width="1.5"/>
+<path d="M107 202l1-8 5 2z" fill="#d2b07c" stroke="#4e3625" stroke-width=".9"/>
+</g></svg>
