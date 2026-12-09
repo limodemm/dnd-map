@@ -1,7 +1,7 @@
 /* V63.3: independent codex and image library. Never reads private nodes for players. */
 import { ref, get, set, update, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
 import {slotId,mediaId,validImage,publicCharacter,draftCharacter,imageMeta,readCharacters,readImages} from './codex-model.mjs?v=63.3';
-import { PORTRAITS } from './portrait-catalog.mjs?v=64';
+import { PORTRAITS } from './portrait-catalog.mjs?v=64.13.4';
 const APPROVED=Object.fromEntries(PORTRAITS.map(p=>[p.id,p]));
 const UNKNOWN='assets/ui/v63-2/unknown.webp';
 export function createCodex({el,btn,same,onChange}){
