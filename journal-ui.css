@@ -304,8 +304,8 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 .codex-empty-search{text-align:center;padding:12px}
 @media(max-width:650px){.journal-session-group{flex:none;max-width:100%;margin:0;gap:3px}.journal-session-notes{flex-direction:row;align-items:stretch}.journal-session-heading{min-width:120px}.journal-session-notes .journal-list-note{flex:none}.journal-note-tools select{max-width:44%}.journal-character-links{margin:6px 0;padding:6px}}
 
-/* V64.13.8: original artwork cut into a separate transparent frame asset.
-   Unknown artwork remains unmodified; opened portraits fill the whole canvas. */
+/* V64.13.9: original raster frame with alpha; no CSS/SVG approximation.
+   Source RGB is preserved, and portraits fill the canvas as before. */
 #dnd-journal .journal-portrait-frame{
   display:block;position:relative;width:100%;aspect-ratio:3/4;overflow:hidden;
   margin:0 0 3px;background:#211e1a;
@@ -317,7 +317,7 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 }
 #dnd-journal .journal-portrait-frame:has(>.journal-portrait:not([src="assets/ui/v63-2/unknown.webp"]))::after{
   content:'';position:absolute;inset:0;pointer-events:none;
-  background:url('assets/ui/v63-2/unknown-frame-cut.svg') center/100% 100% no-repeat;
+  background:url('assets/ui/v63-2/unknown-frame-original.webp') center/100% 100% no-repeat;
 }
 #dnd-journal .journal-character-grid .journal-character-card{
   display:block;width:100%;padding:0 0 5px;border:0;border-image:none;border-radius:0;
