@@ -304,41 +304,6 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 .codex-empty-search{text-align:center;padding:12px}
 @media(max-width:650px){.journal-session-group{flex:none;max-width:100%;margin:0;gap:3px}.journal-session-notes{flex-direction:row;align-items:stretch}.journal-session-heading{min-width:120px}.journal-session-notes .journal-list-note{flex:none}.journal-note-tools select{max-width:44%}.journal-character-links{margin:6px 0;padding:6px}}
 
-/* V64.14: four equally weighted parchment gateways, personal collections. */
-#dnd-journal[data-section="menu"] .journal-menu{
-  grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;
-  width:min(820px,100%);align-content:center;align-items:stretch;gap:clamp(7px,1.8vw,22px);
-}
-#dnd-journal .journal-menu-card{
-  min-height:clamp(106px,21vh,215px);gap:5px;padding:clamp(6px,1.2vw,15px);
-  background:linear-gradient(145deg,#eee2c9f5,#d6c1a0ee),url('background.jpg') center/340px auto;
-  box-shadow:inset 0 0 18px #92734b30; color:#4a3424;
-}
-#dnd-journal .journal-menu-card strong{font-size:clamp(19px,2.4vw,31px);color:#4b3322}
-#dnd-journal .journal-menu-card small{color:#70573d;font-size:clamp(11px,1.25vw,15px)}
-#dnd-journal .journal-menu-emblem{width:clamp(44px,9vw,108px);height:clamp(44px,9vw,108px);max-height:none;object-fit:contain;filter:drop-shadow(0 2px 2px #4e32233b)}
-#dnd-journal .journal-menu-card:hover{background:linear-gradient(145deg,#f8edd5,#dfc59c)}
-#dnd-journal .journal-menu-card:active{box-shadow:inset 0 0 22px #ac814b80}
-.journal-collection-area{flex:1;min-height:0;min-width:0;width:min(1100px,100%);margin:0 auto;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px}
-.journal-collection-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-#dnd-journal .journal-collection-tools input{flex:1;min-width:100px;background:#211e1a;color:#d4c6a9;border:1px solid #78644f;padding:5px 8px}
-.journal-collection-workspace{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2fr);gap:8px;align-items:start}
-.journal-collection-list{display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid #826b4f;background:#28211b}
-.journal-collection-list button{display:flex;flex-direction:column;gap:3px;text-align:left;overflow-wrap:anywhere}
-.journal-collection-list small{color:#b9a489}
-.journal-collection-page{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px;border:5px solid transparent;border-image:url('assets/ui/v61-4/bronze-atlas.webp') 56 / 5px stretch;background:linear-gradient(#eee2c9f5,#d6c1a0ee),url('background.jpg') center/400px auto;color:#493522}
-.journal-collection-field{display:flex;flex-direction:column;gap:3px;min-width:0}
-#dnd-journal .journal-collection-field :is(input,textarea){width:100%;padding:6px;border:1px solid #997a55;background:#f3e7d0;color:#493522}
-#dnd-journal .journal-collection-field textarea{min-height:100px;resize:vertical}
-.journal-collection-actions{display:flex;flex-wrap:wrap;gap:5px}
-.journal-collection-image img{display:block;width:auto;max-width:100%;max-height:380px;object-fit:contain;margin:0 auto}
-.journal-collection-image small{display:block;text-align:center}
-@media(max-width:650px){#dnd-journal[data-section="menu"] .journal-menu{gap:7px;padding:4px}
-#dnd-journal .journal-menu-card{min-height:112px;padding:6px;border-width:5px;border-image-width:5px}
-#dnd-journal .journal-menu-emblem{width:60px;height:60px}
-#dnd-journal .journal-menu-card strong{font-size:20px}
-.journal-collection-workspace{grid-template-columns:1fr}.journal-collection-list{max-height:135px;overflow:auto}.journal-collection-page{padding:7px}}
-@media(max-height:500px){#dnd-journal .journal-menu-card{min-height:83px;gap:2px;padding:4px}
-#dnd-journal .journal-menu-emblem{width:42px;height:42px}
-#dnd-journal .journal-menu-card strong{font-size:18px}
-#dnd-journal .journal-menu-card small{font-size:10px}}
+/* V64.13.2: close icon only; preserve existing control geometry. */
+#dnd-journal .journal-close{font-size:0!important;color:transparent!important;text-shadow:none!important;display:grid;place-items:center;}
+#dnd-journal .journal-close::before{content:"";display:block;width:22px;height:22px;flex:none;pointer-events:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7.1%207.3Q15.6%2015.6%2024.9%2024.7M24.7%207.1Q16%2016.3%207.3%2024.9%22%20stroke%3D%22%2338231e%22%20stroke-width%3D%225.6%22%2F%3E%3Cpath%20d%3D%22M7.1%207.3Q15.6%2015.6%2024.9%2024.7M24.7%207.1Q16%2016.3%207.3%2024.9%22%20stroke%3D%22%23a75b50%22%20stroke-width%3D%223.9%22%2F%3E%3Cpath%20d%3D%22M8.2%207.7L13.1%2012.5M23.8%207.8L19.6%2012.1%22%20stroke%3D%22%23c27c6d%22%20stroke-width%3D%221.1%22%20opacity%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M21.5%2022L24.9%2024.7M10.5%2021.3L7.3%2024.9%22%20stroke%3D%22%238d493f%22%20stroke-width%3D%221.3%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center/contain no-repeat;}

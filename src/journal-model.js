@@ -22,39 +22,7 @@
       }
       if(Object.keys(titles).length)doc.sessionTitles=titles;
     }
-    if(raw.collections&&typeof raw.collections==='object'){
-      const collections={};
-      for(const kind of ['taxidermy','maps']){
-        if(!Array.isArray(raw.collections[kind]))continue;
-        const seen=new Set(),records=[];
-        for(const v of raw.collections[kind].slice(0,200)){
-          if(!v||typeof v.id!=='string'||!v.id||v.id.length>80||seen.has(v.id)||!string(v.name,140).trim())continue;
-          seen.add(v.id);records.push({id:v.id,name:string(v.name,140).trim(),origin:string(v.origin,160),description:string(v.description,4000),quantity:int(v.quantity,1,9999,1),imageId:typeof v.imageId==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v.imageId)?v.imageId:'',createdAt:int(v.createdAt,0,Number.MAX_SAFE_INTEGER,0)});
-        }
-        if(records.length)collections[kind]=records;
-      }
-      if(Object.keys(collections).length)doc.collections=collections;
-    }
     return doc;
-  }
-  function collection(doc,kind){return ['taxidermy','maps'].includes(kind)?doc.collections?.[kind]||[]:[];}
-  function saveCollectible(doc,kind,record){
-    if(!['taxidermy','maps'].includes(kind))return false;
-    const previous=collection(doc,kind),index=previous.findIndex(v=>v.id===record?.id);
-    if(index<0&&previous.length>=200)return false;
-    const cleaned=clean({entries:[],collections:{[kind]:[record]}}).collections?.[kind]?.[0];
-    if(!cleaned)return false;
-    doc.collections??={};doc.collections[kind]=previous.slice();
-    if(index<0)doc.collections[kind].push(cleaned);else doc.collections[kind][index]=cleaned;
-    return true;
-  }
-  function removeCollectible(doc,kind,id){
-    const previous=collection(doc,kind);
-    if(!previous.some(v=>v.id===id))return false;
-    doc.collections[kind]=previous.filter(v=>v.id!==id);
-    if(!doc.collections[kind].length)delete doc.collections[kind];
-    if(!Object.keys(doc.collections).length)delete doc.collections;
-    return true;
   }
   function encode(doc){const payload=JSON.stringify(clean(doc));if(payload.length>MAX_PAYLOAD)throw Error('Журнал достиг лимита хранения.');return payload;}
   function decode(record){
@@ -108,6 +76,6 @@
     if(!query&&!onlyPinned){group(doc.session);for(const n of Object.keys(doc.sessionTitles||{}))group(Number(n));}
     return [...groups.values()].filter(g=>g.notes.length||(!query&&!onlyPinned)).sort((a,b)=>a.session-b.session);
   }
-  const api={MAX_ENTRIES,MAX_BODY,MAX_PAYLOAD,empty,clean,encode,decode,add,formatTime,matches,insert,timeline,sessionTitle,renameSession,moveNote,linkedNotes,collection,saveCollectible,removeCollectible};
+  const api={MAX_ENTRIES,MAX_BODY,MAX_PAYLOAD,empty,clean,encode,decode,add,formatTime,matches,insert,timeline,sessionTitle,renameSession,moveNote,linkedNotes};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.DndJournalModel=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
