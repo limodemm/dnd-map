@@ -5,6 +5,16 @@
   const empty=()=>({session:1,entries:[]});
   const int=(v,min,max,fallback=min)=>Number.isInteger(v)?Math.max(min,Math.min(max,v)):fallback;
   const string=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+  function characterKey(slot){const n=Number(slot);return Number.isInteger(n)&&n>=1&&n<=100?String(n):null;}
+  function characterNote(doc,slot){const key=characterKey(slot);return key?string(doc.npcNotes?.[key],8000):'';}
+  function setCharacterNote(doc,slot,value){
+    const key=characterKey(slot);if(!key||typeof value!=='string')return false;
+    const body=string(value,8000);
+    if(body===characterNote(doc,key))return false;
+    if(body){doc.npcNotes??={};doc.npcNotes[key]=body;}
+    else if(doc.npcNotes){delete doc.npcNotes[key];if(!Object.keys(doc.npcNotes).length)delete doc.npcNotes;}
+    return true;
+  }
   function clean(raw){
     const doc=empty(),ids=new Set();
     if(!raw||!Array.isArray(raw.entries))return doc;
@@ -21,6 +31,9 @@
         if(Number.isInteger(n)&&n>=1&&n<=doc.session&&String(n)===k&&title)titles[k]=title;
       }
       if(Object.keys(titles).length)doc.sessionTitles=titles;
+    }
+    if(raw.npcNotes&&typeof raw.npcNotes==='object'&&!Array.isArray(raw.npcNotes)){
+      for(const [key,value] of Object.entries(raw.npcNotes))if(characterKey(key)===key&&typeof value==='string')setCharacterNote(doc,key,value);
     }
     return doc;
   }
@@ -76,6 +89,6 @@
     if(!query&&!onlyPinned){group(doc.session);for(const n of Object.keys(doc.sessionTitles||{}))group(Number(n));}
     return [...groups.values()].filter(g=>g.notes.length||(!query&&!onlyPinned)).sort((a,b)=>a.session-b.session);
   }
-  const api={MAX_ENTRIES,MAX_BODY,MAX_PAYLOAD,empty,clean,encode,decode,add,formatTime,matches,insert,timeline,sessionTitle,renameSession,moveNote,linkedNotes};
+  const api={MAX_ENTRIES,MAX_BODY,MAX_PAYLOAD,empty,clean,encode,decode,add,formatTime,matches,insert,timeline,sessionTitle,renameSession,moveNote,linkedNotes,characterNote,setCharacterNote};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.DndJournalModel=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
