@@ -21,3 +21,14 @@ assert.equal(M.clean({entries:[{...d.entries[0],body:'x'.repeat(15000)}]}).entri
 assert.equal(M.clean({entries:[{...d.entries[0],gameMinutes:null}]}).entries[0].gameMinutes,null);
 assert.deepEqual(M.insert('abc',1,2,'**','**'),{value:'a**b**c',from:3,to:4});
 console.log('Journal model tests passed');
+
+const personal=M.empty();
+assert.equal(M.setCharacterNote(personal,12,'Личные сведения о Марте'),true);
+assert.equal(M.setCharacterNote(personal,12,'Личные сведения о Марте'),false);
+assert.equal(M.setCharacterNote(personal,101,'bad'),false);
+assert.equal(M.characterNote(personal,12),'Личные сведения о Марте');
+assert.equal(M.characterNote(M.empty(),12),'');
+assert.equal(M.characterNote(M.decode({revision:1,payload:M.encode(personal)}).doc,12),'Личные сведения о Марте');
+assert.equal(M.characterNote(M.clean({entries:[],npcNotes:{'12':'x'.repeat(9000),'101':'bad'}}),12).length,8000);
+assert.deepEqual(Object.keys(M.clean({entries:[],npcNotes:{'12':'ok','101':'bad','01':'bad'}}).npcNotes),['12']);
+assert.equal(M.setCharacterNote(personal,12,''),true);assert.equal(M.characterNote(personal,12),'');assert.equal(Object.hasOwn(personal,'npcNotes'),false);
