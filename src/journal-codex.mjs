@@ -134,7 +134,7 @@ export function createCodex({el,btn,same,onChange,getNote=()=>'',setNote=()=>{}}
     input.value=preview?'':getNote(key);
     input.readOnly=preview;
     if(!preview)input.addEventListener('input',()=>{if(current()&&getCharacter(key))setNote(key,input.value);});
-    right.append(el('h3',{},'Мои записи'),input,el('small',{class:'codex-note-hint'},'Только для тебя · сохраняется автоматически'));
+    right.append(el('h3',{},'Мои записи'),input);
   }
   function profileSignature(slot){
     const v=getCharacter(slot);return JSON.stringify(v?[v.name,v.role,v.location,v.portrait,!!images[v.portrait]]:null);

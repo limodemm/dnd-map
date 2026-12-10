@@ -401,7 +401,6 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   outline-offset:2px;
 }
 #dnd-journal .codex-personal-note::placeholder{color:#8f795c;opacity:1;}
-.codex-note-hint{color:#796144;font-size:12px;text-align:right;}
 #dnd-journal [data-codex-preview=true]>.journal-character-links{display:none;}
 @media(max-width:650px){
   #dnd-journal .codex-profile{grid-template-columns:minmax(85px,35%) minmax(0,1fr);gap:6px;}
@@ -417,46 +416,11 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 }
 @media(max-width:360px){#dnd-journal .codex-master-profile{grid-template-columns:1fr;}#dnd-journal .codex-master-profile .codex-profile-portrait{max-width:160px;margin:auto;}}
 
-/* V64.14.2 — compact engraved profile plaques; notebook height follows the portrait column. */
-#dnd-journal .codex-profile{
-  --codex-column-gap:clamp(10px,2vw,24px);
-  --codex-plaque-gap:13px;
-  column-gap:var(--codex-column-gap);
+/* V64.14.3 — approved plaque proportions, original atlas ornament beneath both columns. */
+#dnd-journal .codex-player-profile{
+  align-items:stretch;
+  row-gap:clamp(5px,.65vw,9px);
 }
-#dnd-journal .codex-profile-facts{
-  position:relative;gap:var(--codex-plaque-gap);margin-top:7px;
-}
-#dnd-journal .codex-profile-facts h3,
-#dnd-journal .codex-profile-fact{
-  border-width:4px;border-image-width:4px;
-}
-#dnd-journal .codex-profile-facts h3{
-  padding:3px 4px;font-size:clamp(18px,2.1vw,28px);line-height:1.08;
-}
-#dnd-journal .codex-profile-fact{
-  gap:1px;padding:2px 6px 3px;
-}
-#dnd-journal .codex-profile-fact small{line-height:1.05;}
-#dnd-journal .codex-profile-fact p{font-size:clamp(14px,1.35vw,19px);line-height:1.12;}
-#dnd-journal .codex-profile-fact::before{
-  content:'';position:absolute;z-index:2;pointer-events:none;
-  left:50%;top:calc(-1 * var(--codex-plaque-gap) - 5px);
-  width:min(88%,100px);height:calc(var(--codex-plaque-gap) + 2px);
-  transform:translateX(-50%);
-  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2024%22%3E%3Cg%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h86M48%202v20M48%2012C38%200%2024%202%2024%209s13%206%209%200M48%2012C58%200%2072%202%2072%209s-13%206-9%200M48%2012C38%2024%2024%2022%2024%2015s13-6%209%200M48%2012C58%2024%2072%2022%2072%2015s-13-6-9%200%22%20stroke%3D%22%2338271b%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M5%2012h86M48%202v20M48%2012C38%200%2024%202%2024%209s13%206%209%200M48%2012C58%200%2072%202%2072%209s-13%206-9%200M48%2012C38%2024%2024%2022%2024%2015s13-6%209%200M48%2012C58%2024%2072%2022%2072%2015s-13-6-9%200%22%20stroke%3D%22%23a78655%22%20stroke-width%3D%221.25%22%2F%3E%3Cpath%20d%3D%22m48%206%206%206-6%206-6-6z%22%20fill%3D%22%23715035%22%20stroke%3D%22%23c5a36d%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22m13%2012%204-3%204%203-4%203zm62%200%204-3%204%203-4%203z%22%20fill%3D%22%239e7a4b%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center/100% 100% no-repeat;
-  filter:drop-shadow(0 1px 1px #000b);
-}
-/* Link the three bronze tablets to the left edge of the notebook, not its writing area. */
-#dnd-journal .codex-player-profile .codex-profile-facts::after{
-  content:'';position:absolute;z-index:3;pointer-events:none;
-  top:12%;bottom:12%;left:calc(100% - 3px);
-  width:calc(var(--codex-column-gap) + 10px);
-  background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2052%20120%22%20preserveAspectRatio%3D%22none%22%3E%3Cg%20fill%3D%22none%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M4%203Q23%203%2023%2022V48Q23%2060%2049%2060Q23%2060%2023%2072V98Q23%20117%204%20117M4%2043Q19%2043%2023%2060Q19%2077%204%2077M23%2018Q44%2021%2038%2032Q32%2038%2028%2030M23%20102Q44%2099%2038%2088Q32%2082%2028%2090%22%20stroke%3D%22%2321180f%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M4%203Q23%203%2023%2022V48Q23%2060%2049%2060Q23%2060%2023%2072V98Q23%20117%204%20117M4%2043Q19%2043%2023%2060Q19%2077%204%2077M23%2018Q44%2021%2038%2032Q32%2038%2028%2030M23%20102Q44%2099%2038%2088Q32%2082%2028%2090%22%20stroke%3D%22%23a28455%22%20stroke-width%3D%221.6%22%2F%3E%3Cpath%20d%3D%22M23%2051%2031%2060%2023%2069%2015%2060Z%22%20fill%3D%22%23785332%22%20stroke%3D%22%23c1a06b%22%20stroke-width%3D%221.2%22%2F%3E%3Cpath%20d%3D%22M44%2060%2048%2055%2051%2060%2048%2065Z%22%20fill%3D%22%23a28150%22%20stroke%3D%22%23e0bf83%22%20stroke-width%3D%22.8%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center/100% 100% no-repeat;
-  filter:drop-shadow(0 1px 1px #000b);
-}
-/* The left column alone establishes the grid row height.
-   Size containment prevents long notes or their intrinsic textarea size from growing it. */
-#dnd-journal .codex-player-profile{align-items:stretch;}
 #dnd-journal .codex-player-profile .codex-profile-portrait{align-self:start;}
 #dnd-journal .codex-player-profile .codex-personal-page{
   align-self:stretch;contain:size;min-height:0;height:auto;
@@ -464,23 +428,20 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   gap:5px;padding-bottom:0;
 }
 #dnd-journal .codex-personal-page h3{flex:none;}
-#dnd-journal .codex-personal-page .codex-note-hint{flex:none;order:0;}
 #dnd-journal .codex-personal-page .codex-personal-note{
-  order:1;flex:1 1 0;min-height:0;height:0;
+  flex:1 1 0;min-height:0;height:0;
   overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;
   resize:none;border-bottom:0;
   background-attachment:local;
   scrollbar-color:#927553 #c7b18b;
 }
-@media(max-width:650px){
-  #dnd-journal .codex-profile{--codex-column-gap:9px;--codex-plaque-gap:10px;}
-  #dnd-journal .codex-profile-facts{margin-top:5px;}
-  #dnd-journal .codex-profile-facts h3,#dnd-journal .codex-profile-fact{border-width:3px;border-image-width:3px;}
-  #dnd-journal .codex-profile-facts h3{font-size:clamp(14px,3.8vw,20px);padding:3px 2px;}
-  #dnd-journal .codex-profile-fact{padding:2px 2px 3px;gap:1px;}
-  #dnd-journal .codex-profile-fact small{font-size:10px;}
-  #dnd-journal .codex-profile-fact p{font-size:12px;}
-  #dnd-journal .codex-profile-fact::before{top:calc(-1 * var(--codex-plaque-gap) - 3px);}
-  #dnd-journal .codex-player-profile .codex-profile-facts::after{width:calc(var(--codex-column-gap) + 6px);}
-  #dnd-journal .codex-personal-page .codex-note-hint{font-size:10px;}
+/* Real painted bronze relief from the approved map frame, not vector flourishes.
+   The original rail repeats at its natural aspect ratio.
+   Nothing overlaps the plaques or writing surface. */
+#dnd-journal .codex-player-profile:has(.codex-personal-note)::after{
+  content:'';grid-column:1 / -1;display:block;pointer-events:none;
+  height:clamp(20px,3vw,34px);box-sizing:border-box;
+  background:url('assets/ui/v61-5/rail.webp') center / auto 100% repeat-x;
+  border:1px solid #6f563b;
+  box-shadow:inset 0 0 6px #0008,0 3px 6px #0008;
 }
