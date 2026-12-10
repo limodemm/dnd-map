@@ -40,5 +40,10 @@ export const PORTRAITS=Object.freeze([
     "id": "npc-boy-backpack",
     "name": "Парень с рюкзаком",
     "src": "assets/portraits/npc-boy-backpack.webp"
+  },
+  {
+    "id": "npc-mark-solt",
+    "name": "Марк Солт",
+    "src": "assets/portraits/npc-mark-solt.webp"
   }
 ]);
