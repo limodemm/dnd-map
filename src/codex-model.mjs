@@ -5,9 +5,21 @@ export const mediaId=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v)?v:n
 export const validImage=v=>typeof v==='string'&&v.length<=450000&&/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
 export function publicCharacter(v){
   v=v||{};
-  return {name:str(v.name,100).trim(),role:str(v.role,120),location:str(v.location,160),description:str(v.description,8000),portrait:mediaId(v.portrait)||'',revision:Number.isInteger(v.revision)&&v.revision>0?v.revision:0};
+  return {name:str(v.name,100).trim(),role:str(v.role,120),location:str(v.location,160),portrait:mediaId(v.portrait)||'',revision:Number.isInteger(v.revision)&&v.revision>0?v.revision:0};
 }
-export function draftCharacter(v){return {...publicCharacter(v),secret:str(v?.secret,12000)};}
+export function draftCharacter(v){return publicCharacter(v);}
+// Existing RTDB rules require these legacy keys. Always write empty strings.
+export function storedCharacter(v,isPrivate=false){
+  return {...publicCharacter(v),description:'',...(isPrivate?{secret:''}:{})};
+}
+export function legacyCharacterText(v,isPrivate=false){
+  return !!v&&(typeof v.description==='string'&&v.description.length>0||isPrivate&&typeof v.secret==='string'&&v.secret.length>0);
+}
+export function clearLegacyCharacter(v,isPrivate=false){
+  if(!legacyCharacterText(v,isPrivate))return undefined;
+  return {...v,description:'',...(isPrivate?{secret:''}:{}),revision:v.revision+1};
+}
+export function nameplateName(v){return typeof v==='string'?v.trim().split(/\s+/u)[0]||'':'';}
 export function imageMeta(v){
   if(!v||typeof v.name!=='string'||!Number.isInteger(v.width)||!Number.isInteger(v.height)||v.width<1||v.height<1||v.width>1200||v.height>1200)return null;
   return {name:v.name.slice(0,120),width:v.width,height:v.height,createdAt:Number.isSafeInteger(v.createdAt)?v.createdAt:0};
