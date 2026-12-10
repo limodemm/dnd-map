@@ -118,9 +118,11 @@ export function createCodex({el,btn,same,onChange,getNote=()=>'',setNote=()=>{}}
   function profileFacts(record){
     const facts=el('div',{class:'codex-profile-facts'});
     facts.append(el('h3',{},record?.name||'Без имени'));
+    const meta=el('div',{class:'codex-profile-meta'});
     for(const [label,value] of [['Род занятий',record?.role],['Местонахождение',record?.location]]){
-      if(value){const item=el('div',{class:'codex-profile-fact'});item.append(el('small',{},label),el('p',{},value));facts.append(item);}
+      if(value){const item=el('div',{class:'codex-profile-fact'});item.append(el('small',{},label),el('p',{},value));meta.append(item);}
     }
+    if(meta.childElementCount)facts.append(meta);
     return facts;
   }
   function renderPlayerProfile(target,record,key,{preview=false,hidden=false}={}){

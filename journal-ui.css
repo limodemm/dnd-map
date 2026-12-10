@@ -435,13 +435,59 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   background-attachment:local;
   scrollbar-color:#927553 #c7b18b;
 }
-/* Real painted bronze relief from the approved map frame, not vector flourishes.
-   The original rail repeats at its natural aspect ratio.
-   Nothing overlaps the plaques or writing surface. */
-#dnd-journal .codex-player-profile:has(.codex-personal-note)::after{
-  content:'';grid-column:1 / -1;display:block;pointer-events:none;
-  height:clamp(20px,3vw,34px);box-sizing:border-box;
-  background:url('assets/ui/v61-5/rail.webp') center / auto 100% repeat-x;
-  border:1px solid #6f563b;
-  box-shadow:inset 0 0 6px #0008,0 3px 6px #0008;
+/* V64.14.4 — matching information plaques and recessed acanthus foliage.
+   Ornaments are behind the surfaces; the grid's dimensions are unchanged by them. */
+#dnd-journal .codex-profile{
+  --codex-ornament-gutter:clamp(16px,2.7vw,32px);
+  --codex-fact-gap:clamp(12px,1.3vw,17px);
+  position:relative;isolation:isolate;
+  column-gap:var(--codex-ornament-gutter);
+}
+#dnd-journal .codex-profile-facts{
+  position:relative;gap:var(--codex-fact-gap);margin-top:var(--codex-fact-gap);
+}
+#dnd-journal .codex-profile-meta{
+  display:grid;grid-auto-rows:1fr;gap:var(--codex-fact-gap);min-width:0;
+}
+#dnd-journal .codex-profile-meta .codex-profile-fact{
+  justify-content:center;
+  font:600 clamp(15px,1.5vw,21px)/1.25 var(--journal-text);
+}
+#dnd-journal .codex-profile-meta .codex-profile-fact small{
+  font:600 clamp(10px,1.05vw,13px)/1.15 var(--journal-display);
+  min-height:1.15em;
+}
+#dnd-journal .codex-profile-meta .codex-profile-fact p{
+  font:inherit;line-height:1.25;
+}
+#dnd-journal .codex-player-profile .codex-profile-portrait,
+#dnd-journal .codex-player-profile .codex-profile-facts,
+#dnd-journal .codex-player-profile .codex-profile-meta{position:relative;}
+#dnd-journal .codex-player-profile .codex-profile-facts h3::before,
+#dnd-journal .codex-player-profile .codex-profile-fact::before{
+  content:'';position:absolute;z-index:-1;pointer-events:none;
+  left:5%;right:calc(-1 * var(--codex-ornament-gutter) - 8px);
+  height:calc(var(--codex-fact-gap) + 13px);
+  top:calc(-1 * var(--codex-fact-gap) - 12px);
+  background:url('assets/ui/v64/codex-acanthus.svg') right center/100% 100% no-repeat;
+  filter:drop-shadow(0 1px 1px #000b);
+}
+#dnd-journal .codex-player-profile .codex-profile-facts::after{
+  content:'';position:absolute;z-index:-1;pointer-events:none;
+  top:calc(-1 * var(--codex-fact-gap) - 4px);bottom:0;
+  left:calc(100% - 5px);width:calc(var(--codex-ornament-gutter) + 10px);
+  background:url('assets/ui/v64/codex-vine.svg') center/100% 100% no-repeat;
+  filter:drop-shadow(0 1px 1px #000b);
+}
+#dnd-journal .codex-player-profile .journal-portrait-frame,
+#dnd-journal .codex-player-profile .codex-personal-page{position:relative;z-index:1;}
+#dnd-journal .codex-player-profile .codex-profile-facts h3,
+#dnd-journal .codex-player-profile .codex-profile-fact{
+  /* No local stacking context here: negative-z ornaments pass behind all plaques. */
+  background-color:#241c15;
+}
+@media(max-width:650px){
+  #dnd-journal .codex-profile{--codex-ornament-gutter:12px;--codex-fact-gap:10px;}
+  #dnd-journal .codex-profile-meta .codex-profile-fact{font-size:13px;}
+  #dnd-journal .codex-profile-meta .codex-profile-fact small{font-size:10px;letter-spacing:0;}
 }
