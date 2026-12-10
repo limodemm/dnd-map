@@ -469,14 +469,7 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   left:5%;right:calc(-1 * var(--codex-ornament-gutter) - 8px);
   height:calc(var(--codex-fact-gap) + 13px);
   top:calc(-1 * var(--codex-fact-gap) - 12px);
-  background:url('assets/ui/v64/codex-acanthus.svg') right center/100% 100% no-repeat;
-  filter:drop-shadow(0 1px 1px #000b);
-}
-#dnd-journal .codex-player-profile .codex-profile-facts::after{
-  content:'';position:absolute;z-index:-1;pointer-events:none;
-  top:calc(-1 * var(--codex-fact-gap) - 4px);bottom:0;
-  left:calc(100% - 5px);width:calc(var(--codex-ornament-gutter) + 10px);
-  background:url('assets/ui/v64/codex-vine.svg') center/100% 100% no-repeat;
+  background:url('assets/ui/v64/codex-acanthus.svg?v=64.14.5') right center/100% 100% no-repeat;
   filter:drop-shadow(0 1px 1px #000b);
 }
 #dnd-journal .codex-player-profile .journal-portrait-frame,
@@ -490,4 +483,64 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   #dnd-journal .codex-profile{--codex-ornament-gutter:12px;--codex-fact-gap:10px;}
   #dnd-journal .codex-profile-meta .codex-profile-fact{font-size:13px;}
   #dnd-journal .codex-profile-meta .codex-profile-fact small{font-size:10px;letter-spacing:0;}
+}
+
+/* V64.14.5 — even plaque alignment and lighter continuous ornament. */
+#dnd-journal .codex-profile-portrait>.journal-portrait-frame,
+#dnd-journal .codex-profile-facts,
+#dnd-journal .codex-profile-meta,
+#dnd-journal .codex-profile-facts h3,
+#dnd-journal .codex-profile-meta .codex-profile-fact{
+  width:100%;min-width:0;box-sizing:border-box;
+}
+#dnd-journal .codex-profile-facts h3{
+  display:grid;place-items:center;text-align:center;margin:0;
+}
+#dnd-journal .codex-profile-meta .codex-profile-fact{
+  display:grid;grid-template-rows:auto minmax(0,1fr);
+  align-items:start;justify-items:stretch;
+  text-align:center;gap:5px;padding:8px;
+}
+#dnd-journal .codex-profile-meta .codex-profile-fact small{
+  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  align-items:center;justify-items:center;gap:5px;
+  min-width:0;text-align:center;white-space:normal;
+}
+#dnd-journal .codex-profile-meta .codex-profile-fact small::before,
+#dnd-journal .codex-profile-meta .codex-profile-fact small::after{
+  width:100%;max-width:28px;min-width:0;
+}
+#dnd-journal .codex-profile-meta .codex-profile-fact p{
+  align-self:center;text-align:center;min-width:0;margin:0;
+}
+#dnd-journal .codex-player-profile .codex-profile-facts h3::before,
+#dnd-journal .codex-player-profile .codex-profile-fact::before{
+  left:9%;height:calc(var(--codex-fact-gap) + 2px);
+  top:calc(-1 * var(--codex-fact-gap) - 6px);
+  opacity:.88;filter:none;
+}
+/* One continuous branch runs in the gutter, from the top of the portrait
+   to the bottom plaque. It is behind the opaque portrait and notebook. */
+#dnd-journal .codex-player-profile .codex-profile-portrait::after{
+  content:'';position:absolute;z-index:-1;pointer-events:none;
+  top:3px;bottom:2px;left:calc(100% - 3px);
+  width:calc(var(--codex-ornament-gutter) + 6px);
+  background:url('assets/ui/v64/codex-vine.svg?v=64.14.5') center top/100% auto repeat-y;
+  mask-image:linear-gradient(to bottom,transparent,#000 3%,#000 97%,transparent);
+  opacity:.9;
+}
+@media(max-width:850px){
+  #dnd-journal .codex-profile-meta .codex-profile-fact small{
+    display:flex;align-items:center;justify-content:center;min-height:2.3em;
+    overflow-wrap:anywhere;letter-spacing:0;
+  }
+  #dnd-journal .codex-profile-meta .codex-profile-fact small::before,
+  #dnd-journal .codex-profile-meta .codex-profile-fact small::after{display:none;}
+}
+@media(max-width:650px){
+  #dnd-journal .codex-profile-meta .codex-profile-fact{padding:5px 3px 7px;gap:4px;}
+  #dnd-journal .codex-player-profile .codex-profile-facts h3::before,
+  #dnd-journal .codex-player-profile .codex-profile-fact::before{
+    top:calc(-1 * var(--codex-fact-gap) - 4px);
+  }
 }
