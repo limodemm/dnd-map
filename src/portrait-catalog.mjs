@@ -14,16 +14,16 @@ export const PORTRAITS=Object.freeze([
   {
     "id": "npc-kroyl",
     "name": "Кройл",
-    "src": "assets/portraits/npc-kroyl.webp"
+    "src": "assets/portraits/npc-kroyl-headroom.svg"
   },
   {
     "id": "npc-mantis",
     "name": "Мантис",
-    "src": "assets/portraits/npc-mantis.webp"
+    "src": "assets/portraits/npc-mantis-headroom.svg"
   },
   {
     "id": "npc-klaasje",
     "name": "Клаасье",
-    "src": "assets/portraits/npc-klaasje.webp"
+    "src": "assets/portraits/npc-klaasje-headroom.svg"
   }
 ]);
