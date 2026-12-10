@@ -347,3 +347,47 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 @media (prefers-reduced-motion:reduce){
   #dnd-journal .journal-character-grid .journal-nameplate{transition:none;}
 }
+
+/* V64.14: inset nameplate rim and personal NPC notebook. */
+#dnd-journal .journal-character-grid .journal-nameplate{
+  position:relative;display:block;box-sizing:border-box;
+  min-height:clamp(20px,2.4vw,32px);padding:4px 7px;
+  margin:0 3px 2px;border:1px solid #503c2b;border-image:none;border-radius:1px;
+  text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#dnd-journal .journal-character-grid .journal-nameplate::after{
+  content:'';position:absolute;inset:2px;border:1px solid #8e714d;
+  border-radius:1px;box-shadow:inset 0 0 0 1px #21170d80;pointer-events:none;
+}
+#dnd-journal .journal-character-grid button.journal-character-card:is(:hover,:active,:focus-visible) .journal-nameplate::after{border-color:#e0bb7a;}
+#dnd-journal .codex-profile{grid-template-columns:minmax(130px,min(32%,330px)) minmax(0,1fr);gap:clamp(10px,2vw,24px);width:min(1100px,100%);align-items:start;}
+#dnd-journal .codex-profile-portrait{min-width:0;position:static;}
+.codex-profile-facts{padding:10px 8px;text-align:center;display:flex;flex-direction:column;gap:8px;border:1px solid #745b40;background:linear-gradient(145deg,#392c21,#211b16);}
+#dnd-journal .codex-profile-facts h3{font:700 clamp(17px,2.2vw,29px)/1.15 var(--journal-display);color:#e0c495;overflow-wrap:anywhere;}
+.codex-profile-fact{display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere;}
+.codex-profile-fact small{font-size:11px;color:#b29a76;}
+.codex-profile-fact p{color:#e0d0b1;font-size:clamp(13px,1.3vw,17px);}
+.codex-view-switch{display:flex;justify-content:center;gap:6px;margin:0 auto 10px;}
+.codex-preview-hint{display:block;text-align:center;color:#bda78a;margin:-4px auto 10px;}
+#dnd-journal .codex-personal-page{min-height:clamp(280px,58vh,690px);}
+#dnd-journal .codex-personal-note{
+  display:block;width:100%;min-width:0;min-height:clamp(230px,48vh,580px);resize:vertical;
+  border:0;border-bottom:1px solid #9a7e54;color:#392c20;
+  padding:0 8px;line-height:28px;font:400 clamp(14px,1.5vw,19px)/28px var(--journal-text);
+  background:repeating-linear-gradient(to bottom,transparent 0,transparent 27px,#a98a563d 27px,#a98a563d 28px);
+  outline-offset:2px;
+}
+#dnd-journal .codex-personal-note::placeholder{color:#8f795c;opacity:1;}
+.codex-note-hint{color:#796144;font-size:12px;text-align:right;}
+#dnd-journal [data-codex-preview=true]>.journal-character-links{display:none;}
+@media(max-width:650px){
+  #dnd-journal .codex-profile{grid-template-columns:minmax(85px,35%) minmax(0,1fr);gap:6px;}
+  .codex-profile-facts{padding:6px 3px;gap:5px;}
+  #dnd-journal .codex-profile-facts h3{font-size:clamp(14px,4vw,21px);}
+  .codex-profile-fact small{font-size:10px;}
+  .codex-profile-fact p{font-size:12px;}
+  #dnd-journal .codex-personal-note{padding:0 3px;font-size:14px;min-height:270px;}
+  #dnd-journal .codex-personal-page h3{font-size:20px;}
+  #dnd-journal .journal-character-grid .journal-nameplate{padding:3px 5px;}
+}
+@media(max-width:360px){#dnd-journal .codex-master-profile{grid-template-columns:1fr;}#dnd-journal .codex-master-profile .codex-profile-portrait{max-width:160px;margin:auto;}}
