@@ -1,17 +1,44 @@
 /* V63.3: independent codex and image library. Never reads private nodes for players. */
 import { ref, get, set, update, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import {slotId,mediaId,validImage,publicCharacter,draftCharacter,imageMeta,readCharacters,readImages,readDrafts,characterTransaction} from './codex-model.mjs?v=64.13.5';
+import {slotId,mediaId,validImage,publicCharacter,draftCharacter,imageMeta,readCharacters,readImages,readDrafts,characterTransaction,storedCharacter,legacyCharacterText,clearLegacyCharacter,nameplateName} from './codex-model.mjs?v=64.14';
 import { PORTRAITS } from './portrait-catalog.mjs?v=64.13.18';
 const APPROVED=Object.fromEntries(PORTRAITS.map(p=>[p.id,p]));
 const UNKNOWN='assets/ui/v63-2/unknown.webp';
-export function createCodex({el,btn,same,onChange}){
+export function createCodex({el,btn,same,onChange,getNote=()=>'',setNote=()=>{}}){
   let owner=null,epoch=0,stops=[],people={},drafts={},images={},privateImages={},ready={characters:false,drafts:false,images:false,privateImages:false},errors={},cache=new Map();
+  const legacyJobs=new Map(),legacyFailures=new Set();
   const master=()=>same()&&window.dndFirebase.isGameMaster===true;
   const db=()=>window.dndFirebase.database;
   const path=p=>ref(db(),'codexV1/'+p);
   const current=()=>same()&&owner===window.dndFirebase.uid;
   function reset(){
-    epoch++;for(const stop of stops)stop();stops=[];owner=null;people={};drafts={};images={};privateImages={};ready={characters:false,drafts:false,images:false,privateImages:false};errors={};cache.clear();gridQuery='';knownOnly=false;
+    epoch++;for(const stop of stops)stop();stops=[];owner=null;people={};drafts={};images={};privateImages={};ready={characters:false,drafts:false,images:false,privateImages:false};errors={};cache.clear();legacyJobs.clear();legacyFailures.clear();gridQuery='';knownOnly=false;
+  }
+  // Clear existing legacy text only after authenticated GM opens the codex.
+  // The old Firebase schema still requires empty compatibility keys.
+  function purgeLegacy(node,raw){
+    if(!master()||!current()||!raw||typeof raw!=='object')return;
+    const isPrivate=node==='privateCharacters',session=epoch;
+    for(const [key,value] of Object.entries(raw)){
+      const jobKey=node+'/'+key;
+      if(slotId(key)!==key||!legacyCharacterText(value,isPrivate)||legacyJobs.has(jobKey))continue;
+      const target=path(jobKey),canWrite=()=>session===epoch&&current()&&master();
+      const work=(async()=>{
+        let record=value;
+        for(let attempt=0;attempt<3&&canWrite();attempt++){
+          if(!legacyCharacterText(record,isPrivate))return;
+          const result=await characterTransaction({subscribe:(ok,fail)=>onValue(target,ok,fail),transact:fn=>runTransaction(target,fn,{applyLocally:false}),expected:record.revision||0,canWrite,next:old=>clearLegacyCharacter(old,isPrivate)});
+          if(result.committed||!canWrite())return;
+          record=(await get(target)).val();
+        }
+        if(canWrite()&&legacyCharacterText(record,isPrivate))throw Error('Legacy cleanup conflict');
+      })();
+      legacyJobs.set(jobKey,work);
+      work.then(()=>{if(canWrite())legacyFailures.delete(jobKey);},()=>{if(canWrite())legacyFailures.add(jobKey);}).finally(()=>{
+        if(legacyJobs.get(jobKey)===work)legacyJobs.delete(jobKey);
+        if(canWrite())onChange();
+      });
+    }
   }
   function start(){
     if(!same())return;
@@ -19,7 +46,7 @@ export function createCodex({el,btn,same,onChange}){
     reset();owner=window.dndFirebase.uid;const session=epoch;
     function watch(node,key,reader,assign){
       stops.push(onValue(path(node),snapshot=>{
-        if(session!==epoch||!current())return;assign(reader(snapshot.val()));ready[key]=true;delete errors[key];onChange();
+        if(session!==epoch||!current())return;const raw=snapshot.val();assign(reader(raw));ready[key]=true;delete errors[key];if(master()&&(node==='publicCharacters'||node==='privateCharacters'))purgeLegacy(node,raw);onChange();
       },()=>{
         if(session!==epoch||!current())return;ready[key]=false;errors[key]=true;assign({});onChange();
       }));
@@ -66,7 +93,7 @@ export function createCodex({el,btn,same,onChange}){
     for(let n=1;n<=100;n++){
       const published=getCharacter(n),draft=master()?drafts[String(n)]:null,record=published||draft,canOpen=!!published||master()&&ready.characters&&ready.drafts;
       const card=canOpen?btn('',()=>open(n),{class:'journal-character-card','data-slot':n,'aria-label':record?.name||'Редактировать слот '+n}):el('div',{class:'journal-character-card','data-slot':n});
-      card.append(portrait(record?.portrait,{class:'journal-portrait',loading:n<=20?'eager':'lazy'},!published&&!!draft&&!images[draft.portrait]),el('div',{class:'journal-nameplate'},published?published.name:draft?'Черновик: '+(draft.name||'№'+n):''));
+      card.append(portrait(record?.portrait,{class:'journal-portrait',loading:n<=20?'eager':'lazy'},!published&&!!draft&&!images[draft.portrait]),el('div',{class:'journal-nameplate'},nameplateName(record?.name)));
       grid.append(card);cards.push({card,record,published,n});
     }
     const empty=el('p',{class:'codex-empty-search'},'Персонажи не найдены.');
@@ -76,7 +103,7 @@ export function createCodex({el,btn,same,onChange}){
         const matches=record?[record.name,record.role,record.location].join(' ').toLocaleLowerCase('ru').includes(q):master()&&String(n)===q;
         const show=(!knownOnly||!!published)&&(!q||matches);card.hidden=!show;if(show)visible++;
       }
-      count.textContent=errors.characters||master()&&errors.drafts?'База недоступна':ready.characters&&(!master()||ready.drafts)?'Открыто: '+Object.keys(people).length+' / 100'+(master()?' · Черновики: '+Object.keys(drafts).filter(id=>!people[id]).length:''):'Загрузка…';
+      count.textContent=master()&&legacyFailures.size?'Не удалось очистить старые сведения. Открой журнал заново.':errors.characters||master()&&errors.drafts?'База недоступна':ready.characters&&(!master()||ready.drafts)?'Открыто: '+Object.keys(people).length+' / 100'+(master()?' · Черновики: '+Object.keys(drafts).filter(id=>!people[id]).length:''):'Загрузка…';
       empty.hidden=visible!==0;
     }
     search.addEventListener('input',()=>{gridQuery=search.value;filter();});
@@ -88,27 +115,58 @@ export function createCodex({el,btn,same,onChange}){
     if(tag==='input')input.type='text';
     input.value=value||'';box.append(el('span',{},label),input);return {box,input};
   }
+  function profileFacts(record){
+    const facts=el('div',{class:'codex-profile-facts'});
+    facts.append(el('h3',{},record?.name||'Без имени'));
+    for(const [label,value] of [['Род занятий',record?.role],['Местонахождение',record?.location]]){
+      if(value){const item=el('div',{class:'codex-profile-fact'});item.append(el('small',{},label),el('p',{},value));facts.append(item);}
+    }
+    return facts;
+  }
+  function renderPlayerProfile(target,record,key,{preview=false,hidden=false}={}){
+    target.replaceChildren();
+    const frame=el('div',{class:'codex-profile codex-player-profile'}),left=el('aside',{class:'codex-profile-portrait'}),right=el('section',{class:'codex-profile-page codex-personal-page'});
+    left.append(portrait(record?.portrait,{class:'journal-portrait'},hidden));
+    frame.append(left,right);target.append(frame);
+    if(!record){right.append(el('p',{},'Этот персонаж пока не открыт.'));return;}
+    left.append(profileFacts(record));
+    const input=el('textarea',{class:'codex-personal-note',maxlength:8000,'aria-label':'Мои записи о персонаже',placeholder:'Что ты знаешь об этом персонаже…','data-npc-note':key});
+    input.value=preview?'':getNote(key);
+    input.readOnly=preview;
+    if(!preview)input.addEventListener('input',()=>{if(current()&&getCharacter(key))setNote(key,input.value);});
+    right.append(el('h3',{},'Мои записи'),input,el('small',{class:'codex-note-hint'},'Только для тебя · сохраняется автоматически'));
+  }
+  function profileSignature(slot){
+    const v=getCharacter(slot);return JSON.stringify(v?[v.name,v.role,v.location,v.portrait,!!images[v.portrait]]:null);
+  }
+  function refreshCharacter(area,slot,back){
+    if(!master()&&area.dataset.codexPlayerVersion!==profileSignature(slot))renderCharacter(area,slot,back);
+  }
+  function refreshPersonalNote(area){
+    const input=area?.querySelector('.codex-personal-note:not([readonly])');
+    if(input&&current()){const value=getNote(input.dataset.npcNote);if(input.value!==value)input.value=value;}
+  }
   function renderCharacter(area,slot,back){
-    const key=slotId(slot);area.replaceChildren();
+    const key=slotId(slot);area.replaceChildren();delete area.dataset.codexPreview;delete area.dataset.codexPlayerVersion;
     if(!key||!current()){area.append(el('p',{},'Карточка недоступна.'));return;}
     const visible=getCharacter(slot),session=epoch;
-    const frame=el('div',{class:'codex-profile'}),left=el('aside',{class:'codex-profile-portrait'}),right=el('section',{class:'codex-profile-page'});
-    left.append(portrait(visible?.portrait,{class:'journal-portrait'}));frame.append(left,right);area.append(frame);
     if(!master()){
-      if(!visible){right.append(el('p',{},'Этот персонаж пока не открыт.'));return;}
-      right.append(el('h3',{},visible.name));
-      for(const [label,value] of [['Род занятий',visible.role],['Местонахождение',visible.location]])if(value)right.append(el('p',{},label+': '+value));
-      right.append(el('p',{class:'codex-description'},visible.description||'Сведения пока не записаны.'));
+      area.dataset.codexPlayerVersion=profileSignature(slot);
+      renderPlayerProfile(area,visible,key);
       return;
     }
+    const switcher=el('div',{class:'codex-view-switch','aria-label':'Вид карточки'}),hint=el('small',{class:'codex-preview-hint'});
+    const frame=el('div',{class:'codex-profile codex-master-profile'}),left=el('aside',{class:'codex-profile-portrait'}),right=el('section',{class:'codex-profile-page'});
+    const previewArea=el('div',{class:'codex-preview-area'});previewArea.hidden=true;
+    left.append(portrait(visible?.portrait,{class:'journal-portrait'}));frame.append(left,right);area.append(switcher,hint,frame,previewArea);
     right.append(el('p',{},'Загрузка карточки…'));
-    Promise.all([get(path('privateCharacters/'+key)),get(path('publicCharacters/'+key))]).then(([snapshot,publicSnapshot])=>{
+    Promise.allSettled([...legacyJobs.values()]).then(()=>Promise.all([get(path('privateCharacters/'+key)),get(path('publicCharacters/'+key))])).then(([snapshot,publicSnapshot])=>{
       if(session!==epoch||!current()||!master()||!right.isConnected)return;
       const raw=snapshot.val(),published=publicSnapshot.val(),draft=draftCharacter(raw||published),draftRevision=raw?.revision||0;
       let expectedDraft=draftRevision,expectedPublic=published?.revision||0,busy=false;
       right.replaceChildren();
       right.append(el('h3',{},'Карточка '+key),el('p',{class:'codex-publish-status'},published?'Открыт игрокам':'Не открыт игрокам'));
-      const fields={name:field('Имя','input',draft.name,100),role:field('Род занятий / роль','input',draft.role,120),location:field('Местонахождение','input',draft.location,160),description:field('Сведения для игроков','textarea',draft.description,8000),secret:field('Только мастер · скрытые сведения','textarea',draft.secret,12000)};
+      const fields={name:field('Имя','input',draft.name,100),role:field('Род занятий / роль','input',draft.role,120),location:field('Местонахождение','input',draft.location,160)};
       for(const f of Object.values(fields))right.append(f.box);
       const portraitLabel=el('label',{class:'codex-field'}),select=el('select',{'aria-label':'Портрет'});
       select.append(el('option',{value:''},'Без портрета'));
@@ -116,11 +174,27 @@ export function createCodex({el,btn,same,onChange}){
       for(const [id,meta] of Object.entries(available))select.append(el('option',{value:id},meta.name));
       if(draft.portrait&&!available[draft.portrait])select.append(el('option',{value:draft.portrait},'Текущий портрет'));
       select.value=draft.portrait;portraitLabel.append(el('span',{},'Утверждённый портрет'),select);right.append(portraitLabel);
-      function showPortrait(){left.replaceChildren(portrait(select.value,{class:'journal-portrait'},!images[select.value]));}
+      const data=()=>draftCharacter({name:fields.name.input.value,role:fields.role.input.value,location:fields.location.input.value,portrait:select.value});
+      const facts=profileFacts(data());
+      function showFacts(){facts.replaceChildren(...profileFacts(data()).childNodes);}
+      function showPortrait(){left.replaceChildren(portrait(select.value,{class:'journal-portrait'},!images[select.value]),facts);}
       showPortrait();select.addEventListener('change',showPortrait);
+      for(const f of Object.values(fields))f.input.addEventListener('input',showFacts);
+      const editButton=btn('Вид мастера',()=>setMode(false),{'aria-pressed':'true'}),previewButton=btn('Вид игрока',()=>setMode(true),{'aria-pressed':'false'});
+      switcher.append(editButton,previewButton);
+      function setMode(isPreview){
+        if(busy||!current()||!master())return;
+        frame.hidden=isPreview;previewArea.hidden=!isPreview;area.dataset.codexPreview=String(isPreview);
+        editButton.setAttribute('aria-pressed',String(!isPreview));previewButton.setAttribute('aria-pressed',String(isPreview));
+        hint.textContent=isPreview?(expectedPublic?'Предпросмотр текущих данных · без доступа к записям игроков':'Предпросмотр черновика · игрокам пока недоступен'):'';
+        hint.hidden=!isPreview;
+        if(isPreview){const v=data();renderPlayerProfile(previewArea,v,key,{preview:true,hidden:!images[v.portrait]});}
+        else previewArea.replaceChildren();
+      }
+      hint.hidden=true;
       const message=el('p',{class:'codex-message','aria-live':'polite'}),actions=el('div',{class:'codex-actions'});
-      const inputs=[...Object.values(fields).map(f=>f.input),select];
-      const data=()=>draftCharacter({name:fields.name.input.value,role:fields.role.input.value,location:fields.location.input.value,description:fields.description.input.value,secret:fields.secret.input.value,portrait:select.value});
+      if(legacyFailures.size)message.textContent='Не все старые сведения удалось очистить. Открой журнал заново.';
+      const inputs=[...Object.values(fields).map(f=>f.input),select,editButton,previewButton];
       function lock(value){busy=value;for(const x of [...inputs,...actions.querySelectorAll('button')])x.disabled=value;}
       const canWrite=()=>session===epoch&&current()&&master();
       function commit(node,expected,next){
@@ -128,8 +202,8 @@ export function createCodex({el,btn,same,onChange}){
         return characterTransaction({subscribe:(ok,fail)=>onValue(target,ok,fail),transact:fn=>runTransaction(target,fn,{applyLocally:false}),expected,canWrite,next});
       }
       async function saveDraft(v){
-        const result=await commit('privateCharacters',expectedDraft,()=>({...v,revision:expectedDraft+1}));
-        if(!result.committed)throw Error('Версия черновика изменилась. Скопируй несохранённый текст и открой карточку заново.');
+        const result=await commit('privateCharacters',expectedDraft,()=>({...storedCharacter(v,true),revision:expectedDraft+1}));
+        if(!result.committed)throw Error('Версия черновика изменилась. Открой карточку заново.');
         expectedDraft=result.snapshot.val().revision;
         if(canWrite()){drafts[key]=publicCharacter(result.snapshot.val());onChange();}
       }
@@ -138,7 +212,7 @@ export function createCodex({el,btn,same,onChange}){
         const v=data();
         if(kind==='publish'&&!v.name){message.textContent='Укажи имя персонажа.';return;}
         if(kind==='publish'&&v.portrait&&!APPROVED[v.portrait]&&!images[v.portrait]&&!privateImages[v.portrait]){message.textContent='Портрет отсутствует в библиотеке.';return;}
-        if(kind==='publish'&&!confirm('Открыть указанные сведения всем игрокам?'+(v.portrait&&!APPROVED[v.portrait]&&!images[v.portrait]?' Выбранный закрытый портрет также станет доступен.':'')))return;
+        if(kind==='publish'&&!confirm('Открыть карточку всем игрокам?'+(v.portrait&&!APPROVED[v.portrait]&&!images[v.portrait]?' Выбранный закрытый портрет также станет доступен.':'')))return;
         if(kind==='hide'&&!confirm('Снова скрыть карточку от игроков? Уже увиденные сведения и изображения не будут отозваны с их устройств.'))return;
         lock(true);message.textContent='Сохранение…';
         try{
@@ -148,11 +222,11 @@ export function createCodex({el,btn,same,onChange}){
             expectedPublic=0;if(canWrite()){delete people[key];onChange();}message.textContent='Карточка скрыта.';right.querySelector('.codex-publish-status').textContent='Не открыт игрокам';
           }else{
             await saveDraft(v);
-            if(session!==epoch||!current())return;
+            if(!canWrite())return;
             if(kind==='publish'){
               if(v.portrait&&!APPROVED[v.portrait]&&!images[v.portrait])await publishImage(v.portrait);
-              if(session!==epoch||!current())return;
-              const result=await commit('publicCharacters',expectedPublic,()=>({...publicCharacter(v),revision:expectedPublic+1}));
+              if(!canWrite())return;
+              const result=await commit('publicCharacters',expectedPublic,()=>({...storedCharacter(v),revision:expectedPublic+1}));
               if(!result.committed)throw Error('Черновик сохранён, но открытая карточка уже изменилась. Открой её заново.');
               expectedPublic=result.snapshot.val().revision;if(canWrite()){people[key]=publicCharacter(result.snapshot.val());onChange();}right.querySelector('.codex-publish-status').textContent='Открыт игрокам';
             }
@@ -245,5 +319,5 @@ export function createCodex({el,btn,same,onChange}){
       holder.replaceChildren(el('img',{src:data,alt:meta.name,loading:'lazy'}),el('small',{},meta.name));
     });
   }
-  return {start,reset,getCharacter,getImage,renderGrid,renderCharacter,renderGallery,makePicker,refreshPicker,renderImageReference};
+  return {start,reset,getCharacter,getImage,renderGrid,renderCharacter,refreshCharacter,refreshPersonalNote,renderGallery,makePicker,refreshPicker,renderImageReference};
 }
