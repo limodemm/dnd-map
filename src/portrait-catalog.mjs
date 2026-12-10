@@ -25,5 +25,10 @@ export const PORTRAITS=Object.freeze([
     "id": "npc-klaasje",
     "name": "Клаасье",
     "src": "assets/portraits/npc-klaasje-headroom.svg"
+  },
+  {
+    "id": "npc-bartich",
+    "name": "Бартич",
+    "src": "assets/portraits/npc-bartich.webp"
   }
 ]);
