@@ -10,5 +10,20 @@ export const PORTRAITS=Object.freeze([
     "id": "npc-bald-warrior",
     "name": "Лысый бородатый воин",
     "src": "assets/portraits/npc-bald-warrior-full.svg"
+  },
+  {
+    "id": "npc-kroyl",
+    "name": "Кройл",
+    "src": "assets/portraits/npc-kroyl.webp"
+  },
+  {
+    "id": "npc-mantis",
+    "name": "Мантис",
+    "src": "assets/portraits/npc-mantis.webp"
+  },
+  {
+    "id": "npc-klaasje",
+    "name": "Клаасье",
+    "src": "assets/portraits/npc-klaasje.webp"
   }
 ]);
