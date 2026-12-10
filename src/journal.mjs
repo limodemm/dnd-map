@@ -1,7 +1,7 @@
 /* V63: private journal. Uses the existing Firebase app; never touches map data. */
 import { ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import { createCodex } from './journal-codex.mjs?v=64.13.18';
-import { parseReference } from './codex-model.mjs?v=64.13.5';
+import { createCodex } from './journal-codex.mjs?v=64.14';
+import { parseReference } from './codex-model.mjs?v=64.14';
 const M=window.DndJournalModel, wrapper=document.getElementById('map-wrapper');
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
 const btn=(label,action,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',action);return b;};
@@ -13,13 +13,13 @@ const storageKey=()=> 'dnd-journal-v1:'+uid;
 const note=()=>doc.entries.find(e=>e.type==='note'&&e.id===selected);
 const lastNote=()=>doc.entries.filter(e=>e.type==='note').at(-1)?.id||null;
 let characterSlot=null,returnScreen='characters',codexArea=null,codexPicker=null,galleryInsert=null,gallerySelection=null;
-const codex=createCodex({el,btn,same,onChange:()=>{
+const codex=createCodex({el,btn,same,getNote:slot=>M.characterNote(doc,slot),setNote:(slot,value)=>{if(same()&&M.setCharacterNote(doc,slot,value))changed();},onChange:()=>{
   if(!root||root.hidden)return;
   if(screen==='characters'&&characterSlot===null&&codexArea)codex.renderGrid(codexArea,openCharacter);
   if(screen==='notes'&&codexPicker)codex.refreshPicker(codexPicker);
   if(screen==='notes'&&preview)renderDetail();
   if(screen==='characters'&&characterSlot!==null&&codexArea){
-    if(window.dndFirebase?.isGameMaster!==true)codex.renderCharacter(codexArea,characterSlot,()=>{characterSlot=null;render();});
+    if(window.dndFirebase?.isGameMaster!==true)codex.refreshCharacter(codexArea,characterSlot,()=>{characterSlot=null;render();});
     renderCharacterLinks();
   }
   if(screen==='gallery'&&codexArea)codex.renderGallery(codexArea,galleryInsert);
@@ -57,7 +57,7 @@ function applyCloud(r){
   doc=r.doc;revision=r.revision;dirty=false;cloud='ready';notice='';persist();
   if(!note())selected=null;
   if(screen==='notes'&&root&&!root.hidden){renderList();renderDetail();}
-  if(screen==='characters'&&characterSlot!==null&&root&&!root.hidden)renderCharacterLinks();
+  if(screen==='characters'&&characterSlot!==null&&root&&!root.hidden){codex.refreshPersonalNote(codexArea);renderCharacterLinks();}
 }
 function receive(value){
   if(value===null){
@@ -119,7 +119,7 @@ function exportBackup(){
 function acceptRemote(){
   if(!same()||!confirm('Принять облачную версию? Текущие записи будут сохранены отдельным локальным черновиком.'))return;
   try{localStorage.setItem(storageKey()+':recovery:'+Date.now(),JSON.stringify(M.clean(doc)));}catch(e){notice='Не удалось сохранить черновик. Сначала скачай его.';renderStatus();return;}
-  if(remote)applyCloud(remote);else{doc=M.empty();revision=0;dirty=false;cloud='ready';notice='';persist();renderList();renderDetail();}
+  if(remote)applyCloud(remote);else{doc=M.empty();revision=0;dirty=false;cloud='ready';notice='';persist();if(screen==='notes'){renderList();renderDetail();}else if(screen==='characters'){codex.refreshPersonalNote(codexArea);renderCharacterLinks();}}
 }
 function setScreen(next){
   screen=next;preview=false;characterSlot=null;galleryInsert=null;gallerySelection=null;render();
@@ -226,7 +226,7 @@ function render(){
     if(!note())selected=lastNote();
     renderList();renderDetail();
   }
-  if(screen==='notes'){
+  if(screen==='notes'||screen==='characters'&&characterSlot!==null&&window.dndFirebase?.isGameMaster!==true){
     const footer=el('footer',{class:'journal-footer'});
     status=el('span',{'aria-live':'polite'});
     reloadButton=btn('Принять облачную версию',acceptRemote);
