@@ -19,7 +19,7 @@ export const PORTRAITS=Object.freeze([
   {
     "id": "npc-mantis",
     "name": "Мантис",
-    "src": "assets/portraits/npc-mantis-headroom.svg"
+    "src": "assets/portraits/npc-mantis-headroom.svg?v=64.14.15"
   },
   {
     "id": "npc-klaasje",
