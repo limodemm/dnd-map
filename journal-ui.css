@@ -490,11 +490,11 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   display:block;
   width:100%;
   margin:0;
-  padding:clamp(5px,.65vw,9px) clamp(6px,1vw,12px);
-  border:9px solid transparent;
-  border-image:url('assets/ui/v61-1/atlas-frame.webp') 48 / 9px stretch;
-  background:linear-gradient(110deg,#3b2b20e8,#211913ed 50%,#3b2b20e8),url('background.jpg') center/250px auto;
-  box-shadow:inset 0 0 0 1px #8e70483b,inset 0 0 12px #0009,0 2px 4px #0006;
+  padding:clamp(7px,.9vw,13px) 13% clamp(18px,2.1vw,27px);
+  min-height:clamp(48px,5vw,71px);
+  border:0;border-image:none;
+  background: url('assets/ui/v64/codex-nameplate-open.svg?v=64.14.8') center top/100% 100% no-repeat;
+  box-shadow:none;
   text-align:center;
 }
 #dnd-journal .codex-profile-meta{
@@ -530,11 +530,21 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 }
 @media(max-width:650px){
   #dnd-journal .codex-profile-facts>h3{
-    border-width:6px;border-image-width:6px;
-    padding:4px 3px;
+    padding:5px 13% 17px;
+    min-height:44px;
   }
   #dnd-journal .codex-profile-meta>.codex-profile-fact{
     border-width:4px;border-image-width:4px;
     padding:2px 3px;gap:2px;
   }
+}
+
+/* V64.14.8 — open nameplate is a continuation of the portrait rails.
+   8% of a 3:4 portrait height equals 10.6667% of the column width. */
+#dnd-journal .codex-profile-portrait:has(>.codex-profile-facts)>.journal-portrait-frame{
+  clip-path:inset(0 0 8% 0);
+}
+#dnd-journal .codex-profile-portrait:has(>.journal-portrait-frame)>.codex-profile-facts{
+  margin-top:-10.6667%;
+  position:relative;z-index:2;
 }
