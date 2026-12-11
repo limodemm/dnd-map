@@ -60,5 +60,10 @@ export const PORTRAITS=Object.freeze([
     "id": "npc-oscar-maeren",
     "name": "Оскар Мэрен",
     "src": "assets/portraits/npc-oscar-maeren.webp"
+  },
+  {
+    "id": "npc-tilda-vost",
+    "name": "Тильда Вост",
+    "src": "assets/portraits/npc-tilda-vost.webp"
   }
 ]);

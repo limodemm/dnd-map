@@ -1,6 +1,6 @@
 /* V63: private journal. Uses the existing Firebase app; never touches map data. */
 import { ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import { createCodex } from './journal-codex.mjs?v=64.14.16';
+import { createCodex } from './journal-codex.mjs?v=64.14.17';
 import { parseReference } from './codex-model.mjs?v=64.14.11';
 const M=window.DndJournalModel, wrapper=document.getElementById('map-wrapper');
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
