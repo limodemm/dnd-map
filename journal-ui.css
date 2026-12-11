@@ -512,3 +512,22 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
     padding:2px 3px;gap:2px;
   }
 }
+
+/* V64.14.12 — gallery nameplates fill their entire backing, without changing the bronze artwork. */
+#dnd-journal .journal-character-grid .journal-character-card{
+  padding:0;
+}
+#dnd-journal .journal-character-grid .journal-character-card>.journal-portrait-frame{
+  margin:0 0 2px;
+}
+#dnd-journal .journal-character-grid .journal-character-card>.journal-nameplate{
+  display:block;
+  width:100%;
+  box-sizing:border-box;
+  margin:0;
+  padding:0 3px;
+  min-height:max(clamp(15px,1.7vw,24px),calc(1.1em + 6px));
+  border-width:3px;
+  border-image-width:3px;
+  text-align:center;
+}
