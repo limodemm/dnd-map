@@ -65,5 +65,10 @@ export const PORTRAITS=Object.freeze([
     "id": "npc-tilda-vost",
     "name": "Тильда Вост",
     "src": "assets/portraits/npc-tilda-vost.webp"
+  },
+  {
+    "id": "npc-drikit",
+    "name": "Дрикит",
+    "src": "assets/portraits/npc-drikit.webp"
   }
 ]);
