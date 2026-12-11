@@ -531,9 +531,3 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   border-image-width:3px;
   text-align:center;
 }
-
-/* V64.14.13 — evenly inset gallery nameplates, preserving height and artwork. */
-#dnd-journal .journal-character-grid .journal-character-card>.journal-nameplate{
-  width:90%;
-  margin:0 auto;
-}
