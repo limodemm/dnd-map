@@ -48,3 +48,27 @@ test('nameplate is only the first word, and legacy character text is removed',()
   assert.equal(Object.hasOwn(publicCharacter(old),'description'),false);
   assert.equal(old.secret,'old private');
 });
+
+import {orderedCharacterSlots} from '../src/codex-model.mjs';
+test('gallery: published names first, named drafts second, empty slots last',()=>{
+  const published={8:{name:'Марта Верн'},44:{name:'Арвар'},3:{name:'Кройл'},71:{name:'Марк Солт'}};
+  const drafts={1:{name:'Бартич'},9:{name:'Элиас Вэль'},22:{name:'Алексей'},2:{name:'   '},8:{name:'Аарон'}};
+  const old=JSON.stringify({published,drafts});
+  const order=orderedCharacterSlots(published,drafts);
+  assert.deepEqual(order.slice(0,7),[44,3,71,8,22,1,9]);
+  assert.deepEqual(order.slice(7,11),[2,4,5,6]);
+  assert.equal(order.length,100);
+  assert.equal(new Set(order).size,100);
+  assert.equal(JSON.stringify({published,drafts}),old);
+  // Players receive only public data; private draft names cannot affect their order.
+  assert.deepEqual(orderedCharacterSlots(published).slice(0,8),[44,3,71,8,1,2,4,5]);
+});
+test('gallery: Russian collation, full-name ties and publication transitions',()=>{
+  const published={6:{name:'Яков'},2:{name:'Егор'},10:{name:'Анна Ярова'},15:{name:'анна Белова'},18:{name:'Ёлка'}};
+  const drafts={1:{name:'Адам'},9:{name:'Анна Белова'},7:{name:'   '},12:{name:'Анна Белова'}};
+  assert.deepEqual(orderedCharacterSlots(published,drafts).slice(0,8),[15,10,2,18,6,1,9,12]);
+  published[1]=drafts[1];
+  assert.deepEqual(orderedCharacterSlots(published,drafts).slice(0,8),[1,15,10,2,18,6,9,12]);
+  delete published[1];
+  assert.deepEqual(orderedCharacterSlots(published,drafts).slice(0,8),[15,10,2,18,6,1,9,12]);
+});

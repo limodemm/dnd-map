@@ -67,3 +67,14 @@ export function readDrafts(raw){
   }
   return out;
 }
+
+/* Presentation order only: stable slot IDs remain the keys for all saved data. */
+const characterCollator=new Intl.Collator('ru',{usage:'sort',sensitivity:'accent'});
+export function orderedCharacterSlots(published={},drafts={}){
+  const entries=Array.from({length:100},(_,i)=>{
+    const n=i+1,visible=published[n],name=(visible||drafts[n])?.name?.trim()||'';
+    return {n,name,group:visible?0:name?1:2};
+  });
+  return entries.sort((a,b)=>a.group-b.group||
+    (a.group<2?characterCollator.compare(a.name,b.name):0)||a.n-b.n).map(v=>v.n);
+}

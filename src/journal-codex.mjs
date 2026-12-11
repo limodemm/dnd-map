@@ -1,6 +1,6 @@
 /* V63.3: independent codex and image library. Never reads private nodes for players. */
 import { ref, get, set, update, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import {slotId,mediaId,validImage,publicCharacter,draftCharacter,imageMeta,readCharacters,readImages,readDrafts,characterTransaction,storedCharacter,legacyCharacterText,clearLegacyCharacter,nameplateName} from './codex-model.mjs?v=64.14';
+import {slotId,mediaId,validImage,publicCharacter,draftCharacter,imageMeta,readCharacters,readImages,readDrafts,characterTransaction,storedCharacter,legacyCharacterText,clearLegacyCharacter,nameplateName,orderedCharacterSlots} from './codex-model.mjs?v=64.14.11';
 import { PORTRAITS } from './portrait-catalog.mjs?v=64.13.18';
 const APPROVED=Object.fromEntries(PORTRAITS.map(p=>[p.id,p]));
 const UNKNOWN='assets/ui/v63-2/unknown.webp';
@@ -90,10 +90,10 @@ export function createCodex({el,btn,same,onChange,getNote=()=>'',setNote=()=>{}}
     const count=el('small',{'aria-live':'polite'}),known=btn('Только открытые',()=>{knownOnly=!knownOnly;known.setAttribute('aria-pressed',String(knownOnly));filter();},{'aria-pressed':String(knownOnly)});
     tools.append(search,known,count);area.append(tools);
     const grid=el('div',{class:'journal-character-grid'}),cards=[];
-    for(let n=1;n<=100;n++){
+    for(const n of orderedCharacterSlots(people,master()?drafts:{})){
       const published=getCharacter(n),draft=master()?drafts[String(n)]:null,record=published||draft,canOpen=!!published||master()&&ready.characters&&ready.drafts;
       const card=canOpen?btn('',()=>open(n),{class:'journal-character-card','data-slot':n,'aria-label':record?.name||'Редактировать слот '+n}):el('div',{class:'journal-character-card','data-slot':n});
-      card.append(portrait(record?.portrait,{class:'journal-portrait',loading:n<=20?'eager':'lazy'},!published&&!!draft&&!images[draft.portrait]),el('div',{class:'journal-nameplate'},nameplateName(record?.name)));
+      card.append(portrait(record?.portrait,{class:'journal-portrait',loading:cards.length<20?'eager':'lazy'},!published&&!!draft&&!images[draft.portrait]),el('div',{class:'journal-nameplate'},nameplateName(record?.name)));
       grid.append(card);cards.push({card,record,published,n});
     }
     const empty=el('p',{class:'codex-empty-search'},'Персонажи не найдены.');
