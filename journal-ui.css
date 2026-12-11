@@ -487,15 +487,19 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   gap:clamp(7px,.8vw,11px);
 }
 #dnd-journal .codex-profile-facts>h3{
-  display:block;
-  width:100%;
-  margin:0;
-  padding:clamp(7px,.9vw,13px) 13% clamp(18px,2.1vw,27px);
+  display:block;position:relative;
+  width:100%;margin:0;
+  padding:clamp(7px,.9vw,13px) 9% clamp(18px,2.1vw,27px);
   min-height:clamp(48px,5vw,71px);
   border:0;border-image:none;
-  background: url('assets/ui/v64/codex-nameplate-open.svg?v=64.14.8') center top/100% 100% no-repeat;
-  box-shadow:none;
-  text-align:center;
+  background:linear-gradient(115deg,#493628db,#201914eb 64%,#33261ee8),url('background.jpg') center/250px auto;
+  background-color:#241c15;
+  box-shadow:inset 0 0 14px #0007,0 2px 5px #0007;
+  text-shadow:0 1px 2px #000b;text-align:center;
+}
+#dnd-journal .codex-profile-facts>h3::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:url('assets/ui/v64/codex-nameplate-photo-frame.svg?v=64.14.9') center/100% 100% no-repeat;
 }
 #dnd-journal .codex-profile-meta{
   grid-auto-rows:1fr;
@@ -530,7 +534,7 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 }
 @media(max-width:650px){
   #dnd-journal .codex-profile-facts>h3{
-    padding:5px 13% 17px;
+    padding:5px 9% 17px;
     min-height:44px;
   }
   #dnd-journal .codex-profile-meta>.codex-profile-fact{
@@ -539,12 +543,5 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   }
 }
 
-/* V64.14.8 — open nameplate is a continuation of the portrait rails.
-   8% of a 3:4 portrait height equals 10.6667% of the column width. */
-#dnd-journal .codex-profile-portrait:has(>.codex-profile-facts)>.journal-portrait-frame{
-  clip-path:inset(0 0 8% 0);
-}
-#dnd-journal .codex-profile-portrait:has(>.journal-portrait-frame)>.codex-profile-facts{
-  margin-top:-10.6667%;
-  position:relative;z-index:2;
-}
+
+/* V64.14.9: full original portrait separator; the nameplate continues below it. */
