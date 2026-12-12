@@ -679,3 +679,15 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 #dnd-journal[data-compact="true"] .journal-book-scroll>.journal-book-stage{
   min-height:max(100%,var(--journal-paper-height,420px));
 }
+
+/* V64.18.10: the outer paper reader owns vertical gestures. The inner
+   horizontal viewport remains scrollable by code, but must not contain
+   vertical overscroll or swallow touches at its zero vertical range. */
+#dnd-journal[data-compact="true"] .journal-book-scroll>.journal-book-stage{
+  overflow:clip;
+  touch-action:pan-y;
+}
+#dnd-journal[data-compact="true"] .journal-book-stage .journal-book-viewport{
+  overscroll-behavior-y:auto;
+  touch-action:pan-y;
+}

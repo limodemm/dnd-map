@@ -2,7 +2,7 @@
 import { ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
 import { createCodex } from './journal-codex.mjs?v=64.18.6';
 import { parseReference } from './codex-model.mjs?v=64.14.11';
-import {renderRich,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection,pageTurnPlan,bookColumnLayout,journalKeyboardOpen,minimumPaperHeight} from './journal-book.mjs?v=64.18.8';
+import {renderRich,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection,pageTurnPlan,bookColumnLayout,journalKeyboardOpen,minimumPaperHeight,bindPaperSwipe} from './journal-book.mjs?v=64.18.10';
 import {makeNpcMatcher,mentionedNpcSlots,autoNpcRanges,mentionAtPoint,mentionAtCaret} from './journal-mentions.mjs?v=64.18.6';
 const M=window.DndJournalModel, wrapper=document.getElementById('map-wrapper');
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
@@ -661,6 +661,7 @@ function renderDetail(){
   bookFlow=el('div',{class:'journal-book-flow'});bookViewport.append(bookFlow,el('div',{class:'journal-book-tail','aria-hidden':'true'}));
   const stage=el('div',{class:'journal-book-stage'});stage.append(bookViewport);
   const reader=el('div',{class:'journal-book-scroll','aria-label':'Страницы книги, вертикальная прокрутка'});reader.append(stage);detail.append(reader);
+  bindPaperSwipe(reader,()=>compactMedia.matches&&!bookTurn);
   for(const g of M.timeline(doc)){
     const divider=el('div',{class:'journal-book-session','data-book-session':g.session});
     divider.append(el('span',{},'✧'),el('strong',{},M.sessionTitle(doc,g.session)),el('span',{},'✧'));bookFlow.append(divider);
