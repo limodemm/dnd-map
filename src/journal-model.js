@@ -88,12 +88,8 @@
     if(!e||!Number.isInteger(n)||!doc.sessions.includes(n))return false;
     e.session=n;e.updatedAt=now;return true;
   }
-  function deleteSession(doc,n,removeNotes=false){
+  function deleteSession(doc,n){
     if(!doc.sessions.includes(n))return false;
-    const index=doc.sessions.indexOf(n),destination=doc.sessions[index-1]??doc.sessions[index+1]??null;
-    const notes=doc.entries.filter(e=>e.type==='note'&&e.session===n);
-    if(notes.length&&!removeNotes&&destination===null)return false;
-    if(!removeNotes&&destination!==null)for(const e of notes)e.session=destination;
     doc.entries=doc.entries.filter(e=>e.session!==n);
     doc.sessions=doc.sessions.filter(x=>x!==n);
     if(doc.sessionTitles){delete doc.sessionTitles[n];if(!Object.keys(doc.sessionTitles).length)delete doc.sessionTitles;}

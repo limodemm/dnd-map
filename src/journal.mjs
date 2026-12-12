@@ -315,11 +315,11 @@ function removeSession(session){
   const groups=M.timeline(doc),group=groups.find(g=>g.session===session);if(!group)return;
   const i=groups.indexOf(group),neighbor=groups[i-1]||groups[i+1];
   const count=group.notes.length;
-  const message='Удалить «'+M.sessionTitle(doc,session)+'»? '+(count?(neighbor?'Записи ('+count+') будут сохранены в «'+M.sessionTitle(doc,neighbor.session)+'».':'Это последняя сессия. Вместе с ней будут удалены '+count+' записи.'):'Сессия пуста.');
+  const message='Удалить «'+M.sessionTitle(doc,session)+'»? '+(count?'Все записи этой сессии ('+count+') будут удалены вместе с ней.':'Сессия пуста.');
   if(!confirm(message))return;
   // Retain a recoverable local snapshot before a destructive action.
   try{localStorage.setItem(storageKey()+':recovery:'+Date.now(),JSON.stringify(M.clean(doc)));}catch(e){alert('Не удалось создать резервную копию. Сессия не удалена.');return;}
-  if(!M.deleteSession(doc,session,!neighbor))return;
+  if(!M.deleteSession(doc,session))return;
   if(!note())selected=null;activeSession=note()?.session??neighbor?.session??doc.session;
   collapsedSessions.delete(session);if(sessionFilter===session)sessionFilter='all';
   changed();render();
