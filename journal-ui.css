@@ -11,7 +11,7 @@ body.dnd-journal-open #settlement-tools,body.dnd-journal-open #settlement-tools-
 body.dnd-journal-open #marker-form {visibility:hidden!important;}
 #dnd-journal[hidden],#dnd-journal [hidden]{display:none!important;}
 #dnd-journal{
-  position:absolute;z-index:7;inset:var(--map-frame-inset,-9px);margin:var(--atlas-rail-thickness,11.54px);
+  position:absolute;z-index:7;inset:var(--dnd-panel-frame-inset,var(--map-frame-inset,-9px));margin:var(--atlas-rail-thickness,11.54px);
   display:flex;flex-direction:column;min-width:0;min-height:0;box-sizing:border-box;
   background:linear-gradient(130deg,#342b23ed,#1e1b18f5),url('background.jpg') center/cover;
   color:#d4c6a9;font:14px Georgia,serif;padding:10px;gap:8px;overflow:hidden;
@@ -601,16 +601,16 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
    These controls are absent from the desktop layout. */
 .journal-filters,.journal-book-extra{display:contents;}
 #dnd-journal .journal-toc-toggle,#dnd-journal .journal-tools-toggle,#dnd-journal .journal-keyboard-done{display:none;}
-#dnd-journal[data-compact="true"][data-section="notes"]{
+#dnd-journal[data-compact="true"]{
   position:fixed;inset:auto;top:var(--app-viewport-top,0px);left:var(--app-viewport-left,0px);
   width:var(--app-viewport-width,100vw);height:var(--app-viewport-height,100dvh);margin:0;
   padding:max(4px,env(safe-area-inset-top,0px)) max(4px,env(safe-area-inset-right,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));
   gap:3px;z-index:3000;
 }
-#dnd-journal[data-compact="true"][data-section="notes"] .journal-header{
+#dnd-journal[data-compact="true"] .journal-header{
   min-height:30px;padding:0 2px 3px;grid-template-columns:minmax(0,1fr) minmax(0,3fr) minmax(0,1fr);border-bottom-width:3px;border-image-width:0 0 3px 0;
 }
-#dnd-journal[data-compact="true"][data-section="notes"] .journal-header h2{font-size:clamp(18px,3vw,26px);}
+#dnd-journal[data-compact="true"] .journal-header h2{font-size:clamp(18px,3vw,26px);}
 #dnd-journal[data-compact="true"][data-section="notes"] button{min-height:32px;padding:3px 6px;border-width:3px;border-image-width:3px;font-size:14px;}
 #dnd-journal[data-compact="true"] .journal-note-tools{
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
