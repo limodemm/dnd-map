@@ -2,11 +2,12 @@
 import { ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
 import { createCodex } from './journal-codex.mjs?v=64.14.19';
 import { parseReference } from './codex-model.mjs?v=64.14.11';
+import {renderRich,serializeRich,spreadForOffset} from './journal-book.mjs?v=64.18.0';
 const M=window.DndJournalModel, wrapper=document.getElementById('map-wrapper');
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
 const btn=(label,action,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',action);return b;};
 let uid=null,icon=null,root=null,screen='menu',doc=M.empty(),revision=0,dirty=false,remote=null,cloud='local',pending=false,unsub=null,unsubConnection=null,connected=false,epoch=0,timer=null,selected=null,query='',onlyPinned=false,preview=false,status=null,list=null,detail=null,search=null,syncButton=null,reloadButton=null,localFailure=false,notice='';
-let collapsedSessions=new Set(),sessionFilter='all';
+let collapsedSessions=new Set(),sessionFilter='all',activeSession=null,bookViewport=null,bookFlow=null,bookFooter=null,bookToolbar=null,bookRange=null,bookEditor=null,bookResize=null;
 const allowed=()=>Boolean(window.dndFirebase?.ready&&window.dndFirebase?.uid&&window.dndFirebase?.auth?.currentUser?.uid===window.dndFirebase.uid);
 const same=()=>allowed()&&window.dndFirebase.uid===uid;
 const storageKey=()=> 'dnd-journal-v1:'+uid;
@@ -17,7 +18,7 @@ const codex=createCodex({el,btn,same,getNote:slot=>M.characterNote(doc,slot),set
   if(!root||root.hidden)return;
   if(screen==='characters'&&characterSlot===null&&codexArea)codex.renderGrid(codexArea,openCharacter);
   if(screen==='notes'&&codexPicker)codex.refreshPicker(codexPicker);
-  if(screen==='notes'&&preview)renderDetail();
+  if(screen==='notes'&&bookFlow)refreshBookReferences();
   if(screen==='characters'&&characterSlot!==null&&codexArea){
     if(window.dndFirebase?.isGameMaster!==true)codex.refreshCharacter(codexArea,characterSlot,()=>{characterSlot=null;render();});
     renderCharacterLinks();
@@ -55,7 +56,8 @@ function changed(){
 }
 function applyCloud(r){
   doc=r.doc;revision=r.revision;dirty=false;cloud='ready';notice='';persist();
-  if(!note())selected=null;
+  if(!note())selected=lastNote();
+  if(!doc.sessions.includes(activeSession))activeSession=note()?.session??doc.session;
   if(screen==='notes'&&root&&!root.hidden){renderList();renderDetail();}
   if(screen==='characters'&&characterSlot!==null&&root&&!root.hidden){codex.refreshPersonalNote(codexArea);renderCharacterLinks();}
 }
@@ -145,7 +147,7 @@ function renderCharacterLinks(){
   section.append(el('h3',{},'Упоминания в моих записях · '+notes.length));
   if(!notes.length)section.append(el('p',{},'Пока нет записей со ссылкой на этого персонажа.'));
   for(const entry of notes){
-    const b=btn('',()=>{selected=entry.id;query='';onlyPinned=false;sessionFilter='all';collapsedSessions.delete(entry.session);setScreen('notes');preview=true;renderDetail();});
+    const b=btn('',()=>{selected=entry.id;query='';onlyPinned=false;sessionFilter='all';collapsedSessions.delete(entry.session);setScreen('notes');});
     b.append(el('strong',{},entry.title||'Без названия'),el('small',{},M.sessionTitle(doc,entry.session)));section.append(b);
   }
   codexArea.append(section);
@@ -178,7 +180,7 @@ function build(){
   root.addEventListener('keydown',e=>{
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return;}
     if(e.key==='Tab'){
-      const f=[...root.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled)')].filter(n=>!n.hidden&&n.getClientRects().length);
+      const f=[...root.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[contenteditable=true]')].filter(n=>!n.hidden&&n.getClientRects().length);
       if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1)?.focus();}
       else if(!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0]?.focus();}
     }
@@ -187,6 +189,7 @@ function build(){
 }
 function render(){
   if(!root||root.hidden)return;
+  bookResize?.disconnect();bookResize=null;bookViewport=null;bookFlow=null;bookRange=null;bookEditor=null;
   root.replaceChildren();status=null;syncButton=null;reloadButton=null;codexArea=null;codexPicker=null;
   root.dataset.section=screen;
   const header=el('header',{class:'journal-header'});
@@ -224,13 +227,15 @@ function render(){
     if(!Array.from(sessions.options).some(o=>o.value===String(sessionFilter)))sessionFilter='all';
     sessions.value=String(sessionFilter);
     sessions.addEventListener('change',()=>{sessionFilter=sessions.value==='all'?'all':Number(sessions.value);if(sessionFilter!=='all')collapsedSessions.delete(sessionFilter);renderList();});
-    top.append(btn('+ Запись',()=>create('note')),btn('Новая сессия',()=>create('session'),{title:'Поставить разделительную черту и начать следующую сессию'}),search,sessions,pin);
+    const newNote=btn('+ Запись',()=>create('note'),{class:'journal-new-note'});newNote.disabled=!doc.sessions.length;
+    top.append(newNote,btn('Новая сессия',()=>create('session'),{title:'Поставить разделительную черту и начать следующую сессию'}),search,sessions,pin);
     root.append(top);
     const workspace=el('div',{class:'journal-workspace'});
     list=el('nav',{class:'journal-list','aria-label':'Записи и сессии'});
     detail=el('section',{class:'journal-page','aria-label':'Редактор записи'});
     workspace.append(list,detail);root.append(workspace);
     if(!note())selected=lastNote();
+    if(!doc.sessions.includes(activeSession))activeSession=note()?.session??doc.session;
     renderList();renderDetail();
   }
   if(screen==='notes'||screen==='characters'&&characterSlot!==null&&window.dndFirebase?.isGameMaster!==true){
@@ -245,16 +250,16 @@ function render(){
 }
 function create(type){
   if(!same())return;
-  const entry=M.add(doc,type,id(),gameTime(),Date.now());
+  const entry=M.add(doc,type,id(),gameTime(),Date.now(),activeSession??doc.session);
   if(!entry){notice='Достигнут предел записей журнала.';renderStatus();return;}
   query='';onlyPinned=false;sessionFilter='all';collapsedSessions.delete(entry.session);
-  if(type==='note')selected=entry.id;
+  activeSession=entry.session;selected=type==='note'?entry.id:null;
   changed();render();
-  if(type==='note')detail.querySelector('input')?.focus();
-  else list.lastElementChild?.scrollIntoView({block:'nearest',inline:'nearest'});
+  requestAnimationFrame(()=>{jumpBook(type==='note'?entry.id:null,entry.session,false);if(type==='note')findBookNote(entry.id)?.querySelector('.journal-book-title')?.focus({preventScroll:true});});
 }
 function renderList(){
   if(!list||screen!=='notes')return;
+  const newNote=root?.querySelector('.journal-new-note');if(newNote)newNote.disabled=!doc.sessions.length;
   const scrollTop=list.scrollTop,scrollLeft=list.scrollLeft;
   const sessionSelect=root?.querySelector('.journal-session-filter');
   if(sessionSelect){
@@ -276,7 +281,7 @@ function renderList(){
     const line=el('div',{class:'journal-session-heading'});
     const collapsed=!query&&!onlyPinned&&collapsedSessions.has(group.session);
     const toggle=btn((collapsed?'▸ ':'▾ ')+M.sessionTitle(doc,group.session)+' · '+group.notes.length,()=>{
-      if(collapsedSessions.has(group.session))collapsedSessions.delete(group.session);else collapsedSessions.add(group.session);renderList();
+      activeSession=group.session;selected=null;bookRange=null;bookEditor=null;if(collapsedSessions.has(group.session))collapsedSessions.delete(group.session);else collapsedSessions.add(group.session);renderList();jumpBook(null,group.session);paintBookToolbar();
     },{class:'journal-session-toggle','aria-expanded':String(!collapsed)});
     if(query||onlyPinned)toggle.disabled=true;
     const rename=btn('✎',()=>{
@@ -285,11 +290,13 @@ function renderList(){
       if(title===null||!M.renameSession(doc,group.session,title))return;
       changed();render();
     },{class:'journal-session-rename','aria-label':'Переименовать сессию '+group.session});
-    line.append(toggle,rename);section.append(line);
+    const addNote=btn('+',()=>{activeSession=group.session;create('note');},{class:'journal-session-rename','aria-label':'Добавить запись в сессию '+group.session});
+    const remove=btn('×',()=>removeSession(group.session),{class:'journal-session-rename','aria-label':'Удалить сессию '+group.session});
+    line.append(toggle,rename,addNote,remove);section.append(line);
     if(group.marker?.gameMinutes!=null)line.title=M.formatTime(group.marker.gameMinutes);
     const notes=el('div',{class:'journal-session-notes'});notes.hidden=collapsed;
     for(const entry of group.notes){
-      const b=btn('',()=>{selected=entry.id;preview=false;renderList();renderDetail();},{class:'journal-list-note','aria-pressed':String(selected===entry.id)});
+      const b=btn('',()=>{selected=entry.id;activeSession=entry.session;bookRange=null;bookEditor=null;renderList();jumpBook(entry.id);paintBookToolbar();},{class:'journal-list-note','aria-pressed':String(selected===entry.id)});
       b.append(el('strong',{},(entry.pinned?'★ ':'')+(entry.title||'Без названия')));
       const sub=M.formatTime(entry.gameMinutes)||(entry.body.trim().slice(0,65)||'Новая запись');
       b.append(el('small',{},sub));notes.append(b);count++;
@@ -301,88 +308,206 @@ function renderList(){
   list.scrollTop=scrollTop;list.scrollLeft=scrollLeft;
 }
 
-function formatPreview(container,text){
-  // Construct DOM nodes only, never interpolate note text into innerHTML.
-  for(const line of text.split('\n')){
-    const match=line.match(/^(#{1,3})\s+(.*)$/);
-    const node=el(match?'h'+(match[1].length+2):'p');
-    let value=match?match[2]:line;
-    if(value.startsWith('- '))value='• '+value.slice(2);
-    if(value.startsWith('> ')){node.className='journal-quote';value=value.slice(2);}
-    const chunks=value.split(/(\[\[(?:npc:\d+|image:[A-Za-z0-9_-]{1,80})\]\]|\*\*[^*]+\*\*|\*[^*]+\*)/g);
-    for(const chunk of chunks){
-      const link=parseReference(chunk);
-      if(link?.type==='npc'){const person=codex.getCharacter(link.id);if(person)node.append(btn(person.name,()=>openCharacter(Number(link.id),true),{class:'journal-inline-link'}));else node.append(document.createTextNode('Неоткрытый персонаж'));}
-      else if(link?.type==='image'){const holder=el('span',{class:'journal-inline-image'});node.append(holder);codex.renderImageReference(holder,link.id);}
-      else if(chunk.startsWith('**')&&chunk.endsWith('**')&&chunk.length>4)node.append(el('strong',{},chunk.slice(2,-2)));
-      else if(chunk.startsWith('*')&&chunk.endsWith('*')&&chunk.length>2)node.append(el('em',{},chunk.slice(1,-1)));
-      else node.append(document.createTextNode(chunk));
-    }
-    container.append(node);
+function removeSession(session){
+  if(!same())return;
+  const groups=M.timeline(doc),group=groups.find(g=>g.session===session);if(!group)return;
+  const i=groups.indexOf(group),neighbor=groups[i-1]||groups[i+1];
+  const count=group.notes.length;
+  const message='Удалить «'+M.sessionTitle(doc,session)+'»? '+(count?(neighbor?'Записи ('+count+') будут сохранены в «'+M.sessionTitle(doc,neighbor.session)+'».':'Это последняя сессия. Вместе с ней будут удалены '+count+' записи.'):'Сессия пуста.');
+  if(!confirm(message))return;
+  // Retain a recoverable local snapshot before a destructive action.
+  try{localStorage.setItem(storageKey()+':recovery:'+Date.now(),JSON.stringify(M.clean(doc)));}catch(e){alert('Не удалось создать резервную копию. Сессия не удалена.');return;}
+  if(!M.deleteSession(doc,session,!neighbor))return;
+  if(!note())selected=null;activeSession=note()?.session??neighbor?.session??doc.session;
+  collapsedSessions.delete(session);if(sessionFilter===session)sessionFilter='all';
+  changed();render();
+}
+function findBookNote(id){return bookFlow&&[...bookFlow.querySelectorAll('[data-book-note]')].find(n=>n.dataset.bookNote===id);}
+function findBookSession(session){return bookFlow&&[...bookFlow.querySelectorAll('[data-book-session]')].find(n=>Number(n.dataset.bookSession)===session);}
+function bookMetrics(){
+  if(!bookViewport||!bookFlow)return null;
+  const width=bookViewport.clientWidth,columns=width<420?1:2,gap=columns===1?32:48,step=(width+gap)/columns;
+  return {width,columns,gap,step,spread:step*columns,max:Math.max(0,bookViewport.scrollWidth-width)};
+}
+function bookLayout(){
+  if(!bookViewport||!bookFlow)return;
+  const m=bookMetrics();if(!m||m.width<1)return;
+  bookViewport.dataset.columns=String(m.columns);
+  bookFlow.style.columnCount=String(m.columns);bookFlow.style.columnGap=m.gap+'px';
+  // A full-width pair of paper columns; extra columns overflow horizontally.
+  bookFlow.style.width=m.width+'px';
+  updateBookFooter();
+}
+function updateBookFooter(){
+  if(!bookFooter||!bookViewport)return;
+  const m=bookMetrics();if(!m)return;
+  const total=Math.max(m.columns,Math.ceil((bookViewport.scrollWidth+m.gap)/m.step-0.01));
+  const index=Math.min(Math.ceil(m.max/m.spread),Math.round(bookViewport.scrollLeft/m.spread));
+  const first=index*m.columns+1,last=Math.min(total,first+m.columns-1);
+  bookFooter.querySelector('span').textContent=(m.columns===2?first+' — '+Math.max(first,last):String(first))+' / '+total;
+  const buttons=bookFooter.querySelectorAll('button');buttons[0].disabled=bookViewport.scrollLeft<2;buttons[1].disabled=bookViewport.scrollLeft>=m.max-2;
+}
+function flipBook(direction){
+  const m=bookMetrics();if(!m)return;
+  bookViewport.scrollTo({left:Math.max(0,Math.min(m.max,bookViewport.scrollLeft+direction*m.spread)),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+function jumpBook(id,session=activeSession,animate=true){
+  if(!bookViewport||!bookFlow)return;
+  const target=id?findBookNote(id)?.querySelector('.journal-book-title'):findBookSession(session);
+  if(!target)return;
+  bookLayout();
+  const m=bookMetrics(),rect=target.getClientRects()[0],base=bookFlow.getBoundingClientRect();
+  if(!rect||!m)return;
+  const offset=rect.left-base.left;
+  const index=spreadForOffset(offset,m.step,m.columns);
+  bookViewport.scrollTo({left:Math.min(m.max,index*m.spread),behavior:animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'auto'});
+}
+function refreshBookReferences(){
+  if(!bookFlow)return;
+  for(const holder of bookFlow.querySelectorAll('[data-journal-ref]')){
+    const link=parseReference(holder.dataset.journalRef);
+    if(link?.type==='npc')holder.textContent=codex.getCharacter(link.id)?.name||'Неоткрытый персонаж';
+    else if(link?.type==='image'&&!holder.querySelector('img')&&codex.getImage(link.id))codex.renderImageReference(holder,link.id);
   }
+}
+function referenceNode(token){
+  const link=parseReference(token),holder=el('span',{'data-journal-ref':token,contenteditable:'false',class:link?.type==='image'?'journal-inline-image':'journal-book-reference'});
+  if(link?.type==='npc'){
+    holder.textContent=codex.getCharacter(link.id)?.name||'Неоткрытый персонаж';
+    holder.setAttribute('role','link');holder.tabIndex=0;
+    const open=()=>{if(codex.getCharacter(link.id))openCharacter(Number(link.id),true);};
+    holder.addEventListener('click',e=>{e.preventDefault();open();});
+    holder.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();open();}});
+  }else if(link?.type==='image')codex.renderImageReference(holder,link.id);
+  return holder;
+}
+function rememberBookRange(editor){
+  const sel=window.getSelection();
+  if(sel?.rangeCount&&editor.contains(sel.anchorNode)&&editor.contains(sel.focusNode))bookRange=sel.getRangeAt(0).cloneRange();
+}
+function selectBookNote(entry,editor){
+  if(selected!==entry.id){selected=entry.id;activeSession=entry.session;bookRange=null;renderList();}
+  bookEditor=editor;paintBookToolbar();
+}
+function restoreBookSelection(){
+  if(!same()||!note())return null;
+  const editor=findBookNote(selected)?.querySelector('.journal-book-editor');
+  if(!editor)return null;
+  const selection=window.getSelection();editor.focus({preventScroll:true});
+  if(bookRange&&editor.contains(bookRange.startContainer)&&editor.contains(bookRange.endContainer)){
+    selection.removeAllRanges();selection.addRange(bookRange);
+  }else{
+    const range=document.createRange();range.selectNodeContents(editor);range.collapse(false);selection.removeAllRanges();selection.addRange(range);
+  }
+  bookEditor=editor;return editor;
+}
+function saveBookEditor(editor,entry){
+  if(!same()||!editor.isConnected||!doc.entries.includes(entry))return false;
+  const value=serializeRich(editor);
+  if(value.length>M.MAX_BODY){
+    alert('Запись достигла лимита. Последнее изменение не сохранено.');
+    editor.replaceChildren();renderRich(editor,entry.body,referenceNode);bookRange=null;return false;
+  }
+  if(value!==entry.body){entry.body=value;entry.updatedAt=Date.now();changed();renderList();}
+  rememberBookRange(editor);updateBookFooter();return true;
+}
+function formatBook(command,value=null){
+  const editor=restoreBookSelection();if(!editor)return;
+  try{document.execCommand('styleWithCSS',false,false);document.execCommand(command,false,value);}catch(e){console.warn('Форматирование',e);}
+  const entry=note();if(entry)saveBookEditor(editor,entry);
+  rememberBookRange(editor);paintBookToolbar();
+}
+function insertBookReference(token){
+  const editor=restoreBookSelection(),entry=note();if(!editor||!entry)return;
+  const sel=window.getSelection(),range=sel.getRangeAt(0);
+  range.deleteContents();const node=referenceNode(token);range.insertNode(node);range.setStartAfter(node);range.collapse(true);sel.removeAllRanges();sel.addRange(range);
+  saveBookEditor(editor,entry);rememberBookRange(editor);
+}
+function paintBookToolbar(){
+  if(!bookToolbar)return;
+  const entry=note();
+  for(const b of bookToolbar.querySelectorAll('button'))b.disabled=!entry;
+  const label=bookToolbar.querySelector('.journal-book-current');if(label)label.textContent=entry?M.sessionTitle(doc,entry.session):activeSession&&doc.sessions.includes(activeSession)?M.sessionTitle(doc,activeSession):'Выбери сессию';
+  const move=bookToolbar.querySelector('.journal-book-move');if(move){move.disabled=!entry;move.value=entry?String(entry.session):'';}
+  const pin=bookToolbar.querySelector('.journal-book-pin');if(pin){pin.textContent=entry?.pinned?'★':'☆';pin.setAttribute('aria-pressed',String(!!entry?.pinned));}
+  for(const b of bookToolbar.querySelectorAll('[data-format-command]')){
+    let active=false;try{active=!!entry&&bookEditor===document.activeElement&&document.queryCommandState(b.dataset.formatCommand);}catch(e){}
+    b.setAttribute('aria-pressed',String(active));
+  }
+  if(codexPicker){const select=codexPicker.querySelector('select');if(select)select.disabled=!entry;const first=codexPicker.querySelector('button');if(first)first.disabled=!entry||!select?.options?.length||select.options.length<2;}
 }
 function renderDetail(){
   if(!detail||screen!=='notes')return;
-  detail.replaceChildren();
-  const e=note();
-  if(!e){const empty=el('div',{class:'journal-page-empty'});empty.append(el('span',{'aria-hidden':'true'},'✧'),el('h3',{},'Первая страница'),el('p',{},'Запиши события, имена и открытия своего приключения.'),btn('Начать запись',()=>create('note')));detail.append(empty);return;}
-  const meta=el('div',{class:'journal-page-meta'});
-  const move=el('select',{'aria-label':'Переместить запись в сессию'});
-  for(const g of M.timeline(doc))move.append(el('option',{value:g.session},M.sessionTitle(doc,g.session)));
-  move.value=String(e.session);
-  move.addEventListener('change',()=>{if(!same())return;const n=Number(move.value);if(M.moveNote(doc,e.id,n,Date.now())){collapsedSessions.delete(n);if(sessionFilter!=='all')sessionFilter=n;changed();render();}});
-  meta.append(move,el('span',{},M.formatTime(e.gameMinutes)||'Игровое время не указано'));
-  const timeButton=btn('Время сейчас',()=>{if(!same())return;const t=gameTime();if(t===null){notice='Игровые часы пока недоступны.';renderStatus();return;}e.gameMinutes=t;e.updatedAt=Date.now();changed();renderDetail();renderList();});
-  meta.append(timeButton);detail.append(meta);
-  const title=el('input',{class:'journal-title',placeholder:'Название записи',maxlength:140,'aria-label':'Название записи'});title.value=e.title;
-  title.addEventListener('input',()=>{if(!same())return;e.title=title.value;e.updatedAt=Date.now();changed();renderList();});detail.append(title);
-  {
-    const toolbar=el('div',{class:'journal-editor-tools'});
-    const body=el('textarea',{placeholder:'Что случилось в этом приключении?',maxlength:M.MAX_BODY,'aria-label':'Текст записи'});
-    body.value=e.body;
-    body.addEventListener('input',()=>{if(!same())return;e.body=body.value;e.updatedAt=Date.now();changed();renderList();});
-    const format=(prefix,suffix='',placeholder='текст')=>{
-      if(!same())return;
-      const r=M.insert(body.value,body.selectionStart,body.selectionEnd,prefix,suffix,placeholder);
-      if(r.value.length>M.MAX_BODY)return;
-      body.value=r.value;e.body=r.value;e.updatedAt=Date.now();changed();body.focus();body.setSelectionRange(r.from,r.to);
-    };
-    if(!preview)for(const [label,p,s,ph,tip] of [['Ж','**','**','текст','Жирный'],['К','*','*','текст','Курсив'],['H','## ','','Заголовок','Заголовок'],['•','- ','','пункт','Список'],['❝','> ','','цитата','Цитата']]){
-      toolbar.append(btn(label,()=>format(p,s,ph),{title:tip,'aria-label':tip}));
-    }
-    toolbar.append(btn(preview?'Редактировать':'Просмотр',()=>{preview=!preview;renderDetail();}),btn(e.pinned?'★ Закладка':'☆ Закладка',()=>{if(!same())return;e.pinned=!e.pinned;e.updatedAt=Date.now();changed();renderList();renderDetail();}));
-    detail.append(toolbar);
-    codexPicker=null;
-    if(!preview){
-      const insert=token=>{
-        if(!same()||note()?.id!==e.id)return;
-        const start=body.selectionStart,end=body.selectionEnd;
-        const value=body.value.slice(0,start)+token+body.value.slice(end);
-        if(value.length>M.MAX_BODY)return;
-        body.value=value;body.dispatchEvent(new Event('input'));body.focus();body.setSelectionRange(start+token.length,start+token.length);
-      };
-      codexPicker=codex.makePicker(insert);
-      codexPicker.append(btn('Рисунки',()=>{
-        const start=body.selectionStart,end=body.selectionEnd,entryId=e.id;
-        openGallery(token=>{
-          const target=doc.entries.find(n=>n.id===entryId&&n.type==='note');
-          if(!same()||!target)return;
-          const value=target.body.slice(0,start)+token+target.body.slice(end);
-          if(value.length>M.MAX_BODY)return;
-          target.body=value;target.updatedAt=Date.now();selected=entryId;changed();screen='notes';galleryInsert=null;preview=true;render();
-        });
-      }));
-      detail.append(codexPicker);
-    }
-    if(preview){const page=el('div',{class:'journal-preview'});formatPreview(page,e.body);detail.append(page);}else detail.append(body);
-    const tags=el('input',{class:'journal-tags',placeholder:'Теги: город, квест, персонаж…',maxlength:200,'aria-label':'Теги'});tags.value=e.tags;
-    tags.addEventListener('input',()=>{if(!same())return;e.tags=tags.value;e.updatedAt=Date.now();changed();renderList();});detail.append(tags);
+  bookResize?.disconnect();bookRange=null;bookEditor=null;detail.replaceChildren();detail.className='journal-page journal-book';
+  bookToolbar=el('div',{class:'journal-book-toolbar'});
+  const formatRow=el('div',{class:'journal-editor-tools'});
+  for(const [label,cmd,val,tip] of [['Ж','bold',null,'Жирный'],['К','italic',null,'Курсив'],['Ч','underline',null,'Подчёркнутый'],['З','strikeThrough',null,'Зачёркнутый'],['H','formatBlock','h3','Заголовок'],['¶','formatBlock','p','Обычный абзац'],['•','insertUnorderedList',null,'Список'],['❝','formatBlock','blockquote','Цитата']]){
+    const b=btn(label,()=>formatBook(cmd,val),{title:tip,'aria-label':tip,'data-format-command':cmd});
+    b.addEventListener('pointerdown',e=>e.preventDefault());formatRow.append(b);
   }
-  const bottom=el('div',{class:'journal-page-actions'});
-  bottom.append(btn('Удалить',()=>{if(!same()||!confirm('Удалить эту запись из своего журнала?'))return;doc.entries=doc.entries.filter(i=>i.id!==e.id);selected=lastNote();changed();renderList();renderDetail();},{class:'journal-delete'}));
-  detail.append(bottom);
+  bookToolbar.append(formatRow);
+  codexPicker=codex.makePicker(insertBookReference);
+  codexPicker.append(btn('Рисунки',()=>{
+    const entry=note();if(!entry)return;
+    const entryId=entry.id;
+    openGallery(token=>{
+      const target=doc.entries.find(n=>n.id===entryId&&n.type==='note');if(!same()||!target)return;
+      // Gallery is a separate screen; append on return instead of guessing at a stale DOM caret.
+      if((target.body+'\n'+token).length>M.MAX_BODY)return;
+      target.body+=(target.body?'\n':'')+token;target.updatedAt=Date.now();selected=entryId;activeSession=target.session;
+      changed();screen='notes';galleryInsert=null;render();
+    });
+  }));
+  bookToolbar.append(codexPicker);
+  const controls=el('div',{class:'journal-book-controls'});
+  const move=el('select',{class:'journal-book-move','aria-label':'Переместить запись в сессию'});
+  move.append(el('option',{value:''},'Сессия'));
+  for(const g of M.timeline(doc))move.append(el('option',{value:g.session},M.sessionTitle(doc,g.session)));
+  move.addEventListener('change',()=>{const entry=note(),n=Number(move.value);if(!same()||!entry||!M.moveNote(doc,entry.id,n,Date.now()))return;activeSession=n;collapsedSessions.delete(n);if(sessionFilter!=='all')sessionFilter=n;changed();render();});
+  const pin=btn('☆',()=>{const entry=note();if(!same()||!entry)return;entry.pinned=!entry.pinned;entry.updatedAt=Date.now();changed();renderList();paintBookToolbar();},{class:'journal-book-pin','aria-label':'Закладка'});
+  const time=btn('Время сейчас',()=>{const entry=note(),t=gameTime();if(!same()||!entry||t===null)return;entry.gameMinutes=t;entry.updatedAt=Date.now();changed();renderList();const stamp=findBookNote(entry.id)?.querySelector('.journal-book-time');if(stamp)stamp.textContent=M.formatTime(t);});
+  const del=btn('Удалить запись',()=>{const entry=note();if(!same()||!entry||!confirm('Удалить эту запись из своего журнала?'))return;doc.entries=doc.entries.filter(n=>n.id!==entry.id);selected=null;activeSession=entry.session;changed();render();},{class:'journal-delete'});
+  controls.append(el('span',{class:'journal-book-current'}),move,pin,time,del);bookToolbar.append(controls);detail.append(bookToolbar);
+  bookViewport=el('div',{class:'journal-book-viewport','aria-label':'Разворот книги'});
+  bookFlow=el('div',{class:'journal-book-flow'});bookViewport.append(bookFlow);detail.append(bookViewport);
+  for(const g of M.timeline(doc)){
+    const divider=el('div',{class:'journal-book-session','data-book-session':g.session});
+    divider.append(el('span',{},'✧'),el('strong',{},M.sessionTitle(doc,g.session)),el('span',{},'✧'));bookFlow.append(divider);
+    if(!g.notes.length)bookFlow.append(el('p',{class:'journal-book-empty'},'Пока нет записей в этой сессии.'));
+    for(const entry of g.notes){
+      const article=el('article',{class:'journal-book-note','data-book-note':entry.id});
+      const heading=el('div',{class:'journal-book-heading'});
+      const title=el('input',{class:'journal-book-title',maxlength:140,placeholder:'Название записи','aria-label':'Название записи'});title.value=entry.title;
+      const editor=el('div',{class:'journal-book-editor',contenteditable:'true',role:'textbox','aria-multiline':'true','aria-label':'Текст: '+(entry.title||'Без названия'),spellcheck:'true'});
+      const tags=el('input',{class:'journal-book-tags',placeholder:'Теги…',maxlength:200,'aria-label':'Теги записи'});tags.value=entry.tags;
+      heading.append(title,el('small',{class:'journal-book-time'},M.formatTime(entry.gameMinutes)));article.append(heading,editor,tags);bookFlow.append(article);
+      renderRich(editor,entry.body,referenceNode);
+      const focus=()=>selectBookNote(entry,editor);
+      title.addEventListener('focus',()=>{focus();bookRange=null;});
+      tags.addEventListener('focus',()=>{focus();bookRange=null;});
+      title.addEventListener('input',()=>{if(!same())return;entry.title=title.value;entry.updatedAt=Date.now();changed();renderList();});
+      tags.addEventListener('input',()=>{if(!same())return;entry.tags=tags.value;entry.updatedAt=Date.now();changed();renderList();});
+      editor.addEventListener('focus',focus);
+      editor.addEventListener('input',()=>saveBookEditor(editor,entry));
+      for(const event of ['keyup','pointerup','focusout'])editor.addEventListener(event,()=>{rememberBookRange(editor);paintBookToolbar();});
+      editor.addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData?.getData('text/plain')||'');saveBookEditor(editor,entry);});
+      editor.addEventListener('drop',e=>e.preventDefault());
+      editor.addEventListener('keydown',e=>{
+        if((e.ctrlKey||e.metaKey)&&!e.altKey&&['b','i','u'].includes(e.key.toLowerCase())){
+          e.preventDefault();rememberBookRange(editor);formatBook({b:'bold',i:'italic',u:'underline'}[e.key.toLowerCase()]);
+        }
+      });
+    }
+  }
+  if(!doc.sessions.length)bookFlow.append(el('p',{class:'journal-book-empty'},'Создай первую сессию, чтобы начать писать.'));
+  bookFooter=el('div',{class:'journal-book-footer'});
+  bookFooter.append(btn('‹',()=>flipBook(-1),{'aria-label':'Предыдущий разворот'}),el('span',{'aria-live':'polite'}),btn('›',()=>flipBook(1),{'aria-label':'Следующий разворот'}));detail.append(bookFooter);
+  bookViewport.addEventListener('scroll',updateBookFooter,{passive:true});
+  bookResize=new ResizeObserver(()=>bookLayout());bookResize.observe(bookViewport);
+  paintBookToolbar();requestAnimationFrame(()=>{bookLayout();jumpBook(selected,activeSession,false);});
 }
 function reset(){
+  bookResize?.disconnect();bookResize=null;bookViewport=null;bookFlow=null;bookRange=null;bookEditor=null;activeSession=null;
   codex.reset();codexArea=null;codexPicker=null;characterSlot=null;galleryInsert=null;
   clearTimeout(timer);epoch++;unsub?.();unsubConnection?.();unsub=null;unsubConnection=null;connected=false;remote=null;pending=false;cloud='local';close(false);root?.remove();root=null;status=null;syncButton=null;reloadButton=null;list=null;detail=null;selected=null;query='';onlyPinned=false;collapsedSessions.clear();sessionFilter='all';doc=M.empty();revision=0;dirty=false;
 }
