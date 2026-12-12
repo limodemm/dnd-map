@@ -2,7 +2,7 @@
 import { ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
 import { createCodex } from './journal-codex.mjs?v=64.18.6';
 import { parseReference } from './codex-model.mjs?v=64.14.11';
-import {renderRich,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection,pageTurnPlan,bookColumnLayout,journalKeyboardOpen} from './journal-book.mjs?v=64.18.7';
+import {renderRich,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection,pageTurnPlan,bookColumnLayout,journalKeyboardOpen,minimumPaperHeight} from './journal-book.mjs?v=64.18.8';
 import {makeNpcMatcher,mentionedNpcSlots,autoNpcRanges,mentionAtPoint,mentionAtCaret} from './journal-mentions.mjs?v=64.18.6';
 const M=window.DndJournalModel, wrapper=document.getElementById('map-wrapper');
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
@@ -268,7 +268,7 @@ function render(){
     const newNote=btn('+ Запись',()=>create('note'),{class:'journal-new-note'});newNote.disabled=!doc.sessions.length;
     const filters=el('div',{class:'journal-filters'});filters.append(search,sessions,pin);
     const toc=btn('Оглавление',()=>setJournalPanel('toc',root.dataset.tocOpen!=='true'),{class:'journal-toc-toggle','aria-controls':'journal-toc','aria-expanded':'false'});
-    top.append(newNote,btn('Новая сессия',()=>create('session'),{class:'journal-new-session',title:'Поставить разделительную черту и начать следующую сессию'}),toc,filters);
+    top.append(toc,newNote,btn('Новая сессия',()=>create('session'),{class:'journal-new-session',title:'Поставить разделительную черту и начать следующую сессию'}),filters);
     root.append(top);
     const workspace=el('div',{class:'journal-workspace'});
     list=el('nav',{id:'journal-toc',class:'journal-list','aria-label':'Записи и сессии'});
@@ -374,23 +374,42 @@ function bookMetrics(){
 }
 function bookLayout(){
   if(!bookViewport||!bookFlow)return;
-  const m=bookMetrics();if(!m||m.width<1)return;
+  let m=bookMetrics();if(!m||m.width<1)return;
+  const reader=bookViewport.closest('.journal-book-scroll');
+  if(reader){
+    const height=compactMedia.matches?minimumPaperHeight(m.width,m.columns):0;
+    const value=height+'px';
+    if(reader.style.getPropertyValue('--journal-paper-height')!==value)reader.style.setProperty('--journal-paper-height',value);
+    m=bookMetrics();if(!m||m.width<1)return;
+  }
   if(bookTurn&&(bookTurn.width!==m.width||bookTurn.height!==bookViewport.clientHeight))cancelBookTurn();
   const oldWidth=Number(bookViewport.dataset.layoutWidth)||m.width,oldHeight=Number(bookViewport.dataset.layoutHeight)||bookViewport.clientHeight;
   const previousSpread=Math.round(bookViewport.scrollLeft/Math.max(1,oldWidth));
   const resized=oldWidth!==m.width||oldHeight!==bookViewport.clientHeight||bookViewport.dataset.columns!==String(m.columns);
+  const readerHeight=reader?.clientHeight||0,readerResized=Number(bookViewport.dataset.readerHeight)!==readerHeight;
+  bookViewport.dataset.readerHeight=String(readerHeight);
   bookViewport.dataset.columns=String(m.columns);
   bookViewport.dataset.layoutWidth=String(m.width);bookViewport.dataset.layoutHeight=String(bookViewport.clientHeight);
   bookFlow.style.columnCount=String(m.columns);bookFlow.style.columnGap=m.gap+'px';bookFlow.style.paddingInline=(m.gap/2)+'px';
   // A full-width pair of paper columns; extra columns overflow horizontally.
   bookFlow.style.width=m.width+'px';
   padBookEnd();
-  if(resized&&compactMedia.matches&&!bookTurn){
+  if((resized||readerResized)&&compactMedia.matches&&!bookTurn){
     const active=document.activeElement;
     if(active?.classList.contains('journal-book-editor')&&bookFlow.contains(active))keepBookCaretVisible(active);
-    else bookViewport.scrollLeft=Math.min(bookViewport.scrollWidth-m.width,previousSpread*m.width);
+    else{
+      if(resized)bookViewport.scrollLeft=Math.max(0,Math.min(bookViewport.scrollWidth-m.width,previousSpread*m.width));
+      if(active?.classList.contains('journal-book-title')&&bookFlow.contains(active))revealPaperRect(active.getBoundingClientRect());
+    }
   }
   updateBookFooter();
+}
+function revealPaperRect(rect){
+  if(!compactMedia.matches||!bookViewport||!rect)return;
+  const reader=bookViewport.closest('.journal-book-scroll');if(!reader||reader.clientHeight<1)return;
+  const bounds=reader.getBoundingClientRect(),margin=10;
+  if(rect.top<bounds.top+margin)reader.scrollTop+=rect.top-bounds.top-margin;
+  else if(rect.bottom>bounds.bottom-margin)reader.scrollTop+=rect.bottom-bounds.bottom+margin;
 }
 function keepBookCaretVisible(editor){
   if(!compactMedia.matches||!bookViewport||!bookFlow||bookTurn||document.activeElement!==editor)return;
@@ -402,6 +421,7 @@ function keepBookCaretVisible(editor){
   if(!m||m.width<1||(!rect.height&&!rect.width))return;
   const index=spreadForOffset(rect.left-base.left,m.step,m.columns);
   bookViewport.scrollLeft=Math.max(0,Math.min(m.max,index*m.spread));
+  revealPaperRect(rect);
   updateBookFooter();
 }
 function padBookEnd(){
@@ -490,7 +510,10 @@ function turnBookTo(target,animate=true){
 function flipBook(direction){
   const m=bookMetrics();if(!m||bookTurn)return;
   const current=Math.round(bookViewport.scrollLeft/m.spread);
-  turnBookTo((current+direction)*m.spread);
+  const destination=Math.max(0,Math.min(m.max,(current+direction)*m.spread));
+  if(Math.abs(destination-bookViewport.scrollLeft)<2)return;
+  const reader=bookViewport.closest('.journal-book-scroll');if(reader&&compactMedia.matches)reader.scrollTop=0;
+  turnBookTo(destination);
 }
 function jumpBook(id,session=activeSession,animate=true){
   if(!bookViewport||!bookFlow)return;
@@ -502,6 +525,7 @@ function jumpBook(id,session=activeSession,animate=true){
   const offset=rect.left-base.left;
   const index=spreadForOffset(offset,m.step,m.columns);
   turnBookTo(index*m.spread,animate);
+  revealPaperRect(rect);
 }
 function clearMentionHighlights(){
   mentionRanges.clear();globalThis.CSS?.highlights?.delete('dnd-npc-mention');
@@ -635,7 +659,8 @@ function renderDetail(){
   controls.append(el('span',{class:'journal-book-current'}),move,pin,del);extra.append(controls);bookToolbar.append(extra);detail.append(bookToolbar);
   bookViewport=el('div',{class:'journal-book-viewport','aria-label':'Разворот книги'});
   bookFlow=el('div',{class:'journal-book-flow'});bookViewport.append(bookFlow,el('div',{class:'journal-book-tail','aria-hidden':'true'}));
-  const stage=el('div',{class:'journal-book-stage'});stage.append(bookViewport);detail.append(stage);
+  const stage=el('div',{class:'journal-book-stage'});stage.append(bookViewport);
+  const reader=el('div',{class:'journal-book-scroll','aria-label':'Страницы книги, вертикальная прокрутка'});reader.append(stage);detail.append(reader);
   for(const g of M.timeline(doc)){
     const divider=el('div',{class:'journal-book-session','data-book-session':g.session});
     divider.append(el('span',{},'✧'),el('strong',{},M.sessionTitle(doc,g.session)),el('span',{},'✧'));bookFlow.append(divider);
@@ -687,7 +712,7 @@ function renderDetail(){
   bookFooter.append(btn('‹',()=>flipBook(-1),{'aria-label':'Предыдущий разворот'}),el('span',{'aria-live':'polite'}),btn('›',()=>flipBook(1),{'aria-label':'Следующий разворот'}));detail.append(bookFooter);
   bookViewport.addEventListener('scroll',updateBookFooter,{passive:true});
   bookViewport.addEventListener('load',()=>{padBookEnd();updateBookFooter();},true);
-  bookResize=new ResizeObserver(()=>bookLayout());bookResize.observe(bookViewport);
+  bookResize=new ResizeObserver(()=>bookLayout());bookResize.observe(bookViewport);bookResize.observe(reader);
   const viewport=bookViewport;document.fonts?.ready.then(()=>{if(bookViewport===viewport&&viewport.isConnected){bookLayout();if(!bookTurn)jumpBook(selected,activeSession,false);}});
   paintBookToolbar();syncJournalViewport();requestAnimationFrame(()=>{bookLayout();jumpBook(selected,activeSession,false);});
 }
