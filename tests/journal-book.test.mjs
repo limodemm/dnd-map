@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {inlineTokens,lineTokens,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection,pageTurnPlan} from '../src/journal-book.mjs';
+import {inlineTokens,lineTokens,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection,pageTurnPlan,bookColumnLayout,journalKeyboardOpen} from '../src/journal-book.mjs';
 const require=createRequire(import.meta.url),M=require('../src/journal-model.js');
 test('sessions are explicit; notes may only belong to existing sessions',()=>{
   const d=M.empty();M.add(d,'note','a',null,1);M.add(d,'session','s',null,2);M.add(d,'note','b',null,3,1);
@@ -62,4 +62,15 @@ test('a forward leaf carries the old right and new left faces; backward reverses
   assert.equal(pageTurnPlan(0,1,2,800),null);
   assert.equal(pageTurnPlan(0,800,2,0),null);
   assert.equal(pageTurnPlan(0,800,3,800),null);
+});
+
+test('mobile book prioritizes one readable page and restores two on a wide tablet',()=>{
+  assert.deepEqual(bookColumnLayout(450,false),{columns:2,gap:48});
+  assert.deepEqual(bookColumnLayout(390,true),{columns:1,gap:24});
+  assert.deepEqual(bookColumnLayout(550,true),{columns:1,gap:24});
+  assert.deepEqual(bookColumnLayout(768,true),{columns:2,gap:36});
+  assert.equal(journalKeyboardOpen(310,820,true),true);
+  assert.equal(journalKeyboardOpen(530,820,true),true);
+  assert.equal(journalKeyboardOpen(820,820,true),false);
+  assert.equal(journalKeyboardOpen(310,820,false),false);
 });

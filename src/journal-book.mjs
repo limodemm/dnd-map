@@ -128,3 +128,14 @@ export function pageTurnPlan(from,to,columns,width){
   const forward=to>from;
   return {forward,front:columns===1?0:forward?1:0,back:columns===1?0:forward?0:1,stationary:columns===1?null:forward?0:1};
 }
+
+/* The desktop spread keeps its original threshold; touch layouts reserve
+   enough space for each page and reclaim the side gutters. */
+export function bookColumnLayout(width,compact=false){
+  const columns=width<(compact?580:420)?1:2;
+  return {columns,gap:compact?(columns===1?24:36):(columns===1?32:48)};
+}
+export function journalKeyboardOpen(visualHeight,layoutHeight,writing){
+  return !!writing&&Number.isFinite(visualHeight)&&visualHeight>0&&
+    (visualHeight<360||visualHeight<layoutHeight*.76);
+}

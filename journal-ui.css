@@ -593,4 +593,75 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 @media(prefers-reduced-motion:reduce){.journal-turn-front::after,.journal-turn-back::after{animation:none;}}
 
 /* V64.18.6: automatic nameplate mentions, without modifying editable text. */
-::highlight(dnd-npc-mention){color:#69421f;text-decoration:underline;text-decoration-color:#8a6038;}
+::highlight(dnd-npc-mention){color:#69421f;text-decoration:underline;text-decoration-color:#69421f;text-shadow:.4px 0 #69421f,-.4px 0 #69421f;}
+/* Highlight pseudos cannot set font-weight. Use identical ink thickness for both kinds of links, without changing text metrics or the caret. */
+#dnd-journal .journal-book-reference{font-weight:inherit;color:#69421f;text-decoration:underline;text-decoration-color:#69421f;text-shadow:.4px 0 #69421f,-.4px 0 #69421f;}
+
+/* V64.18.7 — compact journal, independent of the framed map.
+   These controls are absent from the desktop layout. */
+.journal-filters,.journal-book-extra{display:contents;}
+#dnd-journal .journal-toc-toggle,#dnd-journal .journal-tools-toggle,#dnd-journal .journal-keyboard-done{display:none;}
+#dnd-journal[data-compact="true"][data-section="notes"]{
+  position:fixed;inset:auto;top:var(--app-viewport-top,0px);left:var(--app-viewport-left,0px);
+  width:var(--app-viewport-width,100vw);height:var(--app-viewport-height,100dvh);margin:0;
+  padding:max(4px,env(safe-area-inset-top,0px)) max(4px,env(safe-area-inset-right,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));
+  gap:3px;z-index:3000;
+}
+#dnd-journal[data-compact="true"][data-section="notes"] .journal-header{
+  min-height:30px;padding:0 2px 3px;grid-template-columns:minmax(0,1fr) minmax(0,3fr) minmax(0,1fr);border-bottom-width:3px;border-image-width:0 0 3px 0;
+}
+#dnd-journal[data-compact="true"][data-section="notes"] .journal-header h2{font-size:clamp(18px,3vw,26px);}
+#dnd-journal[data-compact="true"][data-section="notes"] button{min-height:32px;padding:3px 6px;border-width:3px;border-image-width:3px;font-size:14px;}
+#dnd-journal[data-compact="true"] .journal-note-tools{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
+}
+#dnd-journal[data-compact="true"] .journal-note-tools>button{width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#dnd-journal[data-compact="true"] .journal-toc-toggle{display:block;}
+#dnd-journal[data-compact="true"] .journal-filters{display:none;}
+#dnd-journal[data-compact="true"][data-toc-open="true"] .journal-filters{
+  grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:4px;align-items:center;
+}
+#dnd-journal[data-compact="true"] .journal-filters :is(input,select){width:100%;min-width:0;max-width:none;font-size:16px;min-height:32px;}
+#dnd-journal[data-compact="true"] .journal-workspace{
+  position:relative;display:flex;flex:1;min-height:0;min-width:0;gap:0;overflow:hidden;
+}
+#dnd-journal[data-compact="true"] .journal-list{
+  display:none;position:absolute;inset:0;z-index:12;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;
+  flex-direction:column;align-items:stretch;padding:7px;gap:6px;border-width:5px;border-image-width:5px;
+}
+#dnd-journal[data-compact="true"][data-toc-open="true"] .journal-list{display:flex;}
+#dnd-journal[data-compact="true"] .journal-session-group{display:flex;flex-direction:column;max-width:none;width:100%;margin-bottom:5px;}
+#dnd-journal[data-compact="true"] .journal-session-heading{min-width:0;gap:4px;}
+#dnd-journal[data-compact="true"] .journal-session-notes{display:flex;flex-direction:column;align-items:stretch;gap:4px;}
+#dnd-journal[data-compact="true"] .journal-list .journal-list-note{width:100%;min-width:0;min-height:40px;padding:7px 9px;margin:0;}
+#dnd-journal[data-compact="true"] .journal-list .journal-session-toggle{width:auto;min-width:0;flex:1;min-height:38px;font-size:15px;}
+#dnd-journal[data-compact="true"] .journal-list .journal-session-rename{width:38px;min-width:38px;min-height:38px;}
+#dnd-journal[data-compact="true"] .journal-book{width:100%;flex:1;border-width:5px;border-image-width:5px;padding:0;gap:0;}
+#dnd-journal[data-compact="true"] .journal-book-toolbar{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px;padding:3px;min-width:0;
+}
+#dnd-journal[data-compact="true"] .journal-book-toolbar .journal-editor-tools{
+  flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;min-width:0;gap:2px;scrollbar-width:none;overscroll-behavior-x:contain;
+}
+#dnd-journal[data-compact="true"] .journal-book-toolbar .journal-editor-tools::-webkit-scrollbar{display:none;}
+#dnd-journal[data-compact="true"] .journal-book-toolbar .journal-editor-tools button{flex:none;min-width:30px;min-height:32px;padding:2px 5px;}
+#dnd-journal[data-compact="true"] .journal-tools-toggle{display:block;white-space:nowrap;}
+#dnd-journal[data-compact="true"] .journal-book-extra{display:none;}
+#dnd-journal[data-compact="true"][data-tools-open="true"] .journal-book-extra{
+  display:flex;flex-direction:column;grid-column:1/-1;min-width:0;gap:4px;
+}
+#dnd-journal[data-compact="true"] .journal-book-extra .codex-picker{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:3px;}
+#dnd-journal[data-compact="true"] .journal-book-extra .codex-picker select{min-width:0;width:100%;font-size:16px;}
+#dnd-journal[data-compact="true"] .journal-book-extra .journal-book-controls{gap:4px;}
+#dnd-journal[data-compact="true"] .journal-book-extra .journal-book-move{max-width:100%;font-size:16px;min-width:0;flex:1;}
+#dnd-journal[data-compact="true"] .journal-book-extra .journal-book-current{max-width:100%;overflow-wrap:anywhere;}
+#dnd-journal[data-compact="true"] .journal-book-flow{font-size:16px;line-height:1.45;padding-top:8px;padding-bottom:8px;}
+#dnd-journal[data-compact="true"] .journal-book-editor{min-height:1.55em;}
+#dnd-journal[data-compact="true"] .journal-book-title{font-size:20px;}
+#dnd-journal[data-compact="true"] .journal-book-session{font-size:17px;}
+#dnd-journal[data-compact="true"] .journal-book-footer{padding:1px 5px;gap:5px;}
+#dnd-journal[data-compact="true"] .journal-book-footer button{min-width:44px;min-height:32px;font-size:21px;}
+#dnd-journal[data-compact="true"][data-keyboard="true"][data-section="notes"] :is(.journal-header,.journal-note-tools,.journal-tools-toggle,.journal-book-extra){display:none;}
+#dnd-journal[data-compact="true"][data-keyboard="true"] .journal-keyboard-done{display:block;white-space:nowrap;}
+#dnd-journal[data-compact="true"][data-keyboard="true"] .journal-book{border-width:3px;border-image-width:3px;}
+#dnd-journal[data-compact="true"][data-keyboard="true"] .journal-book-flow{padding-top:4px;padding-bottom:4px;}
