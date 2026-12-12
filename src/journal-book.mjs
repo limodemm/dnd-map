@@ -91,3 +91,32 @@ export function serializeRich(root){
   flush();return lines.join('\n');
 }
 export function spreadForOffset(offset,step,columns=2){return Math.max(0,Math.floor((Math.max(0,offset)+1)/Math.max(1,step*columns)));}
+
+/* Keep the browser's live caret and pending inline style if it already
+   belongs to this editor. Reinstalling a Range resets typing style. */
+export function ensureEditorSelection(editor,selection,savedRange){
+  const valid=range=>range&&editor.contains(range.startContainer)&&editor.contains(range.endContainer);
+  if(editor.ownerDocument.activeElement===editor&&selection.rangeCount&&valid(selection.getRangeAt(0)))return;
+  editor.focus({preventScroll:true});
+  const range=valid(savedRange)?savedRange:editor.ownerDocument.createRange();
+  if(!valid(savedRange)){range.selectNodeContents(editor);range.collapse(false);}
+  selection.removeAllRanges();selection.addRange(range);
+}
+export function quoteSelection(editor,selection){
+  if(!selection.rangeCount)return false;
+  const range=selection.getRangeAt(0);
+  if(!editor.contains(range.startContainer)||!editor.contains(range.endContainer))return false;
+  const doc=editor.ownerDocument;
+  if(range.collapsed){
+    const pair=doc.createTextNode('«»');range.insertNode(pair);
+    range.setStart(pair,1);range.collapse(true);
+  }else{
+    // Insert at both boundaries rather than replacing selected rich text.
+    const start=range.cloneRange(),end=range.cloneRange();
+    start.collapse(true);end.collapse(false);
+    const close=doc.createTextNode('»'),open=doc.createTextNode('«');
+    end.insertNode(close);start.insertNode(open);
+    range.setStartAfter(close);range.collapse(true);
+  }
+  selection.removeAllRanges();selection.addRange(range);return true;
+}

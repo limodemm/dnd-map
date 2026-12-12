@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {inlineTokens,lineTokens,serializeRich,spreadForOffset} from '../src/journal-book.mjs';
+import {inlineTokens,lineTokens,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection} from '../src/journal-book.mjs';
 const require=createRequire(import.meta.url),M=require('../src/journal-model.js');
 test('sessions are explicit; notes may only belong to existing sessions',()=>{
   const d=M.empty();M.add(d,'note','a',null,1);M.add(d,'session','s',null,2);M.add(d,'note','b',null,3,1);
@@ -32,4 +32,19 @@ test('serializer preserves rich inline marks and references, no raw HTML',()=>{
 });
 test('spread calculation selects the pair containing the requested page',()=>{
   assert.equal(spreadForOffset(0,300,2),0);assert.equal(spreadForOffset(300,300,2),0);assert.equal(spreadForOffset(600,300,2),1);assert.equal(spreadForOffset(300,300,1),1);
+});
+
+test('live caret is not reinstalled when the editor already owns selection',()=>{
+  const text={},range={startContainer:text,endContainer:text};
+  const editor={contains:n=>n===text,focus:()=>assert.fail('focus resets typing state'),ownerDocument:{}};
+  editor.ownerDocument.activeElement=editor;
+  const selection={rangeCount:1,getRangeAt:()=>range,removeAllRanges:()=>assert.fail('range reset'),addRange:()=>assert.fail('range reset')};
+  ensureEditorSelection(editor,selection,range);
+});
+test('empty quote inserts guillemets with caret inside',()=>{
+  const text={},pair={nodeValue:'«»'};let caret;
+  const range={startContainer:text,endContainer:text,collapsed:true,insertNode:n=>assert.equal(n,pair),setStart:(n,i)=>{caret=[n,i]},collapse:v=>assert.equal(v,true)};
+  const editor={contains:n=>n===text,ownerDocument:{createTextNode:v=>{assert.equal(v,'«»');return pair;}}};
+  const selection={rangeCount:1,getRangeAt:()=>range,removeAllRanges:()=>{},addRange:r=>assert.equal(r,range)};
+  assert.equal(quoteSelection(editor,selection),true);assert.deepEqual(caret,[pair,1]);
 });

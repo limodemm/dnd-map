@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,600;1,400&family=Cormorant+Garamond:wght@600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,600;1,400&family=Cormorant+Garamond:wght@600;700&family=Kurale&family=Ruslan+Display&display=swap');
 /* V63: journal only; all approved map artwork and travel controls unchanged. */
 body .leaflet-control-zoom.leaflet-bar > #dnd-journal-icon::before {
   background:url('assets/ui/v63/journal.svg') center / contain no-repeat;
@@ -557,18 +557,34 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 #dnd-journal .journal-book-title{display:block;width:100%;background:transparent;border:0;border-bottom:1px solid #98744775;color:#432e1a;padding:3px 0;font:700 22px/1.2 var(--journal-display);}
 .journal-book-time{display:block;color:#836b4a;font-size:11px;margin:2px 0 4px;}
 .journal-book-editor{display:block;min-height:1.55em;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;border:0;break-inside:auto;}
-.journal-book-editor:focus{box-shadow:inset 2px 0 #9c80586b;}
+ .journal-book-editor:focus{box-shadow:none;outline:none;}
 .journal-book-editor p,.journal-book-editor div{margin:0 0 5px;min-height:1.4em;orphans:2;widows:2;}
 .journal-book-editor h3,.journal-book-editor h4,.journal-book-editor h5{font:700 20px/1.2 var(--journal-display);break-after:avoid;margin:8px 0 4px;}
-.journal-book-editor blockquote{margin:5px 0;border-left:2px solid #9e8057;padding-left:9px;font-style:italic;}
+.journal-book-editor blockquote{margin:5px 0;padding:0;border:0;font-style:italic;}
 .journal-book-editor ul,.journal-book-editor ol{margin:4px 0;padding-left:19px;}
 .journal-book-reference{color:#69421f;text-decoration:underline;cursor:pointer;font-weight:600;}
 .journal-book-editor .journal-inline-image{break-inside:avoid;}
 .journal-book-editor .journal-inline-image img{max-height:120px;}
-#dnd-journal .journal-book-tags{display:block;width:100%;background:transparent;border:0;color:#745c3f;font-size:11px;padding:3px 0;break-inside:avoid;}
 .journal-book-empty{font-style:italic;color:#8b7150;break-inside:avoid;}
 .journal-book-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex:none;padding:3px 8px;background:#c9b18a;color:#725736;border-top:1px solid #a68a62;font:600 13px var(--journal-display);}
 #dnd-journal .journal-book-footer button{font-size:20px;line-height:1;min-width:36px;padding:0 7px;}
 @media(max-width:650px){.journal-book-flow{font-size:14px;padding:8px 16px}.journal-book-toolbar{padding:3px}.journal-book-controls{font-size:11px}.journal-book-session{font-size:15px}#dnd-journal .journal-book-title{font-size:19px}}
 
 .journal-book-tail{position:absolute;top:0;width:1px;height:1px;pointer-events:none;visibility:hidden;}
+
+/* V64.18.1: Cyrillic manuscript lettering, scoped to the book. */
+#dnd-journal .journal-book-flow{
+  --book-script:"Kurale","Alegreya",Georgia,serif;
+  --book-heading:"Ruslan Display","Kurale",Georgia,serif;
+  font-family:var(--book-script);font-size:clamp(16px,1.35vw,20px);line-height:1.55;
+}
+#dnd-journal .journal-book-flow .journal-book-title{
+  font:400 clamp(20px,1.8vw,27px)/1.25 var(--book-heading);
+}
+#dnd-journal .journal-book-flow .journal-book-session{
+  font:400 clamp(15px,1.5vw,20px)/1.25 var(--book-heading);
+}
+#dnd-journal .journal-book-flow .journal-book-editor :is(h3,h4,h5){
+  font:400 1.15em/1.3 var(--book-heading);
+}
+@media(max-width:650px){#dnd-journal .journal-book-flow{font-size:15px;}}

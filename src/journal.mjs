@@ -2,7 +2,7 @@
 import { ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
 import { createCodex } from './journal-codex.mjs?v=64.14.19';
 import { parseReference } from './codex-model.mjs?v=64.14.11';
-import {renderRich,serializeRich,spreadForOffset} from './journal-book.mjs?v=64.18.0';
+import {renderRich,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection} from './journal-book.mjs?v=64.18.1';
 const M=window.DndJournalModel, wrapper=document.getElementById('map-wrapper');
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
 const btn=(label,action,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',action);return b;};
@@ -401,12 +401,7 @@ function restoreBookSelection(){
   if(!same()||!note())return null;
   const editor=findBookNote(selected)?.querySelector('.journal-book-editor');
   if(!editor)return null;
-  const selection=window.getSelection();editor.focus({preventScroll:true});
-  if(bookRange&&editor.contains(bookRange.startContainer)&&editor.contains(bookRange.endContainer)){
-    selection.removeAllRanges();selection.addRange(bookRange);
-  }else{
-    const range=document.createRange();range.selectNodeContents(editor);range.collapse(false);selection.removeAllRanges();selection.addRange(range);
-  }
+  ensureEditorSelection(editor,window.getSelection(),bookRange);
   bookEditor=editor;return editor;
 }
 function saveBookEditor(editor,entry){
@@ -421,8 +416,15 @@ function saveBookEditor(editor,entry){
 }
 function formatBook(command,value=null){
   const editor=restoreBookSelection();if(!editor)return;
-  try{document.execCommand('styleWithCSS',false,false);document.execCommand(command,false,value);}catch(e){console.warn('Форматирование',e);}
-  const entry=note();if(entry)saveBookEditor(editor,entry);
+  const selection=window.getSelection(),wasCollapsed=selection.isCollapsed;
+  try{
+    if(command==='quote')quoteSelection(editor,selection);
+    else document.execCommand(command,false,value);
+  }catch(e){console.warn('Форматирование',e);}
+  // A collapsed inline toggle changes the browser's typing state, not the
+  // document. Do not serialize/reapply a range before the first character.
+  const entry=note();
+  if(entry&&(!wasCollapsed||!['bold','italic','underline','strikeThrough'].includes(command)))saveBookEditor(editor,entry);
   rememberBookRange(editor);paintBookToolbar();
 }
 function insertBookReference(token){
@@ -449,9 +451,9 @@ function renderDetail(){
   bookResize?.disconnect();bookRange=null;bookEditor=null;detail.replaceChildren();detail.className='journal-page journal-book';
   bookToolbar=el('div',{class:'journal-book-toolbar'});
   const formatRow=el('div',{class:'journal-editor-tools'});
-  for(const [label,cmd,val,tip] of [['Ж','bold',null,'Жирный'],['К','italic',null,'Курсив'],['Ч','underline',null,'Подчёркнутый'],['З','strikeThrough',null,'Зачёркнутый'],['H','formatBlock','h3','Заголовок'],['¶','formatBlock','p','Обычный абзац'],['•','insertUnorderedList',null,'Список'],['❝','formatBlock','blockquote','Цитата']]){
+  for(const [label,cmd,val,tip] of [['Ж','bold',null,'Жирный'],['К','italic',null,'Курсив'],['Ч','underline',null,'Подчёркнутый'],['З','strikeThrough',null,'Зачёркнутый'],['H','formatBlock','h3','Заголовок'],['¶','formatBlock','p','Обычный абзац'],['•','insertUnorderedList',null,'Список'],['❝','quote',null,'Цитата в кавычках']]){
     const b=btn(label,()=>formatBook(cmd,val),{title:tip,'aria-label':tip,'data-format-command':cmd});
-    b.addEventListener('pointerdown',e=>e.preventDefault());formatRow.append(b);
+    b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('mousedown',e=>e.preventDefault());formatRow.append(b);
   }
   bookToolbar.append(formatRow);
   codexPicker=codex.makePicker(insertBookReference);
@@ -487,14 +489,11 @@ function renderDetail(){
       const heading=el('div',{class:'journal-book-heading'});
       const title=el('input',{class:'journal-book-title',maxlength:140,placeholder:'Название записи','aria-label':'Название записи'});title.value=entry.title;
       const editor=el('div',{class:'journal-book-editor',contenteditable:'true',role:'textbox','aria-multiline':'true','aria-label':'Текст: '+(entry.title||'Без названия'),spellcheck:'true'});
-      const tags=el('input',{class:'journal-book-tags',placeholder:'Теги…',maxlength:200,'aria-label':'Теги записи'});tags.value=entry.tags;
-      heading.append(title,el('small',{class:'journal-book-time'},M.formatTime(entry.gameMinutes)));article.append(heading,editor,tags);bookFlow.append(article);
+      heading.append(title,el('small',{class:'journal-book-time'},M.formatTime(entry.gameMinutes)));article.append(heading,editor);bookFlow.append(article);
       renderRich(editor,entry.body,referenceNode);
       const focus=()=>selectBookNote(entry,editor);
       title.addEventListener('focus',()=>{focus();bookRange=null;});
-      tags.addEventListener('focus',()=>{focus();bookRange=null;});
       title.addEventListener('input',()=>{if(!same())return;entry.title=title.value;entry.updatedAt=Date.now();changed();renderList();});
-      tags.addEventListener('input',()=>{if(!same())return;entry.tags=tags.value;entry.updatedAt=Date.now();changed();renderList();});
       editor.addEventListener('focus',focus);
       editor.addEventListener('input',()=>saveBookEditor(editor,entry));
       for(const event of ['keyup','pointerup','focusout'])editor.addEventListener(event,()=>{rememberBookRange(editor);paintBookToolbar();});
@@ -513,6 +512,7 @@ function renderDetail(){
   bookViewport.addEventListener('scroll',updateBookFooter,{passive:true});
   bookViewport.addEventListener('load',()=>{padBookEnd();updateBookFooter();},true);
   bookResize=new ResizeObserver(()=>bookLayout());bookResize.observe(bookViewport);
+  const viewport=bookViewport;document.fonts?.ready.then(()=>{if(bookViewport===viewport&&viewport.isConnected){bookLayout();jumpBook(selected,activeSession,false);}});
   paintBookToolbar();requestAnimationFrame(()=>{bookLayout();jumpBook(selected,activeSession,false);});
 }
 function reset(){
