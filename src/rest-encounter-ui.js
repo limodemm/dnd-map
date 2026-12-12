@@ -179,6 +179,7 @@
         addLine(card, 'Отступление', scenario.retreat);
         body.appendChild(card);
         renderCampLoot(body,result);
+        window.mountEventCombat?.(body,result,'campEncounter');
       } else {
         // Игрокам показываем только факт нападения — без состава,
         // сложности, броска, тактики и остальных сведений для ведущего.

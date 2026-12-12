@@ -227,7 +227,10 @@
     title.textContent = gm ? (event.title || 'Событие в пути') : 'Нити судьбы сплетаются…';
     window.mountEventPlayerTools?.(el,gm);
     meta.textContent = gm ? 'Бросок d100: ' + event.mainRoll : '';
-    if (gm) renderDetails(body, event);
+    if (gm) {
+      renderDetails(body, event);
+      if(event.kind!=='continue')window.mountEventCombat?.(body,event,'travelEvent');
+    }
 
     action.textContent = 'Завершить событие';
     action.style.display = gm ? '' : 'none';

@@ -8,6 +8,8 @@ on:
       - 'src/rest-encounter-ui.js'
       - 'src/travel-event-ui.js'
       - 'src/event-player-tools.js'
+      - 'src/event-combat.js'
+      - 'tests/event-combat.test.cjs'
       - 'firebase/rules-v64.15.json'
       - 'data/sheet-equipment*.mjs'
       - 'tests/sheet-*.test.mjs'
@@ -23,4 +25,4 @@ jobs:
           node-version: '22'
       - run: node --check src/main.mjs && node --check src/rest-encounter-ui.js && node --check src/travel-event-ui.js && node --check src/event-player-tools.js
       - run: node --check src/player-sheet.mjs && node --check src/sheet-rest-sync.mjs && node --check data/sheet-equipment.mjs && node --check data/sheet-equipment-extra.mjs
-      - run: node --test tests/sheet-*.test.mjs
+      - run: node --check src/event-combat.js && node --test tests/sheet-*.test.mjs tests/event-combat.test.cjs
