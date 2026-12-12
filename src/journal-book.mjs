@@ -120,3 +120,11 @@ export function quoteSelection(editor,selection){
   }
   selection.removeAllRanges();selection.addRange(range);return true;
 }
+
+/* A physical leaf: forward turns the old right face onto the new left,
+   backward turns the old left face onto the new right. */
+export function pageTurnPlan(from,to,columns,width){
+  if(![1,2].includes(columns)||!Number.isFinite(width)||width<=0||!Number.isFinite(from)||!Number.isFinite(to)||Math.abs(to-from)<2)return null;
+  const forward=to>from;
+  return {forward,front:columns===1?0:forward?1:0,back:columns===1?0:forward?0:1,stationary:columns===1?null:forward?0:1};
+}
