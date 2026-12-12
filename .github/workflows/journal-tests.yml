@@ -19,5 +19,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check src/journal-book.mjs && node --check src/journal.mjs && node --check src/journal-codex.mjs && node --check src/journal-model.js && node --check src/map-core.js && node --check src/personal-data-transfer.mjs
-      - run: node --test tests/journal-*.test.cjs tests/codex-model.test.mjs tests/personal-data-transfer.test.mjs tests/journal-book.test.mjs
+      - run: node --check src/journal-mentions.mjs && node --check src/journal-book.mjs && node --check src/journal.mjs && node --check src/journal-codex.mjs && node --check src/journal-model.js && node --check src/map-core.js && node --check src/personal-data-transfer.mjs
+      - run: node --test tests/journal-*.test.cjs tests/codex-model.test.mjs tests/personal-data-transfer.test.mjs tests/journal-book.test.mjs tests/journal-mentions.test.mjs

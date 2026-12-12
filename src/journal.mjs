@@ -1,8 +1,9 @@
 /* V63: private journal. Uses the existing Firebase app; never touches map data. */
 import { ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import { createCodex } from './journal-codex.mjs?v=64.14.19';
+import { createCodex } from './journal-codex.mjs?v=64.18.6';
 import { parseReference } from './codex-model.mjs?v=64.14.11';
 import {renderRich,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection,pageTurnPlan} from './journal-book.mjs?v=64.18.3';
+import {makeNpcMatcher,mentionedNpcSlots,autoNpcRanges,mentionAtPoint,mentionAtCaret} from './journal-mentions.mjs?v=64.18.6';
 const M=window.DndJournalModel, wrapper=document.getElementById('map-wrapper');
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
 const btn=(label,action,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',action);return b;};
@@ -14,6 +15,7 @@ const storageKey=()=> 'dnd-journal-v1:'+uid;
 const note=()=>doc.entries.find(e=>e.type==='note'&&e.id===selected);
 const lastNote=()=>doc.entries.filter(e=>e.type==='note').at(-1)?.id||null;
 let characterSlot=null,returnScreen='characters',codexArea=null,codexPicker=null,galleryInsert=null,gallerySelection=null;
+let npcMatcher=makeNpcMatcher([]),mentionRanges=new Map();
 const codex=createCodex({el,btn,same,getNote:slot=>M.characterNote(doc,slot),setNote:(slot,value)=>{if(same()&&M.setCharacterNote(doc,slot,value))changed();},onChange:()=>{
   if(!root||root.hidden)return;
   if(screen==='characters'&&characterSlot===null&&codexArea)codex.renderGrid(codexArea,openCharacter);
@@ -143,7 +145,8 @@ function renderCharacterLinks(){
   if(!codexArea||screen!=='characters'||characterSlot===null)return;
   codexArea.querySelector('.journal-character-links')?.remove();
   if(!codex.getCharacter(characterSlot))return;
-  const section=el('section',{class:'journal-character-links'}),notes=M.linkedNotes(doc,characterSlot);
+  const match=makeNpcMatcher(codex.publicNameplates()),slot=Number(characterSlot);
+  const section=el('section',{class:'journal-character-links'}),notes=doc.entries.filter(e=>e.type==='note'&&mentionedNpcSlots(e.body,match).has(slot)).sort((a,b)=>a.session-b.session||a.createdAt-b.createdAt);
   section.append(el('h3',{},'Упоминания в моих записях · '+notes.length));
   if(!notes.length)section.append(el('p',{},'Пока нет записей со ссылкой на этого персонажа.'));
   for(const entry of notes){
@@ -171,7 +174,7 @@ function open(next='menu'){
 }
 function close(restore=true){
   if(!root)return;
-  cancelBookTurn();
+  cancelBookTurn();clearMentionHighlights();
   root.hidden=true;document.body.classList.remove('dnd-journal-open');icon?.setAttribute('aria-expanded','false');
   if(restore&&icon?.isConnected)icon.focus();
 }
@@ -190,7 +193,7 @@ function build(){
 }
 function render(){
   if(!root||root.hidden)return;
-  cancelBookTurn();bookResize?.disconnect();bookResize=null;bookViewport=null;bookFlow=null;bookRange=null;bookEditor=null;
+  cancelBookTurn();clearMentionHighlights();bookResize?.disconnect();bookResize=null;bookViewport=null;bookFlow=null;bookRange=null;bookEditor=null;
   root.replaceChildren();status=null;syncButton=null;reloadButton=null;codexArea=null;codexPicker=null;
   root.dataset.section=screen;
   const header=el('header',{class:'journal-header'});
@@ -363,6 +366,7 @@ function cancelBookTurn(){
   turn.animation?.cancel();
   turn.overlay.remove();
   turn.viewport.inert=false;
+  publishMentionHighlights();
   if(bookViewport===turn.viewport)updateBookFooter();
 }
 function snapshotPaper(source,offset,side,m,height){
@@ -411,6 +415,7 @@ function turnBookTo(target,animate=true){
   stage.append(overlay);
   const turn={viewport,overlay,animation:null,width:m.width,height};
   bookTurn=turn;
+  publishMentionHighlights();
   // No horizontal sliding: while the old leaf covers the new paper,
   // position the live manuscript at the destination immediately.
   viewport.inert=true;viewport.scrollLeft=to;updateBookFooter();
@@ -439,6 +444,21 @@ function jumpBook(id,session=activeSession,animate=true){
   const index=spreadForOffset(offset,m.step,m.columns);
   turnBookTo(index*m.spread,animate);
 }
+function clearMentionHighlights(){
+  mentionRanges.clear();globalThis.CSS?.highlights?.delete('dnd-npc-mention');
+}
+function publishMentionHighlights(){
+  const registry=globalThis.CSS?.highlights;
+  if(!registry||typeof globalThis.Highlight!=='function')return;
+  const highlight=new Highlight();
+  for(const [editor,ranges] of mentionRanges){if(editor.isConnected)for(const hit of ranges)highlight.add(hit.range);}
+  if(bookTurn?.overlay.isConnected)for(const editor of bookTurn.overlay.querySelectorAll('.journal-book-editor'))for(const hit of autoNpcRanges(editor,npcMatcher))highlight.add(hit.range);
+  if(highlight.size)registry.set('dnd-npc-mention',highlight);else registry.delete('dnd-npc-mention');
+}
+function updateEditorMentions(editor,publish=true){
+  mentionRanges.set(editor,autoNpcRanges(editor,npcMatcher));
+  if(publish)publishMentionHighlights();
+}
 function refreshBookReferences(){
   if(!bookFlow)return;
   for(const holder of bookFlow.querySelectorAll('[data-journal-ref]')){
@@ -446,6 +466,9 @@ function refreshBookReferences(){
     if(link?.type==='npc')holder.textContent=codex.getCharacter(link.id)?.name||'Неоткрытый персонаж';
     else if(link?.type==='image'&&!holder.querySelector('img')&&codex.getImage(link.id))codex.renderImageReference(holder,link.id);
   }
+  npcMatcher=makeNpcMatcher(codex.publicNameplates());
+  for(const editor of bookFlow.querySelectorAll('.journal-book-editor'))updateEditorMentions(editor,false);
+  publishMentionHighlights();
 }
 function referenceNode(token){
   const link=parseReference(token),holder=el('span',{'data-journal-ref':token,contenteditable:'false',class:link?.type==='image'?'journal-inline-image':'journal-book-reference'});
@@ -478,9 +501,10 @@ function saveBookEditor(editor,entry){
   const value=serializeRich(editor);
   if(value.length>M.MAX_BODY){
     alert('Запись достигла лимита. Последнее изменение не сохранено.');
-    editor.replaceChildren();renderRich(editor,entry.body,referenceNode);bookRange=null;return false;
+    editor.replaceChildren();renderRich(editor,entry.body,referenceNode);updateEditorMentions(editor);bookRange=null;return false;
   }
   if(value!==entry.body){entry.body=value;entry.updatedAt=Date.now();changed();renderList();}
+  if(!editor.dataset.composing)updateEditorMentions(editor);
   rememberBookRange(editor);padBookEnd();updateBookFooter();return true;
 }
 function formatBook(command,value=null){
@@ -517,7 +541,7 @@ function paintBookToolbar(){
 }
 function renderDetail(){
   if(!detail||screen!=='notes')return;
-  cancelBookTurn();bookResize?.disconnect();bookRange=null;bookEditor=null;detail.replaceChildren();detail.className='journal-page journal-book';
+  cancelBookTurn();clearMentionHighlights();npcMatcher=makeNpcMatcher(codex.publicNameplates());bookResize?.disconnect();bookRange=null;bookEditor=null;detail.replaceChildren();detail.className='journal-page journal-book';
   bookToolbar=el('div',{class:'journal-book-toolbar'});
   const formatRow=el('div',{class:'journal-editor-tools'});
   for(const [label,cmd,val,tip] of [['Ж','bold',null,'Жирный'],['К','italic',null,'Курсив'],['Ч','underline',null,'Подчёркнутый'],['З','strikeThrough',null,'Зачёркнутый'],['H','formatBlock','h3','Заголовок'],['¶','formatBlock','p','Обычный абзац'],['•','insertUnorderedList',null,'Список'],['❝','quote',null,'Цитата в кавычках']]){
@@ -559,8 +583,27 @@ function renderDetail(){
       const title=el('input',{class:'journal-book-title',maxlength:140,placeholder:'Название записи','aria-label':'Название записи'});title.value=entry.title;
       const editor=el('div',{class:'journal-book-editor',contenteditable:'true',role:'textbox','aria-multiline':'true','aria-label':'Текст: '+(entry.title||'Без названия'),spellcheck:'true'});
       heading.append(title,el('small',{class:'journal-book-time'},M.formatTime(entry.gameMinutes,doc)));article.append(heading,editor);bookFlow.append(article);
-      renderRich(editor,entry.body,referenceNode);
+      renderRich(editor,entry.body,referenceNode);updateEditorMentions(editor,false);
       const focus=()=>selectBookNote(entry,editor);
+      const follow=slot=>{if(same()&&slot&&codex.getCharacter(slot)){focus();openCharacter(slot,true);}};
+      editor.addEventListener('pointermove',e=>{
+        const manual=e.target.closest?.('[data-journal-ref]');
+        editor.style.cursor=!manual&&!e.altKey&&mentionAtPoint(mentionRanges.get(editor),e.clientX,e.clientY)?'pointer':'';
+      });
+      editor.addEventListener('pointerleave',()=>{editor.style.cursor='';});
+      editor.addEventListener('click',e=>{
+        if(e.altKey||e.target.closest?.('[data-journal-ref]')||!window.getSelection()?.isCollapsed)return;
+        const slot=mentionAtPoint(mentionRanges.get(editor),e.clientX,e.clientY);
+        if(slot){e.preventDefault();follow(slot);}
+      });
+      editor.addEventListener('compositionstart',()=>{editor.dataset.composing='1';});
+      editor.addEventListener('compositionend',()=>{delete editor.dataset.composing;saveBookEditor(editor,entry);});
+      editor.addEventListener('keydown',e=>{
+        if(e.altKey&&e.key==='Enter'){
+          const sel=window.getSelection(),slot=mentionAtCaret(mentionRanges.get(editor),sel?.anchorNode,sel?.anchorOffset);
+          if(slot){e.preventDefault();follow(slot);}
+        }
+      });
       title.addEventListener('focus',()=>{focus();bookRange=null;});
       title.addEventListener('input',()=>{if(!same())return;entry.title=title.value;entry.updatedAt=Date.now();changed();renderList();});
       editor.addEventListener('focus',focus);
@@ -575,6 +618,7 @@ function renderDetail(){
       });
     }
   }
+  publishMentionHighlights();
   if(!doc.sessions.length)bookFlow.append(el('p',{class:'journal-book-empty'},'Создай первую сессию, чтобы начать писать.'));
   bookFooter=el('div',{class:'journal-book-footer'});
   bookFooter.append(btn('‹',()=>flipBook(-1),{'aria-label':'Предыдущий разворот'}),el('span',{'aria-live':'polite'}),btn('›',()=>flipBook(1),{'aria-label':'Следующий разворот'}));detail.append(bookFooter);
@@ -585,7 +629,7 @@ function renderDetail(){
   paintBookToolbar();requestAnimationFrame(()=>{bookLayout();jumpBook(selected,activeSession,false);});
 }
 function reset(){
-  cancelBookTurn();bookResize?.disconnect();bookResize=null;bookViewport=null;bookFlow=null;bookRange=null;bookEditor=null;activeSession=null;
+  cancelBookTurn();clearMentionHighlights();bookResize?.disconnect();bookResize=null;bookViewport=null;bookFlow=null;bookRange=null;bookEditor=null;activeSession=null;npcMatcher=makeNpcMatcher([]);
   codex.reset();codexArea=null;codexPicker=null;characterSlot=null;galleryInsert=null;
   clearTimeout(timer);epoch++;unsub?.();unsubConnection?.();unsub=null;unsubConnection=null;connected=false;remote=null;pending=false;cloud='local';close(false);root?.remove();root=null;status=null;syncButton=null;reloadButton=null;list=null;detail=null;selected=null;query='';onlyPinned=false;collapsedSessions.clear();sessionFilter='all';doc=M.empty();revision=0;dirty=false;
 }

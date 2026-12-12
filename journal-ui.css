@@ -591,3 +591,6 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 @keyframes journal-leaf-light{0%,100%{opacity:0;}45%{opacity:1;}75%{opacity:.55;}}
 .journal-page-turn.is-single .journal-paper-face{background:linear-gradient(#eadbb8,#cbb18a);}
 @media(prefers-reduced-motion:reduce){.journal-turn-front::after,.journal-turn-back::after{animation:none;}}
+
+/* V64.18.6: automatic nameplate mentions, without modifying editable text. */
+::highlight(dnd-npc-mention){color:#69421f;text-decoration:underline;text-decoration-color:#8a6038;}
