@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,600;1,400&family=Cormorant+Garamond:wght@600;700&family=Kurale&family=Ruslan+Display&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,600;1,400&family=Cormorant+Garamond:wght@600;700&family=Great+Vibes&display=swap');
 /* V63: journal only; all approved map artwork and travel controls unchanged. */
 body .leaflet-control-zoom.leaflet-bar > #dnd-journal-icon::before {
   background:url('assets/ui/v63/journal.svg') center / contain no-repeat;
@@ -572,19 +572,23 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 
 .journal-book-tail{position:absolute;top:0;width:1px;height:1px;pointer-events:none;visibility:hidden;}
 
-/* V64.18.1: Cyrillic manuscript lettering, scoped to the book. */
+/* V64.18.2: fine, flowing Cyrillic penmanship, scoped to manuscript pages. */
 #dnd-journal .journal-book-flow{
-  --book-script:"Kurale","Alegreya",Georgia,serif;
-  --book-heading:"Ruslan Display","Kurale",Georgia,serif;
-  font-family:var(--book-script);font-size:clamp(16px,1.35vw,20px);line-height:1.55;
+  --book-script:"Great Vibes","Alegreya",cursive;
+  --book-heading:"Great Vibes","Alegreya",cursive;
+  font-family:var(--book-script);
+  font-size:clamp(23px,1.9vw,29px);font-weight:400;line-height:1.55;
 }
 #dnd-journal .journal-book-flow .journal-book-title{
-  font:400 clamp(20px,1.8vw,27px)/1.25 var(--book-heading);
+  font:400 clamp(29px,2.4vw,36px)/1.45 var(--book-heading);
 }
 #dnd-journal .journal-book-flow .journal-book-session{
-  font:400 clamp(15px,1.5vw,20px)/1.25 var(--book-heading);
+  font:400 clamp(22px,1.8vw,28px)/1.4 var(--book-heading);
 }
+#dnd-journal .journal-book-flow .journal-book-session strong{font-weight:400;}
 #dnd-journal .journal-book-flow .journal-book-editor :is(h3,h4,h5){
-  font:400 1.15em/1.3 var(--book-heading);
+  font:400 1.2em/1.45 var(--book-heading);
 }
-@media(max-width:650px){#dnd-journal .journal-book-flow{font-size:15px;}}
+#dnd-journal .journal-book-flow .journal-book-reference{font-weight:400;}
+#dnd-journal .journal-book-flow .journal-book-time{font-family:var(--journal-text);font-size:11px;}
+@media(max-width:650px){#dnd-journal .journal-book-flow{font-size:21px;}}
