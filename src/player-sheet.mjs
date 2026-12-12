@@ -2,6 +2,7 @@
 import {ref,onValue,get,runTransaction,update} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
 import * as M from './sheet-model.mjs?v=64.15.1';
 import {EQUIPMENT} from '../data/sheet-equipment.mjs?v=64.7';
+import {replacementReference,parseItemNumber} from './sheet-item-values.mjs?v=64.19.0';
 import {startRestSync,stopRestSync,restSnapshot,restSyncStatus} from './sheet-rest-sync.mjs?v=64.15.1';
 import {planUidTransfer} from './sheet-uid-transfer.mjs?v=64.11';
 import {personalTransferPanel} from './personal-data-transfer.mjs?v=64.17.0';
@@ -178,7 +179,7 @@ function overview(area){
   if(data.alignment)details.append(el('p',{},'Мировоззрение: '+data.alignment));
   details.append(el('h3',{},'Владения'),el('p',{class:'sheet-description'},data.proficiencies.join('\n')||'Не указаны'));detailsGroup.append(details);
   const j=M.jumps(profile),cap=M.capacity(profile);
-  const move=el('div',{class:'sheet-parchment sheet-movement'});move.append(el('h3',{},'Движение и нагрузка'));
+  const move=el('div',{class:'sheet-parchment sheet-movement'});move.append(el('h3',{},'Прыжки и нагрузка'));
   if(j){
     const costs=M.jumpCosts(j),jumpRow=el('div',{class:'sheet-stats'});
     for(const [key,label,n] of [['standing','В длину с места',j.standing],['running','В длину с разбегом',j.running],['highStanding','В высоту с места',j.highStanding],['highRunning','В высоту с разбегом',j.highRunning]]){
@@ -306,6 +307,24 @@ function spells(area){
   selectFilter(spellFilter);
 }
 
+let fullEquipmentPromise=null;
+function loadEquipment(){
+  if(!fullEquipmentPromise)fullEquipmentPromise=import('../data/sheet-equipment-extra.mjs?v=64.19.0').then(m=>[...EQUIPMENT,...m.EXTRA_EQUIPMENT].sort((a,b)=>a.name.localeCompare(b.name,'ru'))).catch(e=>{fullEquipmentPromise=null;throw e;});
+  return fullEquipmentPromise;
+}
+function editItemValues(item){
+  if(!gm()||!canEdit())return;
+  const ref=replacementReference(item,state,profile);
+  const w=prompt('Вес «'+item.name+'» (фн.; пусто = неизвестно)'+(ref?' · предложен вес развевающегося плаща':''),String(ref?.weightLb??item.weightLb??''));
+  if(w===null)return;
+  const p=prompt('Цена «'+item.name+'» (см; 10 см = 1 зм; пусто = неизвестно)'+(ref?' · предложена цена развевающегося плаща':''),String(ref?.priceSp??item.priceSp??''));
+  if(p===null)return;
+  try{
+    const weightLb=parseItemNumber(w,100000),priceSp=parseItemNumber(p,100000000);
+    if(!gm()||!canEdit())return;
+    void change(s=>{if(!gm())return false;const i=s.inventory.find(x=>x.id===item.id);if(!i||i.name!==item.name)return false;i.weightLb=weightLb;i.priceSp=priceSp;});
+  }catch(e){error=e.message;paintStatus();}
+}
 function inventory(area){
   area.classList.add('sheet-inventory-page');
   if(!state){area.append(el('p',{},'Загрузка состояния…'));return;}
@@ -320,6 +339,7 @@ function inventory(area){
     const meta=[item.weightLb!==null?fmt(item.weightLb)+' фн.':null,item.priceSp!==null?M.money(item.priceSp):null].filter(Boolean);
     if(meta.length)info.append(el('small',{},meta.join(' · ')));
     if(item.details||item.source)info.title=[item.details,item.source].filter(Boolean).join('\n');
+    if(gm())info.append(btn('Вес и цена',()=>editItemValues(item),{class:'sheet-item-values',...(canEdit()?{}:{disabled:''}),'aria-label':'Изменить вес и цену: '+item.name}));
     const qty=el('div',{class:'sheet-item-quantity'}),disabled=canEdit()?{}:{disabled:''};
     qty.append(btn('−',()=>void change(s=>{const i=s.inventory.find(x=>x.id===item.id);if(!i||i.qty<1)return false;i.qty--;}),{...disabled,'aria-label':'Уменьшить количество'}),el('strong',{},String(item.qty)),btn('+',()=>void change(s=>{const i=s.inventory.find(x=>x.id===item.id);if(!i||i.qty>=100000)return false;i.qty++;}),{...disabled,'aria-label':'Увеличить количество'}));
     const carry=btn(item.carried?'С собой':'На хранении',()=>void change(s=>{const i=s.inventory.find(x=>x.id===item.id);if(!i)return false;i.carried=!i.carried;}),{...disabled,class:'sheet-item-carry',title:item.carried?'Убрать на хранение: вес не будет учитываться в нагрузке':'Взять с собой: вес будет учитываться в нагрузке','aria-pressed':String(item.carried)});
@@ -328,11 +348,15 @@ function inventory(area){
   }
   area.append(table);
   const add=el('div',{class:'sheet-parchment sheet-add-item'}),search=el('input',{type:'search',placeholder:'Поиск по названию…','aria-label':'Поиск предметов'}),pick=el('select',{'aria-label':'Справочник снаряжения'});
-  const catalogToggle=btn('Загрузить все официальные книги',async()=>{
-    catalogToggle.disabled=true;catalogStatus.textContent='Загрузка справочника…';
-    try{const module=await import('../data/sheet-equipment-extra.mjs?v=64.7');if(!add.isConnected)return;catalog=[...EQUIPMENT,...module.EXTRA_EQUIPMENT].sort((a,b)=>a.name.localeCompare(b.name,'ru'));catalogStatus.textContent='';catalogToggle.hidden=true;fillBooks();fill();}
-    catch(error){if(add.isConnected){catalogToggle.disabled=false;catalogStatus.textContent='Не удалось загрузить. Повтори попытку.';}}
-  });
+  const catalogToggle=btn('Повторить загрузку справочника',loadAll);
+  catalogToggle.hidden=true;
+  let loadingAll=false;
+  async function loadAll(){
+    if(loadingAll)return;
+    loadingAll=true;catalogToggle.disabled=true;catalogStatus.textContent='Загрузка всех книг…';
+    try{const full=await loadEquipment();if(!add.isConnected)return;catalog=full;loadingAll=false;catalogToggle.hidden=true;fillBooks();fill(true);}
+    catch(error){loadingAll=false;if(add.isConnected){catalogToggle.hidden=false;catalogToggle.disabled=false;catalogStatus.textContent='Не удалось загрузить все книги. Доступен основной справочник.';}}
+  }
   const catalogStatus=el('small',{'aria-live':'polite'}),refWeight=field('Вес (фн.)','','number'),refPrice=field('Цена (см)','','number');refWeight.i.step='any';refPrice.i.step='any';refWeight.i.min=0;refPrice.i.min=0;
   const itemMeta=el('small',{'aria-live':'polite'});
 
@@ -346,11 +370,16 @@ function inventory(area){
     if(names.includes(current))book.value=current;
   }
   fillBooks();book.addEventListener('change',fill);
-  function fill(){
+  function fill(keep=false){
+    const previous=keep===true?selected:null;
     const q=search.value.trim().toLocaleLowerCase('ru'),matches=catalog.filter(i=>(!book.value||bookName(i)===book.value)&&(i.name.toLocaleLowerCase('ru').includes(q)||(i.searchAlias||'').toLocaleLowerCase('en').includes(q)));
     pick.replaceChildren(el('option',{value:''},'Выбрать предмет…'));
     for(const i of matches.slice(0,60))pick.append(el('option',{value:i.id},i.name+(i.priceSp!==null?' · '+M.money(i.priceSp):'')));
-    catalogStatus.textContent=matches.length>60?'Найдено '+matches.length+' · уточни поиск (первые 60)':matches.length?'Найдено: '+matches.length:'Ничего не найдено';
+    catalogStatus.textContent=(loadingAll?'Загрузка всех книг… · ':'')+(matches.length>60?'Найдено '+matches.length+' · уточни поиск (первые 60)':matches.length?'Найдено: '+matches.length:'Ничего не найдено');
+    if(previous&&matches.some(i=>i.id===previous.id)){
+      if(![...pick.options].some(o=>o.value===previous.id))pick.append(el('option',{value:previous.id},previous.name));
+      pick.value=previous.id;selected=previous;return;
+    }
     selected=null;refWeight.i.value='';refPrice.i.value='';itemMeta.textContent='';
   }
   search.addEventListener('input',fill);
@@ -364,7 +393,7 @@ function inventory(area){
     void change(s=>{if(s.inventory.length>=400)return false;s.inventory.push(item);});
   },{...(canEdit()?{}:{disabled:''})}));
   const n=field('Название своего предмета',''),w=field('Вес (фунты), пусто = неизвестно','','number'),p=field('Цена (серебряные), пусто = неизвестно','','number');w.i.step='any';p.i.step='any';
-  add.append(n.l,w.l,p.l,btn('Добавить свой предмет',()=>{if(!n.i.value.trim())return;const weight=w.i.value===''?null:Number(w.i.value),price=p.i.value===''?null:Number(p.i.value);if(weight!==null&&(!Number.isFinite(weight)||weight<0)||price!==null&&(!Number.isFinite(price)||price<0))return;const item=M.cleanItem({id:makeId(),name:n.i.value,weightLb:weight,priceSp:price,qty:1,source:'Указано пользователем',carried:true});if(item)void change(s=>{if(s.inventory.length>=400)return false;s.inventory.push(item);});},{...(canEdit()?{}:{disabled:''})}));area.append(add);
+  add.append(n.l,w.l,p.l,btn('Добавить свой предмет',()=>{if(!n.i.value.trim())return;const weight=w.i.value===''?null:Number(w.i.value),price=p.i.value===''?null:Number(p.i.value);if(weight!==null&&(!Number.isFinite(weight)||weight<0)||price!==null&&(!Number.isFinite(price)||price<0))return;const item=M.cleanItem({id:makeId(),name:n.i.value,weightLb:weight,priceSp:price,qty:1,source:'Указано пользователем',carried:true});if(item)void change(s=>{if(s.inventory.length>=400)return false;s.inventory.push(item);});},{...(canEdit()?{}:{disabled:''})}));area.append(add);void loadAll();
 }
 function render(){
   if(!view())return;
