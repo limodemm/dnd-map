@@ -2,12 +2,12 @@
 import { ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
 import { createCodex } from './journal-codex.mjs?v=64.14.19';
 import { parseReference } from './codex-model.mjs?v=64.14.11';
-import {renderRich,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection} from './journal-book.mjs?v=64.18.1';
+import {renderRich,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection,pageTurnPlan} from './journal-book.mjs?v=64.18.3';
 const M=window.DndJournalModel, wrapper=document.getElementById('map-wrapper');
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
 const btn=(label,action,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',action);return b;};
 let uid=null,icon=null,root=null,screen='menu',doc=M.empty(),revision=0,dirty=false,remote=null,cloud='local',pending=false,unsub=null,unsubConnection=null,connected=false,epoch=0,timer=null,selected=null,query='',onlyPinned=false,preview=false,status=null,list=null,detail=null,search=null,syncButton=null,reloadButton=null,localFailure=false,notice='';
-let collapsedSessions=new Set(),sessionFilter='all',activeSession=null,bookViewport=null,bookFlow=null,bookFooter=null,bookToolbar=null,bookRange=null,bookEditor=null,bookResize=null;
+let collapsedSessions=new Set(),sessionFilter='all',activeSession=null,bookViewport=null,bookFlow=null,bookFooter=null,bookToolbar=null,bookRange=null,bookEditor=null,bookResize=null,bookTurn=null;
 const allowed=()=>Boolean(window.dndFirebase?.ready&&window.dndFirebase?.uid&&window.dndFirebase?.auth?.currentUser?.uid===window.dndFirebase.uid);
 const same=()=>allowed()&&window.dndFirebase.uid===uid;
 const storageKey=()=> 'dnd-journal-v1:'+uid;
@@ -171,6 +171,7 @@ function open(next='menu'){
 }
 function close(restore=true){
   if(!root)return;
+  cancelBookTurn();
   root.hidden=true;document.body.classList.remove('dnd-journal-open');icon?.setAttribute('aria-expanded','false');
   if(restore&&icon?.isConnected)icon.focus();
 }
@@ -189,7 +190,7 @@ function build(){
 }
 function render(){
   if(!root||root.hidden)return;
-  bookResize?.disconnect();bookResize=null;bookViewport=null;bookFlow=null;bookRange=null;bookEditor=null;
+  cancelBookTurn();bookResize?.disconnect();bookResize=null;bookViewport=null;bookFlow=null;bookRange=null;bookEditor=null;
   root.replaceChildren();status=null;syncButton=null;reloadButton=null;codexArea=null;codexPicker=null;
   root.dataset.section=screen;
   const header=el('header',{class:'journal-header'});
@@ -334,6 +335,7 @@ function bookMetrics(){
 function bookLayout(){
   if(!bookViewport||!bookFlow)return;
   const m=bookMetrics();if(!m||m.width<1)return;
+  if(bookTurn&&(bookTurn.width!==m.width||bookTurn.height!==bookViewport.clientHeight))cancelBookTurn();
   bookViewport.dataset.columns=String(m.columns);
   bookFlow.style.columnCount=String(m.columns);bookFlow.style.columnGap=m.gap+'px';bookFlow.style.paddingInline=(m.gap/2)+'px';
   // A full-width pair of paper columns; extra columns overflow horizontally.
@@ -353,11 +355,78 @@ function updateBookFooter(){
   const index=Math.min(Math.ceil(m.max/Math.max(1,m.spread)),Math.round(bookViewport.scrollLeft/Math.max(1,m.spread)));
   const first=Math.min(total,index*m.columns+1),last=Math.min(total,first+m.columns-1);
   bookFooter.querySelector('span').textContent=(m.columns===2?first+' — '+Math.max(first,last):String(first))+' / '+total;
-  const buttons=bookFooter.querySelectorAll('button');buttons[0].disabled=bookViewport.scrollLeft<2;buttons[1].disabled=bookViewport.scrollLeft>=m.max-2;
+  const buttons=bookFooter.querySelectorAll('button');buttons[0].disabled=!!bookTurn||bookViewport.scrollLeft<2;buttons[1].disabled=!!bookTurn||bookViewport.scrollLeft>=m.max-2;
+}
+function cancelBookTurn(){
+  const turn=bookTurn;if(!turn)return;
+  bookTurn=null;
+  turn.animation?.cancel();
+  turn.overlay.remove();
+  turn.viewport.inert=false;
+  if(bookViewport===turn.viewport)updateBookFooter();
+}
+function snapshotPaper(source,offset,side,m,height){
+  // Use the real, already paginated DOM as a clipped paper face. No HTML
+  // interpolation, network fetch, cloned event handlers or editable copies.
+  const face=el('div',{class:'journal-paper-face journal-paper-'+side,'aria-hidden':'true'});
+  const clone=source.cloneNode(true);
+  clone.removeAttribute('id');
+  const originals=source.querySelectorAll('input,textarea,select'),copies=clone.querySelectorAll('input,textarea,select');
+  for(let i=0;i<copies.length;i++){copies[i].value=originals[i].value;copies[i].tabIndex=-1;}
+  for(const n of clone.querySelectorAll('[id]'))n.removeAttribute('id');
+  for(const n of clone.querySelectorAll('[contenteditable]'))n.setAttribute('contenteditable','false');
+  for(const n of clone.querySelectorAll('[tabindex],button,input,textarea,select,a'))n.tabIndex=-1;
+  clone.inert=true;clone.setAttribute('aria-hidden','true');
+  Object.assign(clone.style,{position:'absolute',top:'0',left:-offset+'px',width:m.width+'px',height:height+'px',margin:'0',pointerEvents:'none'});
+  face.append(clone);return face;
+}
+function turnBookTo(target,animate=true){
+  if(!bookViewport||!bookFlow)return;
+  cancelBookTurn();
+  const viewport=bookViewport,flow=bookFlow,m=bookMetrics();
+  if(!m||m.width<1)return;
+  const from=viewport.scrollLeft,to=Math.max(0,Math.min(m.max,target));
+  if(Math.abs(to-from)<2){viewport.scrollLeft=to;updateBookFooter();return;}
+  const stage=viewport.parentElement,height=viewport.clientHeight;
+  const plan=pageTurnPlan(from,to,m.columns,m.width);
+  if(!animate||!plan||!height||matchMedia('(prefers-reduced-motion: reduce)').matches||typeof Element.prototype.animate!=='function'){
+    viewport.scrollLeft=to;updateBookFooter();return;
+  }
+  const overlay=el('div',{class:'journal-page-turn'+(plan.forward?' is-forward':' is-backward')+(m.columns===1?' is-single':''),'aria-hidden':'true'});
+  // Stationary old page is covered by the back of the turning leaf.
+  // The actual new spread is revealed under the moving paper.
+  if(plan.stationary!==null){
+    const fixed=snapshotPaper(flow,from+plan.stationary*m.step,plan.stationary===0?'left':'right',m,height);
+    fixed.classList.add('journal-turn-fixed');
+    fixed.style.left=plan.stationary*m.step+'px';fixed.style.width=m.step+'px';overlay.append(fixed);
+  }
+  const leaf=el('div',{class:'journal-turn-leaf'});
+  leaf.style.width=m.step+'px';leaf.style.left=plan.front*m.step+'px';
+  leaf.style.transformOrigin=plan.forward?'left center':'right center';
+  const front=snapshotPaper(flow,from+plan.front*m.step,plan.front===0?'left':'right',m,height);
+  front.classList.add('journal-turn-front');
+  const back=snapshotPaper(flow,to+plan.back*m.step,plan.back===0?'left':'right',m,height);
+  back.classList.add('journal-turn-back');
+  leaf.append(front,back);overlay.append(leaf);
+  stage.append(overlay);
+  const turn={viewport,overlay,animation:null,width:m.width,height};
+  bookTurn=turn;
+  // No horizontal sliding: while the old leaf covers the new paper,
+  // position the live manuscript at the destination immediately.
+  viewport.inert=true;viewport.scrollLeft=to;updateBookFooter();
+  try{
+    const angle=plan.forward?-180:180;
+    turn.animation=leaf.animate([
+      {transform:'rotateY(0deg)'},
+      {transform:'rotateY('+angle+'deg)'}
+    ],{duration:760,easing:'cubic-bezier(.42,.12,.34,1)',fill:'forwards'});
+    turn.animation.finished.then(()=>{if(bookTurn===turn)cancelBookTurn();},()=>{if(bookTurn===turn)cancelBookTurn();});
+  }catch(e){cancelBookTurn();}
 }
 function flipBook(direction){
-  const m=bookMetrics();if(!m)return;
-  bookViewport.scrollTo({left:Math.max(0,Math.min(m.max,bookViewport.scrollLeft+direction*m.spread)),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  const m=bookMetrics();if(!m||bookTurn)return;
+  const current=Math.round(bookViewport.scrollLeft/m.spread);
+  turnBookTo((current+direction)*m.spread);
 }
 function jumpBook(id,session=activeSession,animate=true){
   if(!bookViewport||!bookFlow)return;
@@ -368,7 +437,7 @@ function jumpBook(id,session=activeSession,animate=true){
   if(!rect||!m)return;
   const offset=rect.left-base.left;
   const index=spreadForOffset(offset,m.step,m.columns);
-  bookViewport.scrollTo({left:Math.min(m.max,index*m.spread),behavior:animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'auto'});
+  turnBookTo(index*m.spread,animate);
 }
 function refreshBookReferences(){
   if(!bookFlow)return;
@@ -448,7 +517,7 @@ function paintBookToolbar(){
 }
 function renderDetail(){
   if(!detail||screen!=='notes')return;
-  bookResize?.disconnect();bookRange=null;bookEditor=null;detail.replaceChildren();detail.className='journal-page journal-book';
+  cancelBookTurn();bookResize?.disconnect();bookRange=null;bookEditor=null;detail.replaceChildren();detail.className='journal-page journal-book';
   bookToolbar=el('div',{class:'journal-book-toolbar'});
   const formatRow=el('div',{class:'journal-editor-tools'});
   for(const [label,cmd,val,tip] of [['Ж','bold',null,'Жирный'],['К','italic',null,'Курсив'],['Ч','underline',null,'Подчёркнутый'],['З','strikeThrough',null,'Зачёркнутый'],['H','formatBlock','h3','Заголовок'],['¶','formatBlock','p','Обычный абзац'],['•','insertUnorderedList',null,'Список'],['❝','quote',null,'Цитата в кавычках']]){
@@ -479,7 +548,8 @@ function renderDetail(){
   const del=btn('Удалить запись',()=>{const entry=note();if(!same()||!entry||!confirm('Удалить эту запись из своего журнала?'))return;doc.entries=doc.entries.filter(n=>n.id!==entry.id);selected=null;activeSession=entry.session;changed();render();},{class:'journal-delete'});
   controls.append(el('span',{class:'journal-book-current'}),move,pin,time,del);bookToolbar.append(controls);detail.append(bookToolbar);
   bookViewport=el('div',{class:'journal-book-viewport','aria-label':'Разворот книги'});
-  bookFlow=el('div',{class:'journal-book-flow'});bookViewport.append(bookFlow,el('div',{class:'journal-book-tail','aria-hidden':'true'}));detail.append(bookViewport);
+  bookFlow=el('div',{class:'journal-book-flow'});bookViewport.append(bookFlow,el('div',{class:'journal-book-tail','aria-hidden':'true'}));
+  const stage=el('div',{class:'journal-book-stage'});stage.append(bookViewport);detail.append(stage);
   for(const g of M.timeline(doc)){
     const divider=el('div',{class:'journal-book-session','data-book-session':g.session});
     divider.append(el('span',{},'✧'),el('strong',{},M.sessionTitle(doc,g.session)),el('span',{},'✧'));bookFlow.append(divider);
@@ -512,11 +582,11 @@ function renderDetail(){
   bookViewport.addEventListener('scroll',updateBookFooter,{passive:true});
   bookViewport.addEventListener('load',()=>{padBookEnd();updateBookFooter();},true);
   bookResize=new ResizeObserver(()=>bookLayout());bookResize.observe(bookViewport);
-  const viewport=bookViewport;document.fonts?.ready.then(()=>{if(bookViewport===viewport&&viewport.isConnected){bookLayout();jumpBook(selected,activeSession,false);}});
+  const viewport=bookViewport;document.fonts?.ready.then(()=>{if(bookViewport===viewport&&viewport.isConnected){bookLayout();if(!bookTurn)jumpBook(selected,activeSession,false);}});
   paintBookToolbar();requestAnimationFrame(()=>{bookLayout();jumpBook(selected,activeSession,false);});
 }
 function reset(){
-  bookResize?.disconnect();bookResize=null;bookViewport=null;bookFlow=null;bookRange=null;bookEditor=null;activeSession=null;
+  cancelBookTurn();bookResize?.disconnect();bookResize=null;bookViewport=null;bookFlow=null;bookRange=null;bookEditor=null;activeSession=null;
   codex.reset();codexArea=null;codexPicker=null;characterSlot=null;galleryInsert=null;
   clearTimeout(timer);epoch++;unsub?.();unsubConnection?.();unsub=null;unsubConnection=null;connected=false;remote=null;pending=false;cloud='local';close(false);root?.remove();root=null;status=null;syncButton=null;reloadButton=null;list=null;detail=null;selected=null;query='';onlyPinned=false;collapsedSessions.clear();sessionFilter='all';doc=M.empty();revision=0;dirty=false;
 }

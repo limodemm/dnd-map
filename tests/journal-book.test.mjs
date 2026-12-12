@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {inlineTokens,lineTokens,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection} from '../src/journal-book.mjs';
+import {inlineTokens,lineTokens,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection,pageTurnPlan} from '../src/journal-book.mjs';
 const require=createRequire(import.meta.url),M=require('../src/journal-model.js');
 test('sessions are explicit; notes may only belong to existing sessions',()=>{
   const d=M.empty();M.add(d,'note','a',null,1);M.add(d,'session','s',null,2);M.add(d,'note','b',null,3,1);
@@ -47,4 +47,13 @@ test('empty quote inserts guillemets with caret inside',()=>{
   const editor={contains:n=>n===text,ownerDocument:{createTextNode:v=>{assert.equal(v,'«»');return pair;}}};
   const selection={rangeCount:1,getRangeAt:()=>range,removeAllRanges:()=>{},addRange:r=>assert.equal(r,range)};
   assert.equal(quoteSelection(editor,selection),true);assert.deepEqual(caret,[pair,1]);
+});
+
+test('a forward leaf carries the old right and new left faces; backward reverses them',()=>{
+  assert.deepEqual(pageTurnPlan(0,800,2,800),{forward:true,front:1,back:0,stationary:0});
+  assert.deepEqual(pageTurnPlan(800,0,2,800),{forward:false,front:0,back:1,stationary:1});
+  assert.deepEqual(pageTurnPlan(0,240,1,240),{forward:true,front:0,back:0,stationary:null});
+  assert.equal(pageTurnPlan(0,1,2,800),null);
+  assert.equal(pageTurnPlan(0,800,2,0),null);
+  assert.equal(pageTurnPlan(0,800,3,800),null);
 });

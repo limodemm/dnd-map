@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,600;1,400&family=Cormorant+Garamond:wght@600;700&family=Great+Vibes&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,600;1,400&family=Cormorant+Garamond:wght@600;700&display=swap');
 /* V63: journal only; all approved map artwork and travel controls unchanged. */
 body .leaflet-control-zoom.leaflet-bar > #dnd-journal-icon::before {
   background:url('assets/ui/v63/journal.svg') center / contain no-repeat;
@@ -572,23 +572,22 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 
 .journal-book-tail{position:absolute;top:0;width:1px;height:1px;pointer-events:none;visibility:hidden;}
 
-/* V64.18.2: fine, flowing Cyrillic penmanship, scoped to manuscript pages. */
-#dnd-journal .journal-book-flow{
-  --book-script:"Great Vibes","Alegreya",cursive;
-  --book-heading:"Great Vibes","Alegreya",cursive;
-  font-family:var(--book-script);
-  font-size:clamp(23px,1.9vw,29px);font-weight:400;line-height:1.55;
-}
-#dnd-journal .journal-book-flow .journal-book-title{
-  font:400 clamp(29px,2.4vw,36px)/1.45 var(--book-heading);
-}
-#dnd-journal .journal-book-flow .journal-book-session{
-  font:400 clamp(22px,1.8vw,28px)/1.4 var(--book-heading);
-}
-#dnd-journal .journal-book-flow .journal-book-session strong{font-weight:400;}
-#dnd-journal .journal-book-flow .journal-book-editor :is(h3,h4,h5){
-  font:400 1.2em/1.45 var(--book-heading);
-}
-#dnd-journal .journal-book-flow .journal-book-reference{font-weight:400;}
-#dnd-journal .journal-book-flow .journal-book-time{font-family:var(--journal-text);font-size:11px;}
-@media(max-width:650px){#dnd-journal .journal-book-flow{font-size:21px;}}
+
+/* V64.18.3: restore original manuscript typography and turn a real two-sided leaf. */
+.journal-book-stage{position:relative;flex:1;min-width:0;min-height:0;isolation:isolate;overflow:hidden;}
+#dnd-journal .journal-book-stage .journal-book-viewport{width:100%;height:100%;overflow-x:hidden;overflow-y:hidden;scroll-behavior:auto;}
+.journal-page-turn{position:absolute;inset:0;z-index:5;perspective:1500px;perspective-origin:50% 50%;pointer-events:auto;overflow:hidden;}
+.journal-turn-leaf{position:absolute;top:0;height:100%;z-index:2;transform-style:preserve-3d;will-change:transform;}
+.journal-paper-face{position:absolute;top:0;height:100%;overflow:hidden;pointer-events:none;color:#38291b;background:linear-gradient(#eadbb8,#cbb18a);box-sizing:border-box;}
+.journal-paper-left{background:linear-gradient(90deg,#bd9f7326,transparent 8%,transparent 90%,#76522d30 96%,#76522d65),linear-gradient(#eadbb8,#cbb18a);}
+.journal-paper-right{background:linear-gradient(90deg,#76522d65,#fff5d85c 2%,transparent 9%,transparent 92%,#bd9f7326),linear-gradient(#eadbb8,#cbb18a);}
+.journal-turn-fixed{z-index:1;}
+.journal-turn-front,.journal-turn-back{inset:0;width:100%;height:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden;}
+.journal-turn-front{transform:translateZ(.2px);}
+.journal-turn-back{transform:rotateY(180deg) translateZ(.2px);}
+.journal-turn-front::after,.journal-turn-back::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#49331c42,transparent 16%,transparent 80%,#72563725);animation:journal-leaf-light 760ms ease-in-out both;}
+.journal-turn-leaf::after{content:'';position:absolute;top:0;bottom:0;width:2px;right:0;background:#a4875f;transform:translateZ(.3px);pointer-events:none;}
+.journal-page-turn.is-backward .journal-turn-leaf::after{right:auto;left:0;}
+@keyframes journal-leaf-light{0%,100%{opacity:0;}45%{opacity:1;}75%{opacity:.55;}}
+.journal-page-turn.is-single .journal-paper-face{background:linear-gradient(#eadbb8,#cbb18a);}
+@media(prefers-reduced-motion:reduce){.journal-turn-front::after,.journal-turn-back::after{animation:none;}}
