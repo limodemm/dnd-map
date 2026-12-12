@@ -4,6 +4,7 @@ import * as M from './sheet-model.mjs?v=64.15.1';
 import {EQUIPMENT} from '../data/sheet-equipment.mjs?v=64.7';
 import {startRestSync,stopRestSync,restSnapshot,restSyncStatus} from './sheet-rest-sync.mjs?v=64.15.1';
 import {planUidTransfer} from './sheet-uid-transfer.mjs?v=64.11';
+import {personalTransferPanel} from './personal-data-transfer.mjs?v=64.17.0';
 const el=(tag,attrs={},label='')=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(label)n.textContent=label;return n;};
 const btn=(label,fn,attrs={})=>{const b=el('button',{type:'button',...attrs},label);b.addEventListener('click',fn);return b;};
 const auth=()=>window.dndFirebase,ready=()=>Boolean(auth()?.ready&&auth()?.uid&&auth()?.auth?.currentUser?.uid===auth().uid);
@@ -135,7 +136,7 @@ function importEditor(area,id,existing,expected){
     const next=field('Новый UID владельца','');next.i.autocomplete='off';next.i.spellcheck=false;next.i.maxLength=128;
     const move=btn('Перенести на новый UID',()=>void transferUid(id,next.i.value.trim(),move));
     move.disabled=!connected||busy||!stateLoaded;
-    section.append(el('h3',{},'Смена владельца листа'),el('p',{},'Переносит сохранённый лист целиком: хиты, инвентарь, деньги, ячейки, ресурсы и историю отдыха. Новый UID должен быть свободен. Сначала сохрани другие изменения листа.'),next.l,move);
+    section.append(el('h3',{},'Смена владельца листа'),el('p',{},'Переносит сохранённый лист целиком: хиты, инвентарь, деньги, ячейки, ресурсы и историю отдыха. Новый UID должен быть свободен. Личные метки и журнал игрок переносит сам через «Перенос личных данных»; мастер не получает доступа к личным заметкам. Сначала сохрани другие изменения листа.'),next.l,move);
     form.prepend(section);
   }
   area.append(form);
@@ -385,6 +386,7 @@ function render(){
   else if(tab==='story')area.append(el('div',{class:'sheet-parchment sheet-description'},profile.backstory||'Предыстория ещё не импортирована.'));
   else if(tab==='notes')area.append(el('div',{class:'sheet-parchment sheet-description'},profile.notes));
   else if(tab==='edit'&&gm())importEditor(area,target,profile,profileRev);
+  if((!gm()||target===owner||!target)&&(!profile||tab==='overview'))area.append(personalTransferPanel({el,btn,field,auth,ready}));
   const status=el('div',{class:'sheet-status','aria-live':'polite'});root.append(status);paintStatus();area.scrollTop=prior;
 }
 function syncAuth(){
