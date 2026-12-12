@@ -295,12 +295,12 @@ function renderList(){
     const addNote=btn('+',()=>{activeSession=group.session;create('note');},{class:'journal-session-rename','aria-label':'Добавить запись в сессию '+group.session});
     const remove=btn('×',()=>removeSession(group.session),{class:'journal-session-rename','aria-label':'Удалить сессию '+group.session});
     line.append(toggle,rename,addNote,remove);section.append(line);
-    if(group.marker?.gameMinutes!=null)line.title=M.formatTime(group.marker.gameMinutes);
+    if(group.marker?.gameMinutes!=null)line.title=M.formatTime(group.marker.gameMinutes,doc);
     const notes=el('div',{class:'journal-session-notes'});notes.hidden=collapsed;
     for(const entry of group.notes){
       const b=btn('',()=>{selected=entry.id;activeSession=entry.session;bookRange=null;bookEditor=null;renderList();jumpBook(entry.id);paintBookToolbar();},{class:'journal-list-note','aria-pressed':String(selected===entry.id)});
       b.append(el('strong',{},(entry.pinned?'★ ':'')+(entry.title||'Без названия')));
-      const sub=M.formatTime(entry.gameMinutes)||(entry.body.trim().slice(0,65)||'Новая запись');
+      const sub=M.formatTime(entry.gameMinutes,doc)||(entry.body.trim().slice(0,65)||'Новая запись');
       b.append(el('small',{},sub));notes.append(b);count++;
     }
     section.append(notes);list.append(section);
@@ -544,9 +544,8 @@ function renderDetail(){
   for(const g of M.timeline(doc))move.append(el('option',{value:g.session},M.sessionTitle(doc,g.session)));
   move.addEventListener('change',()=>{const entry=note(),n=Number(move.value);if(!same()||!entry||!M.moveNote(doc,entry.id,n,Date.now()))return;activeSession=n;collapsedSessions.delete(n);if(sessionFilter!=='all')sessionFilter=n;changed();render();});
   const pin=btn('☆',()=>{const entry=note();if(!same()||!entry)return;entry.pinned=!entry.pinned;entry.updatedAt=Date.now();changed();renderList();paintBookToolbar();},{class:'journal-book-pin','aria-label':'Закладка'});
-  const time=btn('Время сейчас',()=>{const entry=note(),t=gameTime();if(!same()||!entry||t===null)return;entry.gameMinutes=t;entry.updatedAt=Date.now();changed();renderList();const stamp=findBookNote(entry.id)?.querySelector('.journal-book-time');if(stamp)stamp.textContent=M.formatTime(t);});
   const del=btn('Удалить запись',()=>{const entry=note();if(!same()||!entry||!confirm('Удалить эту запись из своего журнала?'))return;doc.entries=doc.entries.filter(n=>n.id!==entry.id);selected=null;activeSession=entry.session;changed();render();},{class:'journal-delete'});
-  controls.append(el('span',{class:'journal-book-current'}),move,pin,time,del);bookToolbar.append(controls);detail.append(bookToolbar);
+  controls.append(el('span',{class:'journal-book-current'}),move,pin,del);bookToolbar.append(controls);detail.append(bookToolbar);
   bookViewport=el('div',{class:'journal-book-viewport','aria-label':'Разворот книги'});
   bookFlow=el('div',{class:'journal-book-flow'});bookViewport.append(bookFlow,el('div',{class:'journal-book-tail','aria-hidden':'true'}));
   const stage=el('div',{class:'journal-book-stage'});stage.append(bookViewport);detail.append(stage);
@@ -559,7 +558,7 @@ function renderDetail(){
       const heading=el('div',{class:'journal-book-heading'});
       const title=el('input',{class:'journal-book-title',maxlength:140,placeholder:'Название записи','aria-label':'Название записи'});title.value=entry.title;
       const editor=el('div',{class:'journal-book-editor',contenteditable:'true',role:'textbox','aria-multiline':'true','aria-label':'Текст: '+(entry.title||'Без названия'),spellcheck:'true'});
-      heading.append(title,el('small',{class:'journal-book-time'},M.formatTime(entry.gameMinutes)));article.append(heading,editor);bookFlow.append(article);
+      heading.append(title,el('small',{class:'journal-book-time'},M.formatTime(entry.gameMinutes,doc)));article.append(heading,editor);bookFlow.append(article);
       renderRich(editor,entry.body,referenceNode);
       const focus=()=>selectBookNote(entry,editor);
       title.addEventListener('focus',()=>{focus();bookRange=null;});

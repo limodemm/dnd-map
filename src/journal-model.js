@@ -37,6 +37,10 @@
       for(const [key,value] of Object.entries(raw.npcNotes))if(characterKey(key)===key&&typeof value==='string')setCharacterNote(doc,key,value);
     }
     doc.sessions=[...new Set(doc.sessions)].sort((a,b)=>a-b);doc.session=doc.sessions.at(-1)||0;
+    // Keep an independent journal calendar. Old timestamps remain intact.
+    const dated=doc.entries.filter(e=>Number.isInteger(e.gameMinutes)&&e.gameMinutes>=0).map(e=>Math.floor(e.gameMinutes/1440));
+    if(Number.isInteger(raw.dayOrigin)&&raw.dayOrigin>=0&&raw.dayOrigin<=Math.floor(1000000000/1440))doc.dayOrigin=raw.dayOrigin;
+    else if(dated.length)doc.dayOrigin=Math.min(...dated);
     return doc;
   }
   function encode(doc){const payload=JSON.stringify(clean(doc));if(payload.length>MAX_PAYLOAD)throw Error('Журнал достиг лимита хранения.');return payload;}
@@ -48,12 +52,28 @@
     if(doc.entries.length>=MAX_ENTRIES||!['note','session'].includes(type)||!id||id.length>80||doc.entries.some(e=>e.id===id))return null;
     if(type==='session'){if(doc.session>=9999)return null;session=++doc.session;doc.sessions.push(session);}else if(!doc.sessions.includes(session))return null;
     const entry={id,type,session,title:type==='session'?'Сессия '+session:'',body:'',tags:'',pinned:false,gameMinutes:Number.isInteger(gameMinutes)?gameMinutes:null,createdAt:now,updatedAt:now};
+    if(!Number.isInteger(doc.dayOrigin)&&Number.isInteger(entry.gameMinutes)&&entry.gameMinutes>=0)doc.dayOrigin=Math.floor(entry.gameMinutes/1440);
     doc.entries.push(entry);return entry;
   }
-  function formatTime(minutes){
+  function timeOfDay(minutes){
     if(!Number.isInteger(minutes)||minutes<0)return '';
-    const hh=Math.floor(minutes/60)%24,mm=minutes%60;
-    return 'День '+(Math.floor(minutes/1440)+1)+' · '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+    const hour=(minutes%1440)/60;
+    if(hour<4)return 'Ночь';
+    if(hour<5.5)return 'Перед рассветом';
+    if(hour<7.5)return 'Рассвет';
+    if(hour<11)return 'Утро';
+    if(hour<13)return 'Полдень';
+    if(hour<16)return 'День';
+    if(hour<17)return 'Вечер';
+    if(hour<19)return 'Закат';
+    if(hour<20.5)return 'Сумерки';
+    return 'Ночь';
+  }
+  function formatTime(minutes,doc=null){
+    if(!Number.isInteger(minutes)||minutes<0)return '';
+    const origin=Number.isInteger(doc?.dayOrigin)&&doc.dayOrigin>=0?doc.dayOrigin:0;
+    const day=Math.max(1,Math.floor(minutes/1440)-origin+1);
+    return 'День '+day+' · '+timeOfDay(minutes);
   }
   function sessionTitle(doc,n){return doc.sessionTitles?.[n]||'Сессия '+n;}
   function renameSession(doc,n,title){
@@ -103,6 +123,6 @@
     if(!query&&!onlyPinned){for(const n of doc.sessions)group(n);}
     return [...groups.values()].filter(g=>g.notes.length||(!query&&!onlyPinned)).sort((a,b)=>a.session-b.session);
   }
-  const api={MAX_ENTRIES,MAX_BODY,MAX_PAYLOAD,empty,clean,encode,decode,add,formatTime,matches,insert,timeline,sessionTitle,renameSession,moveNote,deleteSession,linkedNotes,characterNote,setCharacterNote};
+  const api={MAX_ENTRIES,MAX_BODY,MAX_PAYLOAD,empty,clean,encode,decode,add,formatTime,timeOfDay,matches,insert,timeline,sessionTitle,renameSession,moveNote,deleteSession,linkedNotes,characterNote,setCharacterNote};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.DndJournalModel=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
