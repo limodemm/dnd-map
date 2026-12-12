@@ -3,6 +3,7 @@ import {ref,onValue,get,runTransaction,update} from 'https://www.gstatic.com/fir
 import * as M from './sheet-model.mjs?v=64.15.1';
 import {EQUIPMENT} from '../data/sheet-equipment.mjs?v=64.7';
 import {replacementReference,parseItemNumber} from './sheet-item-values.mjs?v=64.19.0';
+import {campaignCatalog,magicValue} from './sheet-magic-values.mjs?v=64.19.1';
 import {startRestSync,stopRestSync,restSnapshot,restSyncStatus} from './sheet-rest-sync.mjs?v=64.15.1';
 import {planUidTransfer} from './sheet-uid-transfer.mjs?v=64.11';
 import {personalTransferPanel} from './personal-data-transfer.mjs?v=64.17.0';
@@ -307,9 +308,9 @@ function spells(area){
   selectFilter(spellFilter);
 }
 
-let fullEquipmentPromise=null;
+let fullEquipmentPromise=null,loadedEquipment=null,includeSettingBooks=false;
 function loadEquipment(){
-  if(!fullEquipmentPromise)fullEquipmentPromise=import('../data/sheet-equipment-extra.mjs?v=64.19.0').then(m=>[...EQUIPMENT,...m.EXTRA_EQUIPMENT].sort((a,b)=>a.name.localeCompare(b.name,'ru'))).catch(e=>{fullEquipmentPromise=null;throw e;});
+  if(!fullEquipmentPromise)fullEquipmentPromise=import('../data/sheet-equipment-extra.mjs?v=64.19.0').then(m=>loadedEquipment=[...EQUIPMENT,...m.EXTRA_EQUIPMENT].sort((a,b)=>a.name.localeCompare(b.name,'ru'))).catch(e=>{fullEquipmentPromise=null;throw e;});
   return fullEquipmentPromise;
 }
 function editItemValues(item){
@@ -332,12 +333,13 @@ function inventory(area){
   summary.append(card(total.unknownWeight?'Учтённый вес':'Вес на персонаже',fmt(total.weight)+' / '+fmt(cap)+' фн.'),card('Вес в кг',fmt(total.weight*.45359237)),card(total.unknownValue?'Учтённая стоимость':'Стоимость вещей',M.money(total.value)),card('Кошелёк',state.gold+' зм '+state.silver+' см'));area.append(summary);
   if(cap!==null&&total.weight>cap)area.append(el('p',{class:'sheet-warning'},'Превышена базовая грузоподъёмность.'));
   const coin=el('div',{class:'sheet-actions sheet-wallet'}),gold=field('Золотые',state.gold,'number'),silver=field('Серебряные',state.silver,'number');coin.append(gold.l,silver.l,btn('Изменить кошелёк',()=>{const g=Number(gold.i.value),s=Number(silver.i.value);if([g,s].every(v=>Number.isInteger(v)&&v>=0&&v<=100000000))void change(x=>{x.gold=g;x.silver=s;});},{...(canEdit()?{}:{disabled:''})}));area.append(coin);
-  const table=el('div',{class:'sheet-inventory'});
+  const table=el('div',{class:'sheet-inventory'}),valuationRows=[];
   for(const item of state.inventory){
     const row=el('article',{class:'sheet-item'}),info=el('div',{class:'sheet-item-info'});
     info.append(el('strong',{},item.name));
     const meta=[item.weightLb!==null?fmt(item.weightLb)+' фн.':null,item.priceSp!==null?M.money(item.priceSp):null].filter(Boolean);
     if(meta.length)info.append(el('small',{},meta.join(' · ')));
+    if(item.priceSp===null){const value=el('small',{},magicValue(item,loadedEquipment||[])?.label||'');value.hidden=!value.textContent;info.append(value);valuationRows.push([item,value]);}
     if(item.details||item.source)info.title=[item.details,item.source].filter(Boolean).join('\n');
     if(gm())info.append(btn('Вес и цена',()=>editItemValues(item),{class:'sheet-item-values',...(canEdit()?{}:{disabled:''}),'aria-label':'Изменить вес и цену: '+item.name}));
     const qty=el('div',{class:'sheet-item-quantity'}),disabled=canEdit()?{}:{disabled:''};
@@ -351,21 +353,23 @@ function inventory(area){
   const catalogToggle=btn('Повторить загрузку справочника',loadAll);
   catalogToggle.hidden=true;
   let loadingAll=false;
+  const settingsToggle=btn(includeSettingBooks?'Скрыть другие сеттинги':'Показать другие сеттинги',()=>{if(!gm())return;includeSettingBooks=!includeSettingBooks;settingsToggle.textContent=includeSettingBooks?'Скрыть другие сеттинги':'Показать другие сеттинги';applyCatalog();});
+  function applyCatalog(){catalog=campaignCatalog(loadedEquipment||EQUIPMENT,gm()&&includeSettingBooks);fillBooks();fill(true);}
   async function loadAll(){
     if(loadingAll)return;
     loadingAll=true;catalogToggle.disabled=true;catalogStatus.textContent='Загрузка всех книг…';
-    try{const full=await loadEquipment();if(!add.isConnected)return;catalog=full;loadingAll=false;catalogToggle.hidden=true;fillBooks();fill(true);}
+    try{const full=await loadEquipment();if(!add.isConnected)return;loadingAll=false;catalogToggle.hidden=true;applyCatalog();for(const [item,node] of valuationRows){node.textContent=magicValue(item,full)?.label||'';node.hidden=!node.textContent;}}
     catch(error){loadingAll=false;if(add.isConnected){catalogToggle.hidden=false;catalogToggle.disabled=false;catalogStatus.textContent='Не удалось загрузить все книги. Доступен основной справочник.';}}
   }
   const catalogStatus=el('small',{'aria-live':'polite'}),refWeight=field('Вес (фн.)','','number'),refPrice=field('Цена (см)','','number');refWeight.i.step='any';refPrice.i.step='any';refWeight.i.min=0;refPrice.i.min=0;
   const itemMeta=el('small',{'aria-live':'polite'});
 
-  let catalog=[...EQUIPMENT].sort((a,b)=>a.name.localeCompare(b.name,'ru')),selected=null;
+  let catalog=campaignCatalog(loadedEquipment||[...EQUIPMENT].sort((a,b)=>a.name.localeCompare(b.name,'ru')),gm()&&includeSettingBooks),selected=null;
   const book=el('select',{'aria-label':'Книга-источник'});
   const bookName=i=>i.source.split(' · ')[0];
   function fillBooks(){
     const current=book.value,names=[...new Set(catalog.map(bookName))].sort((a,b)=>a.localeCompare(b));
-    book.replaceChildren(el('option',{value:''},'Все загруженные книги'));
+    book.replaceChildren(el('option',{value:''},'Все доступные книги'));
     for(const name of names)book.append(el('option',{value:name},name));
     if(names.includes(current))book.value=current;
   }
@@ -374,7 +378,7 @@ function inventory(area){
     const previous=keep===true?selected:null;
     const q=search.value.trim().toLocaleLowerCase('ru'),matches=catalog.filter(i=>(!book.value||bookName(i)===book.value)&&(i.name.toLocaleLowerCase('ru').includes(q)||(i.searchAlias||'').toLocaleLowerCase('en').includes(q)));
     pick.replaceChildren(el('option',{value:''},'Выбрать предмет…'));
-    for(const i of matches.slice(0,60))pick.append(el('option',{value:i.id},i.name+(i.priceSp!==null?' · '+M.money(i.priceSp):'')));
+    for(const i of matches.slice(0,60))pick.append(el('option',{value:i.id},i.name+(i.priceSp!==null?' · '+M.money(i.priceSp):magicValue(i)?.label?' · '+magicValue(i).label:'')));
     catalogStatus.textContent=(loadingAll?'Загрузка всех книг… · ':'')+(matches.length>60?'Найдено '+matches.length+' · уточни поиск (первые 60)':matches.length?'Найдено: '+matches.length:'Ничего не найдено');
     if(previous&&matches.some(i=>i.id===previous.id)){
       if(![...pick.options].some(o=>o.value===previous.id))pick.append(el('option',{value:previous.id},previous.name));
@@ -383,17 +387,17 @@ function inventory(area){
     selected=null;refWeight.i.value='';refPrice.i.value='';itemMeta.textContent='';
   }
   search.addEventListener('input',fill);
-  pick.addEventListener('change',()=>{selected=catalog.find(i=>i.id===pick.value)||null;refWeight.i.value=selected?.weightLb??'';refPrice.i.value=selected?.priceSp??'';itemMeta.textContent=selected?[selected.source,selected.details].filter(Boolean).join(' · '):'';});
+  pick.addEventListener('change',()=>{selected=catalog.find(i=>i.id===pick.value)||null;refWeight.i.value=selected?.weightLb??'';refPrice.i.value=selected?.priceSp??'';itemMeta.textContent=selected?[selected.source,selected.details,selected.weightLb===null?'Вес не указан':fmt(selected.weightLb)+' фн.',selected.priceSp===null?magicValue(selected)?.label:M.money(selected.priceSp)].filter(Boolean).join(' · '):'';});
   fill();
-  const values=el('div',{class:'sheet-actions'});values.append(refWeight.l,refPrice.l);
-  add.append(el('h3',{},'Добавить предмет'),catalogToggle,book,search,pick,catalogStatus,itemMeta,values,btn('Из справочника',()=>{
+  const values=el('div',{class:'sheet-actions'});if(gm())values.append(refWeight.l,refPrice.l);
+  add.append(el('h3',{},'Добавить предмет'),catalogToggle);if(gm())add.append(settingsToggle);add.append(book,search,pick,catalogStatus,itemMeta,values,btn('Из справочника',()=>{
     if(!selected)return;
-    const weightLb=refWeight.i.value===''?null:Number(refWeight.i.value),priceSp=refPrice.i.value===''?null:Number(refPrice.i.value);
+    const weightLb=gm()?(refWeight.i.value===''?null:Number(refWeight.i.value)):selected.weightLb,priceSp=gm()?(refPrice.i.value===''?null:Number(refPrice.i.value)):selected.priceSp;
     const item=M.cleanItem({...selected,id:makeId(),weightLb,priceSp});if(!item)return;
     void change(s=>{if(s.inventory.length>=400)return false;s.inventory.push(item);});
   },{...(canEdit()?{}:{disabled:''})}));
   const n=field('Название своего предмета',''),w=field('Вес (фунты), пусто = неизвестно','','number'),p=field('Цена (серебряные), пусто = неизвестно','','number');w.i.step='any';p.i.step='any';
-  add.append(n.l,w.l,p.l,btn('Добавить свой предмет',()=>{if(!n.i.value.trim())return;const weight=w.i.value===''?null:Number(w.i.value),price=p.i.value===''?null:Number(p.i.value);if(weight!==null&&(!Number.isFinite(weight)||weight<0)||price!==null&&(!Number.isFinite(price)||price<0))return;const item=M.cleanItem({id:makeId(),name:n.i.value,weightLb:weight,priceSp:price,qty:1,source:'Указано пользователем',carried:true});if(item)void change(s=>{if(s.inventory.length>=400)return false;s.inventory.push(item);});},{...(canEdit()?{}:{disabled:''})}));area.append(add);void loadAll();
+  add.append(n.l);if(gm())add.append(w.l,p.l);add.append(btn('Добавить свой предмет',()=>{if(!n.i.value.trim())return;const weight=gm()&&w.i.value!==''?Number(w.i.value):null,price=gm()&&p.i.value!==''?Number(p.i.value):null;if(weight!==null&&(!Number.isFinite(weight)||weight<0)||price!==null&&(!Number.isFinite(price)||price<0))return;const item=M.cleanItem({id:makeId(),name:n.i.value,weightLb:weight,priceSp:price,qty:1,source:'Указано пользователем',carried:true});if(item)void change(s=>{if(s.inventory.length>=400)return false;s.inventory.push(item);});},{...(canEdit()?{}:{disabled:''})}));area.append(add);void loadAll();
 }
 function render(){
   if(!view())return;
