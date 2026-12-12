@@ -155,7 +155,7 @@
     });
     return root;
   }
-  window.closeDndTravelEventOverlay = function() { const el = ensure(); el.style.display = 'none'; };
+  window.closeDndTravelEventOverlay = function() { const el = ensure(); el.style.display = 'none';lastShownId=null; };
   function playerHeadline(event) {
     if (event.kind === 'ambush') return 'На вас напали из засады!';
     if (event.kind === 'encounter') return 'Вы встретили противников!';
@@ -224,13 +224,11 @@
     const dialog = el.querySelector('#dnd-travel-event-dialog');
     dialog.classList.toggle('player-notice', !gm);
     body.replaceChildren();
-    title.textContent = gm ? (event.title || 'Событие в пути') : playerHeadline(event);
+    title.textContent = gm ? (event.title || 'Событие в пути') : 'Нити судьбы сплетаются…';
+    window.mountEventPlayerTools?.(el,gm);
     meta.textContent = gm ? 'Бросок d100: ' + event.mainRoll : '';
     if (gm) renderDetails(body, event);
-    else if (event.kind === 'continue') {
-      section(body, 'Проверка завершена');
-      addLine(body, 'Результат', 'Ничего не произошло. Отряд остановился; после подтверждения ведущего движение продолжится.');
-    }
+
     action.textContent = 'Завершить событие';
     action.style.display = gm ? '' : 'none';
     reroll.style.display = gm ? '' : 'none';

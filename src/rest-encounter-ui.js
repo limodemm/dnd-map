@@ -14,7 +14,9 @@
       #camp-encounter-dialog.player-notice h2 { margin: 0; font-size: 18px; line-height: 1.22; text-wrap: balance; }
       #camp-encounter-dialog.player-notice .camp-encounter-meta, #camp-encounter-dialog.player-notice .camp-encounter-body { display: none !important; }
       #camp-encounter-dialog.player-notice .camp-encounter-actions { display: none !important; }
-      #camp-encounter-dialog .camp-encounter-actions { display: flex; justify-content: center; gap: 9px; margin-top: 16px; }
+      #camp-encounter-dialog .camp-recovery-options{font:13px Georgia,serif;margin:12px 0;color:#d4c3a3}
+      #camp-encounter-dialog .camp-encounter-error{color:#e4ae92;margin:4px 0;overflow-wrap:anywhere}
+      #camp-encounter-dialog .camp-encounter-actions {flex-wrap:wrap; display: flex; justify-content: center; gap: 9px; margin-top: 16px; }
       #camp-encounter-dialog .camp-encounter-actions button { min-width: 112px; margin: 0; padding: 9px 16px; border: 1px solid #c7a86c; border-radius: 7px; background: #443522; color: #f3e5c4; font: 600 14px Georgia,serif; cursor: pointer; }
       #camp-encounter-dialog .camp-encounter-actions button.primary { background: #755b36; border-color: #b99b62; }
       #camp-encounter-dialog .camp-encounter-actions button:hover { background: #59452a; }
@@ -35,41 +37,24 @@
     document.head.appendChild(style);
     overlay = document.createElement('div');
     overlay.id = 'camp-encounter-overlay';
-    overlay.innerHTML = '<div id="camp-encounter-dialog" role="dialog" aria-modal="true" aria-labelledby="camp-encounter-title"><h2 id="camp-encounter-title"></h2><div class="camp-encounter-meta"></div><div class="camp-encounter-body"></div><div class="camp-encounter-actions"><button type="button" class="camp-encounter-reroll">Перебросить</button><button type="button" class="camp-encounter-close primary">Завершить событие</button></div></div>'
+    overlay.innerHTML = '<div id="camp-encounter-dialog" role="dialog" aria-modal="true" aria-labelledby="camp-encounter-title"><h2 id="camp-encounter-title"></h2><div class="camp-encounter-meta"></div><div class="camp-encounter-body"></div><div class="camp-recovery-options" hidden><label><input type="checkbox" class="camp-provisions"> Отряд получил пищу и питьё</label><p class="camp-encounter-error" role="status"></p></div><div class="camp-encounter-actions"><button type="button" class="camp-encounter-reroll">Перебросить</button><button type="button" class="camp-encounter-cancel">Без отдыха</button><button type="button" class="camp-encounter-close primary">Завершить событие</button></div></div>'
     document.body.appendChild(overlay);
-    overlay.querySelector('.camp-encounter-close').addEventListener('click', async function() {
-      if (!window.dndFirebase || !window.dndFirebase.isGameMaster) return;
-      overlay.style.display = 'none';
-      const state = window.partyPlaybackState || {};
-      // Событие нападения появляется только после фиксации восьмичасового
-      // лагеря. Его завершение не должно возвращать отряд в состояние
-      // обязательного привала: отдых уже состоялся, даже если был бой.
-      const next = {
-        ...state,
-        status: 'paused',
-        startedAt: null,
-        campRequired: false,
-        campEncounter: null,
-        restResetDistances: Array.isArray(state.restResetDistances)
-          ? state.restResetDistances.slice() : []
-      };
-      window.partyPlaybackState = next;
-      // Сразу обновляем локальный интерфейс и отметки дневного прогресса,
-      // не полагаясь только на обратный Firebase-снимок.
-      if (typeof window.applyPartyPlaybackState === 'function') {
-        window.applyPartyPlaybackState(next);
-      }
-      if (typeof window.updateRouteLine === 'function') window.updateRouteLine(null);
-      try {
-        if (typeof window.publishPartyPlaybackState === 'function') await window.publishPartyPlaybackState({
-          status: 'paused', startDistance: Math.max(0, Number(next.startDistance) || 0),
-          startedAt: null, routeStartedAt: Number(next.routeStartedAt || window.routePlaybackRouteStartedAt) || null,
-          campRequired: false, campHoursElapsed: Math.max(0, Number(next.campHoursElapsed) || 0),
-          worldTimeHours: Number(next.worldTimeHours) || 0, campEncounter: null,
-          restResetDistances: next.restResetDistances
-        });
-      } catch (error) { console.error('Не удалось закрыть событие долгого отдыха:', error); }
-    });
+    let finishing=false;
+    async function finish(restore){
+      if(finishing||!window.dndFirebase?.isGameMaster||!window.partyPlaybackState?.campEncounter)return;
+      if(!restore&&!confirm('Завершить событие без продолжительного отдыха и восстановления?'))return;
+      finishing=true;
+      const buttons=[...overlay.querySelectorAll('.camp-encounter-actions button')];
+      const message=overlay.querySelector('.camp-encounter-error');
+      buttons.forEach(b=>b.disabled=true);message.textContent='';
+      try{
+        await window.finishCampEncounter(restore,overlay.querySelector('.camp-provisions').checked);
+        overlay.style.display='none';
+      }catch(error){message.textContent=error.message||'Не удалось завершить отдых. Повтори попытку.';}
+      finally{finishing=false;buttons.forEach(b=>b.disabled=false);}
+    }
+    overlay.querySelector('.camp-encounter-close').addEventListener('click',()=>void finish(true));
+    overlay.querySelector('.camp-encounter-cancel').addEventListener('click',()=>void finish(false));
     overlay.querySelector('.camp-encounter-reroll').addEventListener('click', async function() {
       if (!window.dndFirebase || !window.dndFirebase.isGameMaster) return;
       const state = window.partyPlaybackState || {};
@@ -99,8 +84,6 @@
         });
       } catch (error) { console.error('Не удалось сохранить переброс события долгого отдыха:', error); }
     });
-    overlay.addEventListener('click', function(event) { if (event.target === overlay && window.dndFirebase && window.dndFirebase.isGameMaster) overlay.querySelector('.camp-encounter-close').click(); });
-    document.addEventListener('keydown', function(event) { if (event.key === 'Escape' && overlay.style.display === 'flex' && window.dndFirebase && window.dndFirebase.isGameMaster) overlay.querySelector('.camp-encounter-close').click(); });
     return overlay;
   }
   function addLine(parent, label, value) {
@@ -157,8 +140,8 @@
 
     const isGameMaster = Boolean(window.dndFirebase && window.dndFirebase.isGameMaster);
     dialog.classList.toggle('player-notice', !isGameMaster);
-    dialog.classList.toggle('has-attack', Boolean(!isGameMaster && result.attacked && (result.scenario || result.group)));
-    dialog.classList.toggle('has-sleep', Boolean(!isGameMaster && !result.attacked));
+    dialog.classList.remove('has-attack','has-sleep');
+    window.mountEventPlayerTools?.(root,isGameMaster);
     const scenario = result.scenario || result.group || null;
 
     if (!result.attacked || !scenario) {
@@ -170,7 +153,7 @@
           ' · шанс нападения ' + chance + '% · d100: ' + result.roll;
         const paragraph = document.createElement('div');
         paragraph.className = 'camp-encounter-line';
-        paragraph.textContent = 'Никто не потревожил лагерь. Отряд завершил восьмичасовой отдых.';
+        paragraph.textContent = 'Никто не потревожил лагерь. Подтверди завершение восьмичасового отдыха.';
         body.appendChild(paragraph);
       } else {
         meta.textContent = '';
@@ -209,7 +192,23 @@
     rerollButton.style.display = isGameMaster && Boolean(result.attacked && scenario) ? '' : 'none';
     closeButton.style.display = isGameMaster ? '' : 'none';
     closeButton.textContent = 'Завершить событие';
+    const options=root.querySelector('.camp-recovery-options'),cancel=root.querySelector('.camp-encounter-cancel'),provisions=root.querySelector('.camp-provisions');
+    options.hidden=!isGameMaster||!result.restRequestId;
+    cancel.style.display=isGameMaster&&result.restRequestId?'':'none';
+    provisions.checked=false;
+    root.querySelector('.camp-encounter-error').textContent='';
+    if(!isGameMaster)title.textContent='Нити судьбы сплетаются…';
     root.style.display = 'flex';
+    if(isGameMaster&&result.restRequestId){
+      closeButton.disabled=true;
+      Promise.resolve(window.prepareCampRecovery?.(result)).then(()=>{
+        if(lastShownCampEncounterId===String(result.id))closeButton.disabled=false;
+      }).catch(error=>{
+        if(lastShownCampEncounterId!==String(result.id))return;
+        root.querySelector('.camp-encounter-error').textContent='Не удалось проверить состояние отряда: '+error.message+'. Повтори завершение.';
+        closeButton.disabled=false;
+      });
+    }
   };
-  window.closeCampEncounterOverlay = function() { if (overlay) overlay.style.display = 'none'; };
+  window.closeCampEncounterOverlay = function() { if (overlay) overlay.style.display = 'none';lastShownCampEncounterId=null; };
 })();

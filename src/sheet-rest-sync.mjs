@@ -2,7 +2,7 @@
    Masters recover all assigned sheets; owners can recover their own on reconnect.
    Transactions recompute from the latest state, so duplicate listeners are safe. */
 import {ref,onValue,runTransaction} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import * as M from './sheet-model.mjs?v=64.4.1';
+import * as M from './sheet-model.mjs?v=64.15';
 let epoch=0,stops=[],latest={long:0,short:0},history=[],profiles={},connected=false,eventsReady=false,failed=false,notify=()=>{},timer=null,running=new Set(),again=false;
 export const restSnapshot=()=>({...latest});
 export const restSyncStatus=()=>failed?'Автовосстановление недоступно · проверь правила или соединение':'';
@@ -35,7 +35,7 @@ export function startRestSync(context,onStatus){
           const state=M.decode(raw,p);
           if(raw!==null&&!state)throw Error('Invalid character state');
           const next=M.cleanState(state?.value,p);
-          if(!M.applyRests(next,p,batch,events))return;
+          if(!M.applyRests(next,p,batch,events,id))return;
           return {revision:(state?.revision||0)+1,payload:JSON.stringify(next)};
         },{applyLocally:false});
       }catch(error){errors++;console.warn('Character rest sync failed',error);}

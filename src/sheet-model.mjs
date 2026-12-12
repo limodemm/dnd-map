@@ -110,6 +110,18 @@ export function money(sp){if(sp===null)return '—';const g=Math.floor(sp/10),s=
 export function slotChange(s,p,id,delta){const pool=p.pools.find(x=>x.id===id);if(!pool||![1,-1].includes(delta))return false;const n=s.used[id]+delta;if(n<0||n>pool.max)return false;s.used[id]=n;return true;}
 export function resourceChange(s,p,id,delta){const r=(p.resources||[]).find(x=>x.id===id);if(!r||![1,-1].includes(delta))return false;const n=s.resourceUsed[id]+delta;if(n<0||n>r.max)return false;s.resourceUsed[id]=n;return true;}
 export function rest(s,p,kind){if(!['short','long'].includes(kind))return false;for(const pool of p.pools)if(kind==='long'||pool.reset==='short')s.used[pool.id]=kind==='short'&&pool.shortRecovery?Math.max(0,s.used[pool.id]-pool.shortRecovery):0;for(const r of p.resources||[])if(r.reset!=='manual'&&(kind==='long'||r.reset==='short'))s.resourceUsed[r.id]=0;return true;}
+export function applyRestEvent(s,p,e,uid){
+  if(e.kind==='long'&&Number.isFinite(e.gameHour)){
+    let eligible=[];try{eligible=JSON.parse(e.eligibleUids);}catch{}
+    if(!Array.isArray(eligible)||!eligible.includes(uid)||s.hp===0)return false;
+    rest(s,p,'long');
+    if(p.maxHp!==null)s.hp=p.maxHp;
+    s.tempHp=0;
+    if(e.provisions===true)s.exhaustion=Math.max(0,s.exhaustion-1);
+    return true;
+  }
+  return rest(s,p,e.kind);
+}
 export function eligiblePools(p,spell){if(spell.level===0||spell.atWill)return [];return p.pools.filter(x=>x.level>=spell.level&&(!spell.poolIds.length||spell.poolIds.includes(x.id)));}
 
 // A durable per-kind cursor makes repeated snapshots and two devices idempotent.
@@ -123,14 +135,14 @@ export function latestRests(raw){
 export function restHistory(raw){
   return Object.values(raw||{}).filter(e=>e&&['long','short'].includes(e.kind)&&Number.isSafeInteger(e.completedAt)&&e.completedAt>0).sort((a,b)=>a.completedAt-b.completedAt);
 }
-export function applyRests(s,p,latest,history){
+export function applyRests(s,p,latest,history,uid=null){
   let changed=false;
   if(Array.isArray(history)){
     for(const e of history){
       const at=e.completedAt,kind=e.kind;
       if(at<=Math.max(s.restApplied[kind]||0,p.restSince||0))continue;
       // A newer applied long rest supersedes earlier short rests.
-      if(kind!=='short'||at>(s.restApplied.long||0))rest(s,p,kind);
+      if(kind!=='short'||at>(s.restApplied.long||0))applyRestEvent(s,p,e,uid);
       s.restApplied[kind]=at;changed=true;
     }
     return changed;
