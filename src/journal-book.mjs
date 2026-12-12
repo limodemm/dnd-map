@@ -146,3 +146,45 @@ export function minimumPaperHeight(width,columns){
   if(!Number.isFinite(width)||width<=0||![1,2].includes(columns))return 0;
   return Math.ceil(width/columns*1.3);
 }
+
+/* A nested horizontal page viewport may swallow native vertical gestures
+   (notably mobile Chromium). Handle only deliberate single-finger vertical
+   drags, never taps, multitouch or long-press text selection. */
+export function bindPaperSwipe(reader,enabled){
+  let drag=null,suppressUntil=0;
+  const clear=()=>{drag=null;};
+  reader.addEventListener('touchstart',event=>{
+    clear();suppressUntil=0;
+    if(!enabled()||event.touches.length!==1||reader.scrollHeight<=reader.clientHeight+1)return;
+    const target=event.target;
+    if(target.closest?.('input,textarea,select,button,[role="slider"]'))return;
+    if(reader.ownerDocument.getSelection()?.isCollapsed===false)return;
+    const t=event.touches[0];
+    drag={id:t.identifier,x:t.clientX,y:t.clientY,top:reader.scrollTop,at:event.timeStamp,active:false};
+  },{passive:true});
+  reader.addEventListener('touchmove',event=>{
+    if(!drag||!enabled()||event.touches.length!==1){clear();return;}
+    const t=event.touches[0];if(t.identifier!==drag.id){clear();return;}
+    const dx=t.clientX-drag.x,dy=t.clientY-drag.y;
+    if(!drag.active){
+      if(event.timeStamp-drag.at>450||reader.ownerDocument.getSelection()?.isCollapsed===false){clear();return;}
+      if(Math.abs(dx)>10&&Math.abs(dx)>=Math.abs(dy)){clear();return;}
+      if(Math.abs(dy)<8||Math.abs(dy)<=Math.abs(dx))return;
+    }
+    // If native scrolling already took ownership, do not fight it.
+    if(!event.cancelable){clear();return;}
+    drag.active=true;
+    event.preventDefault();
+    reader.scrollTop=Math.max(0,Math.min(reader.scrollHeight-reader.clientHeight,drag.top-dy));
+    suppressUntil=event.timeStamp+450;
+  },{passive:false});
+  reader.addEventListener('touchend',event=>{
+    if(drag?.active)suppressUntil=event.timeStamp+450;
+    clear();
+  },{passive:true});
+  reader.addEventListener('touchcancel',clear,{passive:true});
+  reader.addEventListener('click',event=>{
+    if(suppressUntil&&event.timeStamp<=suppressUntil){event.preventDefault();event.stopImmediatePropagation();}
+    suppressUntil=0;
+  },true);
+}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {inlineTokens,lineTokens,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection,pageTurnPlan,bookColumnLayout,journalKeyboardOpen,minimumPaperHeight} from '../src/journal-book.mjs';
+import {inlineTokens,lineTokens,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection,pageTurnPlan,bookColumnLayout,journalKeyboardOpen,minimumPaperHeight,bindPaperSwipe} from '../src/journal-book.mjs';
 const require=createRequire(import.meta.url),M=require('../src/journal-model.js');
 test('sessions are explicit; notes may only belong to existing sessions',()=>{
   const d=M.empty();M.add(d,'note','a',null,1);M.add(d,'session','s',null,2);M.add(d,'note','b',null,3,1);
@@ -81,4 +81,26 @@ test('short landscape screens keep full-height paper independently of visible re
   assert.equal(minimumPaperHeight(1024,2),666);
   assert.equal(minimumPaperHeight(0,2),0);
   assert.equal(minimumPaperHeight(800,3),0);
+});
+
+test('vertical paper swipe changes reader scrollTop without treating taps as swipes',()=>{
+  const listeners={};let selection={isCollapsed:true};
+  const reader={scrollHeight:520,clientHeight:150,scrollTop:0,ownerDocument:{getSelection:()=>selection},addEventListener:(name,fn)=>listeners[name]=fn};
+  bindPaperSwipe(reader,()=>true);
+  const event=(x,y,time,extra={})=>({target:{closest:()=>null},touches:[{identifier:1,clientX:x,clientY:y}],timeStamp:time,cancelable:true,preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;},...extra});
+  listeners.touchstart(event(50,130,0));
+  const move=event(52,30,40);listeners.touchmove(move);
+  assert.equal(move.prevented,true);assert.equal(reader.scrollTop,100);
+  listeners.touchend(event(52,30,50));
+  const click=event(52,30,55);listeners.click(click);assert.equal(click.stopped,true);
+  listeners.touchstart(event(50,30,100));
+  const down=event(51,80,140);listeners.touchmove(down);assert.equal(reader.scrollTop,50);
+  listeners.touchend(event(51,80,150));
+  listeners.touchstart(event(50,60,200));
+  const tap=event(51,61,210);listeners.touchmove(tap);assert.equal(tap.prevented,undefined);
+  listeners.touchend(tap);listeners.click(tap);assert.equal(tap.prevented,undefined);
+  listeners.touchstart(event(50,60,300));
+  const horizontal=event(80,61,320);listeners.touchmove(horizontal);assert.equal(horizontal.prevented,undefined);
+  selection={isCollapsed:false};listeners.touchstart(event(50,100,400));
+  const select=event(50,20,430);listeners.touchmove(select);assert.equal(select.prevented,undefined);
 });
