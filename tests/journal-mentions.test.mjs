@@ -20,7 +20,8 @@ test('DOM ranges join adjacent formatted text but never bridge a reference or pa
   const root=el('DIV',[el('P',[first,el('B',[last]),manual,text('Кройлом')]),el('P',[text('Ар')]),el('P',[text('вар')])]);
   root.ownerDocument={createRange:()=>({setStart(n,i){this.start=[n,i]},setEnd(n,i){this.end=[n,i]},getClientRects(){return [{left:0,right:10,top:0,bottom:10,width:10,height:10}]},comparePoint(){return 0;}})};
   const hits=autoNpcRanges(root,match);
-  assert.deepEqual(hits.map(h=>h.slot),[1,2,3]);
+  // Both separate paragraphs contain the short name Ар, but cannot form Арвар across the break.
+  assert.deepEqual(hits.map(h=>h.slot),[1,2,3,3]);
   assert.deepEqual(hits[0].range.start,[first,1]);assert.deepEqual(hits[0].range.end,[last,3]);
   assert.equal(mentionAtPoint(hits,5,5),1);assert.equal(mentionAtPoint(hits,30,30),null);
   assert.equal(mentionAtCaret(hits,first,1),1);
