@@ -920,7 +920,7 @@ body {
 #atlas-rails,
 #atlas-hardware {
   position: absolute;
-  inset: var(--map-frame-inset, -9px);
+  inset: var(--dnd-panel-frame-inset, var(--map-frame-inset, -9px));
   pointer-events: none;
   overflow: visible;
 }
@@ -1031,3 +1031,9 @@ body {
 }
 #celestial-clock-join::before { right: calc(var(--clock-diameter) * .5 - 4px); }
 #celestial-clock-join::after { left: calc(var(--clock-diameter) * .5 - 4px); transform: scaleX(-1); }
+
+/* Journal and character folio use the complete atlas frame, independently
+   of the current Leaflet zoom. Keep live map geometry untouched. */
+body:is(.dnd-journal-open,.dnd-sheet-open) #map-wrapper {
+  --dnd-panel-frame-inset: -9px;
+}

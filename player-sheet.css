@@ -3,7 +3,7 @@ body .leaflet-control-zoom.leaflet-bar > #dnd-player-sheet-icon::before{backgrou
 body .leaflet-control-zoom.leaflet-bar > #dnd-player-sheet-icon{margin-top:4px;}
 body.dnd-sheet-open :is(#map,#celestial-clock,#celestial-clock-join,#party-route-panel,#party-route-launch-panel,#settlement-tools,#settlement-tools-toggle,#marker-form){visibility:hidden!important;}
 #dnd-player-sheet[hidden]{display:none!important;}
-#dnd-player-sheet{position:absolute;z-index:8;inset:var(--map-frame-inset,-9px);margin:var(--atlas-rail-thickness,11.54px);box-sizing:border-box;display:flex;flex-direction:column;gap:7px;min-height:0;min-width:0;overflow:hidden;padding:clamp(5px,1vw,14px);background:linear-gradient(135deg,#31271edb,#191715ed),url('background.jpg') center/380px auto;color:#d4c6a9;font:15px/1.3 "Alegreya",Georgia,serif;}
+#dnd-player-sheet{position:absolute;z-index:8;inset:var(--dnd-panel-frame-inset,var(--map-frame-inset,-9px));margin:var(--atlas-rail-thickness,11.54px);box-sizing:border-box;display:flex;flex-direction:column;gap:7px;min-height:0;min-width:0;overflow:hidden;padding:clamp(5px,1vw,14px);background:linear-gradient(135deg,#31271edb,#191715ed),url('background.jpg') center/380px auto;color:#d4c6a9;font:15px/1.3 "Alegreya",Georgia,serif;}
 #dnd-player-sheet *{box-sizing:border-box;}
 #dnd-player-sheet :is(h2,h3,p){margin:0;}
 #dnd-player-sheet h2,#dnd-player-sheet h3{font-family:"Cormorant Garamond",Georgia,serif;}
@@ -259,3 +259,16 @@ body.dnd-sheet-open :is(#map,#celestial-clock,#celestial-clock-join,#party-route
 #dnd-player-sheet .sheet-header>.sheet-close{position:relative;font-size:0!important;line-height:0;}
 #dnd-player-sheet .sheet-header>.sheet-close::after{content:"×";position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font:400 23px/1 Arial,sans-serif;transform:translateY(-1px);}
 @media(max-width:650px),(max-height:500px){#dnd-player-sheet .sheet-header>.sheet-close::after{font-size:21px;}}
+
+/* Match the journal's compact viewport on phones and tablets. */
+@media(max-width:760px),(pointer:coarse) and (max-width:1400px),(pointer:coarse) and (max-height:680px){
+  #dnd-player-sheet{
+    position:fixed;inset:auto;top:var(--app-viewport-top,0px);left:var(--app-viewport-left,0px);
+    width:var(--app-viewport-width,100vw);height:var(--app-viewport-height,100dvh);margin:0;
+    padding:max(4px,env(safe-area-inset-top,0px)) max(4px,env(safe-area-inset-right,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));
+    gap:4px;z-index:3000;
+  }
+  #dnd-player-sheet .sheet-tabs{justify-content:flex-start;overflow-x:auto;overscroll-behavior-x:contain;}
+  #dnd-player-sheet .sheet-content{min-width:0;min-height:0;padding:3px;overflow-y:auto;overscroll-behavior-y:contain;}
+  #dnd-player-sheet .sheet-header{flex:none;}
+}
