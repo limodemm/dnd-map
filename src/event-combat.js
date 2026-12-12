@@ -1,4 +1,4 @@
-/* GM-only encounter tracker. Hero HP is read from existing character sheets;
+/* GM-only encounter tracker. Hero HP and AC sync to existing character sheets;
    enemies and rolled initiatives stay on this GM's device, not party playback. */
 (function(){
   'use strict';
@@ -7,8 +7,41 @@
   const parseNumber=(v,min,max)=>String(v).trim()===''?null:number(Number(v),min,max);
   const normalize=s=>String(s||'').trim().toLowerCase().replace(/ё/g,'е');
   function matchHero(name,hero){
-    const first=normalize(name).split(/[\s,()]+/)[0];
-    return first===normalize(hero)||(hero==='Рэйн'&&['рейн','rain','reyn'].includes(first));
+    const words=normalize(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const aliases=hero==='Рэйн'?['рэйн','рейн','rain','reyn','rayne']:hero==='Анмор'?['анмор','анмoр','anmor','anmour','anmore']:['вениамин','veniamin','venjamin','benjamin'];
+    return words.some(w=>aliases.includes(w));
+  }
+  function assignHeroes(records,choices={}){
+    const result={},used=new Set();
+    for(const hero of HEROES){
+      const chosen=records.find(r=>r.uid===choices[hero]&&!used.has(r.uid));
+      if(chosen){result[hero]=chosen;used.add(chosen.uid);}
+    }
+    for(const hero of HEROES){
+      if(result[hero])continue;
+      const matches=records.filter(r=>!used.has(r.uid)&&matchHero(r.p.name,hero));
+      if(matches.length===1){result[hero]=matches[0];used.add(matches[0].uid);}
+    }
+    // The party consists of these three sheets. Only infer the last identity
+    // when the other two were uniquely resolved and exactly one remains.
+    if(records.length===HEROES.length&&used.size===HEROES.length-1){
+      const missing=HEROES.find(h=>!result[h]),remaining=records.find(r=>!used.has(r.uid));
+      result[missing]={...remaining,inferred:true};
+    }
+    return result;
+  }
+  function editRecord(M,raw,expected,kind,value,p,restEvents,uid){
+    const decoded=M.decode(raw,kind==='hp'?p:null);
+    if((raw!==null&&!decoded)||(decoded?.revision||0)!==expected)return;
+    if(kind==='ac'){
+      if(!decoded||number(value,0,99)===null)return;
+      return {revision:expected+1,payload:JSON.stringify({...JSON.parse(raw.payload),ac:value})};
+    }
+    if(!p||number(value,0,p.maxHp??-1)===null)return;
+    const next=M.cleanState(decoded?.value,p);
+    M.applyRests(next,p,M.latestRests(restEvents),M.restHistory(restEvents),uid);
+    next.hp=value;
+    return {revision:expected+1,payload:JSON.stringify(next)};
   }
   function ordered(rows){
     return [...rows].sort((a,b)=>(b.initiative??-Infinity)-(a.initiative??-Infinity)||a.order-b.order);
@@ -66,7 +99,7 @@
     }
     return initial;
   }
-  if(typeof module==='object'&&module.exports){module.exports={ordered,restore,matchHero,parseNumber,combatRows,eligibleRows,canStart,advance,removeEnemy};return;}
+  if(typeof module==='object'&&module.exports){module.exports={ordered,restore,matchHero,parseNumber,combatRows,eligibleRows,canStart,advance,removeEnemy,assignHeroes,editRecord};return;}
   const gm=()=>{const a=window.dndFirebase;return Boolean(a?.ready&&a.isGameMaster===true&&a.uid&&a.auth?.currentUser?.uid===a.uid);};
   const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
   const button=(label,fn)=>{const n=node('button','',label);n.type='button';n.addEventListener('click',fn);return n;};
@@ -81,7 +114,7 @@
     '.dnd-event-combat .combat-panel{margin-top:12px}.dnd-event-combat h3{margin:0 0 7px;color:#e4c27b;font-size:17px}',
     '.dnd-event-combat .combat-note{font:12px/1.45 system-ui,sans-serif;color:#cbbd9e;margin:6px 0;overflow-wrap:anywhere}',
     '.dnd-event-combat .combat-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(75px,1fr) 54px 65px 30px;gap:6px;align-items:center;padding:7px 4px;border-bottom:1px solid #544733}',
-    '.dnd-event-combat .combat-row input{width:100%;min-width:0}.dnd-event-combat .combat-name{overflow-wrap:anywhere}.dnd-event-combat .combat-name small{display:block;color:#b9a98e;font:11px system-ui,sans-serif}',
+    '.dnd-event-combat .combat-row select{max-width:100%;font:11px system-ui,sans-serif;background:#30271e;color:#eee2c8;border:1px solid #806b4c}.dnd-event-combat .combat-row input{width:100%;min-width:0}.dnd-event-combat .combat-name{overflow-wrap:anywhere}.dnd-event-combat .combat-name small{display:block;color:#b9a98e;font:11px system-ui,sans-serif}',
     '.dnd-event-combat .combat-enemy .combat-name{color:#e2aa91}.dnd-event-combat .combat-zero .combat-name{opacity:.55;text-decoration:line-through}',
     '.dnd-event-combat .combat-hp{display:flex;align-items:center;gap:3px;min-width:0;overflow-wrap:anywhere}.dnd-event-combat .combat-hp input{max-width:65px}.dnd-event-combat .combat-remove{padding:3px;width:30px;color:#e4ae92}',
     '.dnd-event-combat .combat-add{display:grid;grid-template-columns:minmax(0,1fr) 64px 54px 64px auto;gap:6px;margin-top:12px}.dnd-event-combat .combat-add input{width:100%;min-width:0}',
@@ -98,18 +131,23 @@
     let saved=null,storageError=false;
     try{saved=JSON.parse(localStorage.getItem(key));}catch(e){storageError=true;}
     let state=restore(saved,id);
+    const choiceKey='dnd-event-combat-hero-links:'+owner;
+    let choices={};
+    try{const raw=JSON.parse(localStorage.getItem(choiceKey));if(raw&&typeof raw==='object')choices=raw;}catch(e){}
+    let roster=[],assignments={},bindHeroes=null,writeHero=null;
+    const writing=new Set();
     const box=node('section','dnd-event-combat'),panel=node('div','combat-panel'),status=node('p','combat-note'),error=node('p','combat-note'),list=node('div');
     let active=false,epoch=0,stops=[],heroStops=[],heroData={},connected=null,profileError='',observer=null;
     const permitted=()=>gm()&&window.dndFirebase.uid===owner&&box.isConnected&&root.style.display!=='none'&&String(window.partyPlaybackState?.[kind]?.id||'')===id;
     const save=()=>{try{localStorage.setItem(key,JSON.stringify(state));}catch(e){storageError=true;}paintStatus();};
     function paintStatus(){
-      status.textContent=(connected===false?'Нет соединения с Firebase. ХП могут быть неактуальны. ':connected===null?'Загрузка ХП из листов… ': 'ХП героев из листов персонажей. ')+(profileError?profileError+' ':'')+(storageError?'Локальное сохранение недоступно. ':'')+'Раунды, инициатива и враги сохраняются на этом устройстве.';
+      status.textContent=(connected===false?'Нет соединения с Firebase. ХП могут быть неактуальны. ':connected===null?'Загрузка ХП из листов… ': 'ХП и КД героев синхронизируются с листами персонажей. ')+(profileError?profileError+' ':'')+(storageError?'Локальное сохранение недоступно. ':'')+'Раунды, инициатива и враги сохраняются на этом устройстве.';
     }
     const fail=msg=>{error.textContent=msg;};
     function stop(){
       active=false;epoch++;
       for(const f of [...stops,...heroStops])try{f();}catch(e){}
-      stops=[];heroStops=[];heroData={};connected=null;profileError='';
+      stops=[];heroStops=[];heroData={};roster=[];assignments={};bindHeroes=null;writeHero=null;connected=null;profileError='';
       panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.textContent='⚔ Бой';
       if(!gm()||window.dndFirebase.uid!==owner)box.hidden=true;
     }
@@ -143,7 +181,7 @@
       state.enemies.push({id:state.next++,name:n,max,hp:max,ac:armor,initiative:i});
       add.reset();fail('');save();render();name.focus();
     });
-    panel.append(add,node('p','combat-note','Введи инициативу всех действующих участников и нажми «Начать бой». При равенстве сохраняется исходный порядок. Враги с 0 ХП пропускаются; герои с 0 ХП остаются в очереди для спасбросков от смерти. Новые враги с инициативой могут вступить в текущий раунд. ХП героев изменяются в их листах, ХП и КД врагов — здесь.'));
+    panel.append(add,node('p','combat-note','Введи инициативу всех действующих участников и нажми «Начать бой». При равенстве сохраняется исходный порядок. Враги с 0 ХП пропускаются; герои с 0 ХП остаются в очереди для спасбросков от смерти. Новые враги с инициативой могут вступить в текущий раунд. ХП и КД героев можно менять здесь: изменения сохраняются в их листах. КД — постоянное значение листа; временный бонус после боя нужно вернуть вручную.'));
     box.append(toggle,panel);body.prepend(box);
     observer=new MutationObserver(()=>{
       if(!box.isConnected){dispose();return;}
@@ -153,14 +191,41 @@
     observer.observe(body,{childList:true});
     function updateHeroCells(){
       if(!active||!permitted())return;
-      for(const cell of list.querySelectorAll('[data-hero]')){
-        const h=heroData[cell.dataset.hero];
-        cell.textContent=h?.hp!==null&&h?.hp!==undefined?String(h.hp)+' / '+h.max+(h.temp?' (+'+h.temp+' врем.)':''):h?.message||'—';
-        cell.closest('.combat-row')?.classList.toggle('combat-zero',h?.hp===0);
+      for(const row of list.querySelectorAll('[data-hero-row]')){
+        const hero=row.dataset.heroRow,h=heroData[hero],record=assignments[hero];
+        const hpInput=row.querySelector('[data-hero-hp-input]'),acInput=row.querySelector('[data-hero-ac-input]');
+        const detail=row.querySelector('[data-hero-detail]'),suffix=row.querySelector('[data-hero-hp-suffix]'),select=row.querySelector('[data-hero-link]');
+        const busy=writing.has(hero);
+        if(document.activeElement!==hpInput&&!busy)hpInput.value=h?.hp??'';
+        if(document.activeElement!==acInput&&!busy)acInput.value=h?.ac??'';
+        hpInput.max=h?.max??9999;
+        hpInput.disabled=busy||connected!==true||!h||h.hp==null||!writeHero;
+        acInput.disabled=busy||connected!==true||!h||h.stateRev==null||!writeHero;
+        suffix.textContent=h?.max!=null?' / '+h.max+(h.temp?' (+'+h.temp+' врем.)':''):'';
+        row.classList.toggle('combat-zero',h?.hp===0);
+        detail.textContent=busy?'Сохранение…':h?.message||(record?.p.name!==hero?record?.p.name||'':'');
+        select.hidden=!!record&&!record.inferred;
+        if(!select.hidden&&document.activeElement!==select){
+          select.replaceChildren();
+          const placeholder=node('option','','Выбрать лист');placeholder.value='';select.append(placeholder);
+          for(const rec of roster){
+            if(Object.entries(assignments).some(([name,r])=>name!==hero&&r.uid===rec.uid))continue;
+            const opt=node('option','',rec.p.name||'Без имени');opt.value=rec.uid;select.append(opt);
+          }
+          select.value=record?.uid||'';
+        }
+        select.disabled=busy;
       }
-      for(const cell of list.querySelectorAll('[data-hero-ac]')){
-        cell.textContent=heroData[cell.dataset.heroAc]?.ac??'—';
-      }
+    }
+    async function submitHero(hero,kind,input){
+      if(!active||!permitted()||!writeHero||writing.has(hero))return;
+      const h=heroData[hero],v=parseNumber(input.value,0,kind==='hp'?h?.max??-1:99);
+      if(v===null){fail('Укажи корректное целое значение.');input.value=h?.[kind]??'';return;}
+      if(v===h?.[kind])return;
+      writing.add(hero);fail('');updateHeroCells();
+      try{await writeHero(hero,kind,v,h);}
+      catch(err){if(active&&permitted())fail('Не удалось сохранить '+hero+': '+(err.message||err));}
+      finally{writing.delete(hero);if(active&&permitted()){input.value=heroData[hero]?.[kind]??'';updateHeroCells();}}
     }
     function paintRound(){
       const current=combatRows(state).find(r=>r.key===state.current);
@@ -189,7 +254,23 @@
           if(item.hero)state.initiatives[item.name]=v;else{const e=state.enemies.find(e=>e.id===item.id);if(e)e.initiative=v;}
           fail('');save();render();
         });
-        if(item.hero){health.dataset.hero=item.name;armor.dataset.heroAc=item.name;}
+        if(item.hero){
+          row.dataset.heroRow=item.name;
+          const detail=node('small');detail.dataset.heroDetail='';label.append(detail);
+          const select=node('select');select.dataset.heroLink='';select.setAttribute('aria-label','Лист: '+item.name);
+          select.addEventListener('change',()=>{
+            if(!active||!permitted()||!bindHeroes||!select.value||writing.size)return;
+            choices[item.name]=select.value;
+            try{localStorage.setItem(choiceKey,JSON.stringify(choices));}catch(e){}
+            bindHeroes();
+          });label.append(select);
+          const h=field('Текущие ХП: '+item.name,'number',null,0,9999),a=field('КД: '+item.name,'number',null,0,99),suffix=node('span');
+          h.dataset.heroHpInput='';a.dataset.heroAcInput='';suffix.dataset.heroHpSuffix='';
+          h.placeholder='—';a.placeholder='—';h.disabled=true;a.disabled=true;
+          h.addEventListener('change',()=>void submitHero(item.name,'hp',h));
+          a.addEventListener('change',()=>void submitHero(item.name,'ac',a));
+          health.append(h,suffix);armor.append(a);
+        }
         else{
           const h=field('Текущие ХП: '+item.name,'number',item.hp,0,item.max);
           row.classList.toggle('combat-zero',item.hp===0);
@@ -226,26 +307,59 @@
         if(!valid())return;
         const db=window.dndFirebase.database,auth=window.dndFirebase.auth;
         stops.push(auth.onAuthStateChanged(()=>{if(!permitted())stop();}));
-        stops.push(F.onValue(F.ref(db,'.info/connected'),s=>{if(valid()){connected=s.val()===true;paintStatus();}}));
-        stops.push(F.onValue(F.ref(db,'characterSheetsV1/profiles'),s=>{
+        stops.push(F.onValue(F.ref(db,'.info/connected'),s=>{if(valid()){connected=s.val()===true;paintStatus();updateHeroCells();}}));
+        const path=(kind,uid)=>F.ref(db,'characterSheetsV1/'+kind+'/'+uid);
+        let bindEpoch=0;
+        bindHeroes=()=>{
           if(!valid())return;
-          for(const f of heroStops)f();heroStops=[];heroData={};profileError='';
-          const records=Object.entries(s.val()||{}).map(([uid,raw])=>({uid,p:M.decode(raw)?.value})).filter(x=>M.uidValid(x.uid)&&x.p);
+          const generation=++bindEpoch;
+          for(const f of heroStops)f();heroStops=[];heroData={};
+          assignments=assignHeroes(roster,choices);
           for(const hero of HEROES){
-            const matches=records.filter(x=>matchHero(x.p.name,hero));
-            if(matches.length!==1){heroData[hero]={message:matches.length?'Несколько листов':'Нет листа'};continue;}
-            const {uid,p}=matches[0];
+            const rec=assignments[hero];
+            if(!rec){heroData[hero]={message:'Выбери лист'};continue;}
+            const {uid,p,revision}=rec;
             heroData[hero]={message:'Загрузка…'};
-            heroStops.push(F.onValue(F.ref(db,'characterSheetsV1/states/'+uid),snap=>{
-              if(!valid())return;
+            heroStops.push(F.onValue(path('states',uid),snap=>{
+              if(!valid()||generation!==bindEpoch)return;
               const raw=snap.val(),decoded=M.decode(raw,p);
               if(raw!==null&&!decoded)heroData[hero]={message:'Ошибка листа'};
-              else{const v=decoded?.value||M.cleanState(null,p);heroData[hero]={hp:v.hp,max:p.maxHp,temp:v.tempHp,ac:p.ac};}
+              else{const v=decoded?.value||M.cleanState(null,p);heroData[hero]={uid,profileRev:revision,stateRev:decoded?.revision||0,hp:v.hp,max:p.maxHp,temp:v.tempHp,ac:p.ac};}
               updateHeroCells();
-            },()=>{if(valid()){heroData[hero]={message:'Нет доступа'};updateHeroCells();}}));
+            },()=>{if(valid()&&generation===bindEpoch){heroData[hero]={message:'Нет доступа'};updateHeroCells();}}));
           }
           paintStatus();updateHeroCells();
-        },()=>{if(valid()){for(const f of heroStops)f();heroStops=[];heroData={};profileError='Нет доступа к листам персонажей.';paintStatus();updateHeroCells();}}));
+        };
+        writeHero=async(hero,kind,value,displayed)=>{
+          if(!valid()||connected!==true||!displayed?.uid)throw Error('Нет соединения или листа');
+          const uid=displayed.uid;
+          const still=()=>valid()&&connected===true&&assignments[hero]?.uid===uid;
+          const expected=kind==='hp'?displayed.stateRev:displayed.profileRev;
+          const [profileSnap,restSnap]=await Promise.all([F.get(path('profiles',uid)),kind==='hp'?F.get(F.ref(db,'characterSheetsV1/restEvents')):Promise.resolve(null)]);
+          const p=M.decode(profileSnap.val());
+          if(!still()||!p||p.revision!==displayed.profileRev)throw Error('Лист изменился, повтори действие');
+          const result=await F.runTransaction(path(kind==='hp'?'states':'profiles',uid),raw=>{
+            if(!still())return;
+            return editRecord(M,raw,expected,kind,value,p.value,restSnap?.val(),uid);
+          },{applyLocally:false});
+          if(!result.committed)throw Error('Лист изменился, повтори действие');
+          if(!still())return;
+          const h=heroData[hero];
+          if(h?.uid===uid){
+            if(kind==='hp'&&h.stateRev<=result.snapshot.val().revision){
+              const d=M.decode(result.snapshot.val(),p.value);
+              if(d)Object.assign(h,{hp:d.value.hp,temp:d.value.tempHp,stateRev:d.revision});
+            }else if(kind==='ac'&&h.profileRev<=result.snapshot.val().revision){
+              h.ac=value;h.profileRev=result.snapshot.val().revision;
+            }
+          }
+        };
+        stops.push(F.onValue(F.ref(db,'characterSheetsV1/profiles'),s=>{
+          if(!valid())return;
+          profileError='';
+          roster=Object.entries(s.val()||{}).map(([uid,raw])=>{const d=M.decode(raw);return {uid,p:d?.value,revision:d?.revision};}).filter(x=>M.uidValid(x.uid)&&x.p);
+          bindHeroes();
+        },()=>{if(valid()){++bindEpoch;for(const f of heroStops)f();heroStops=[];heroData={};roster=[];assignments={};profileError='Нет доступа к листам персонажей.';paintStatus();updateHeroCells();}}));
       }catch(err){if(valid()){profileError='Не удалось загрузить листы персонажей.';paintStatus();}}
     }
   };

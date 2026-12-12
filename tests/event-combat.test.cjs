@@ -57,3 +57,28 @@ test('restore AC, round, active turn and completed turns; old saves still work',
   const old=restore({id:'event',enemies:[{id:1,name:'Волк',max:5,hp:3}]},'event');
   assert.equal(old.round,0);assert.equal(old.enemies[0].ac,null);
 });
+
+const {assignHeroes,editRecord}=require('../src/event-combat.js');
+test('third remaining sheet links to Anmor only when two names uniquely match',()=>{
+  const roster=[{uid:'a',p:{name:'Рэйн'}},{uid:'b',p:{name:'Вениамин'}},{uid:'c',p:{name:'Другое полное имя'}}];
+  assert.equal(assignHeroes(roster)['Анмор'].uid,'c');
+  assert.equal(assignHeroes(roster)['Анмор'].inferred,true);
+  assert.equal(assignHeroes([...roster,{uid:'d',p:{name:'Другой'}}])['Анмор'],undefined);
+  assert.equal(assignHeroes(roster,{'Анмор':'c'})['Анмор'].inferred,undefined);
+  assert.equal(matchHero('Лорд Анмор — воин','Анмор'),true);
+  assert.equal(matchHero('Anmor','Анмор'),true);
+});
+test('hero HP and AC updates preserve other data and reject stale revisions',async()=>{
+  const M=await import('../src/sheet-model.mjs');
+  const p=M.cleanProfile({name:'Анмор',maxHp:30,ac:17,gold:9});
+  const profile={revision:2,payload:JSON.stringify({...p,custom:'keep'})};
+  const ac=editRecord(M,profile,2,'ac',19,p,null,'uid');
+  assert.equal(ac.revision,3);assert.equal(JSON.parse(ac.payload).ac,19);
+  assert.equal(JSON.parse(ac.payload).custom,'keep');
+  const raw={revision:3,payload:JSON.stringify({...M.cleanState(null,p),hp:20,tempHp:4,gold:7})};
+  const hp=editRecord(M,raw,3,'hp',0,p,null,'uid');
+  assert.equal(hp.revision,4);assert.equal(JSON.parse(hp.payload).hp,0);
+  assert.equal(JSON.parse(hp.payload).tempHp,4);assert.equal(JSON.parse(hp.payload).gold,7);
+  assert.equal(editRecord(M,raw,2,'hp',10,p,null,'uid'),undefined);
+  assert.equal(editRecord(M,raw,3,'hp',31,p,null,'uid'),undefined);
+});
