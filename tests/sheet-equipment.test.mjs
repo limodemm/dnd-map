@@ -8,16 +8,8 @@ const official=new Set(["Книга игрока (PHB, 2014)","Руководс�
 for(const i of all){assert.ok(official.has(i.source.split(' · ')[0]),i.source);assert.match(i.source,/ · с\. \d+$/u);assert.match(i.name,/[А-Яа-яЁё]/u);assert.ok(i.priceSp===null||Number.isFinite(i.priceSp));assert.ok(i.weightLb===null||Number.isFinite(i.weightLb));assert.ok(!('suggestedPriceSp' in i));}
 assert.ok(all.some(i=>i.name==='Кинжал +1'&&i.source.includes('DMG')));
 
-import {replacementReference,parseItemNumber} from '../src/sheet-item-values.mjs';
 const key=all.find(i=>i.id==='official-xge-mystery-key');
 assert.equal(key.name,'Таинственный ключ');assert.match(key.details,/5%/);assert.equal(key.priceSp,null);
-const smoke={id:'a',name:'Дымящийся плащ'},old={id:'b',name:'Развевающийся плащ',weightLb:2,priceSp:750};
-assert.deepEqual(replacementReference(smoke,{inventory:[]},{inventory:[old]}),{weightLb:2,priceSp:750});
-assert.deepEqual(replacementReference(smoke,{inventory:[{...old,priceSp:900}]},{inventory:[old]}),{weightLb:2,priceSp:900});
-assert.equal(replacementReference(smoke,{inventory:[{...old,priceSp:null}]},{inventory:[]}),null);
-assert.equal(replacementReference({name:'Другой плащ'},{inventory:[old]},null),null);
-assert.equal(parseItemNumber('0',100),0);assert.equal(parseItemNumber('1,5',100),1.5);assert.equal(parseItemNumber('',100),null);assert.throws(()=>parseItemNumber('-1',100));assert.throws(()=>parseItemNumber('101',100));
-
 import {campaignCatalog,magicValue} from '../src/sheet-magic-values.mjs';
 assert.ok(campaignCatalog(all).some(i=>i.id==='official-xge-mystery-key'));
 assert.ok(!campaignCatalog(all).some(i=>i.source.includes('(ERLW)')));
@@ -29,3 +21,8 @@ assert.equal(magicValue({name:'Свиток заклинания',details:'Ре�
 assert.equal(magicValue({name:'Артефакт',details:'Редкость: Артефакт'}).minGp,null);
 assert.equal(magicValue({name:'Верёвка'}),null);
 assert.ok(campaignCatalog(all).filter(i=>i.details.includes('Редкость:')).every(i=>magicValue(i)?.label));
+
+// Existing inventory items cannot expose the removed weight/price editing action.
+import {readFileSync} from 'node:fs';
+const sheetSource=readFileSync(new URL('../src/player-sheet.mjs',import.meta.url),'utf8');
+assert.doesNotMatch(sheetSource,/editItemValues|sheet-item-values|Изменить вес и цену/);

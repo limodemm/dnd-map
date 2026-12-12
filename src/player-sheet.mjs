@@ -2,7 +2,6 @@
 import {ref,onValue,get,runTransaction,update} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
 import * as M from './sheet-model.mjs?v=64.15.1';
 import {EQUIPMENT} from '../data/sheet-equipment.mjs?v=64.7';
-import {replacementReference,parseItemNumber} from './sheet-item-values.mjs?v=64.19.0';
 import {campaignCatalog,magicValue} from './sheet-magic-values.mjs?v=64.19.1';
 import {startRestSync,stopRestSync,restSnapshot,restSyncStatus} from './sheet-rest-sync.mjs?v=64.15.1';
 import {planUidTransfer} from './sheet-uid-transfer.mjs?v=64.11';
@@ -313,19 +312,6 @@ function loadEquipment(){
   if(!fullEquipmentPromise)fullEquipmentPromise=import('../data/sheet-equipment-extra.mjs?v=64.19.0').then(m=>loadedEquipment=[...EQUIPMENT,...m.EXTRA_EQUIPMENT].sort((a,b)=>a.name.localeCompare(b.name,'ru'))).catch(e=>{fullEquipmentPromise=null;throw e;});
   return fullEquipmentPromise;
 }
-function editItemValues(item){
-  if(!gm()||!canEdit())return;
-  const ref=replacementReference(item,state,profile);
-  const w=prompt('Вес «'+item.name+'» (фн.; пусто = неизвестно)'+(ref?' · предложен вес развевающегося плаща':''),String(ref?.weightLb??item.weightLb??''));
-  if(w===null)return;
-  const p=prompt('Цена «'+item.name+'» (см; 10 см = 1 зм; пусто = неизвестно)'+(ref?' · предложена цена развевающегося плаща':''),String(ref?.priceSp??item.priceSp??''));
-  if(p===null)return;
-  try{
-    const weightLb=parseItemNumber(w,100000),priceSp=parseItemNumber(p,100000000);
-    if(!gm()||!canEdit())return;
-    void change(s=>{if(!gm())return false;const i=s.inventory.find(x=>x.id===item.id);if(!i||i.name!==item.name)return false;i.weightLb=weightLb;i.priceSp=priceSp;});
-  }catch(e){error=e.message;paintStatus();}
-}
 function inventory(area){
   area.classList.add('sheet-inventory-page');
   if(!state){area.append(el('p',{},'Загрузка состояния…'));return;}
@@ -341,7 +327,6 @@ function inventory(area){
     if(meta.length)info.append(el('small',{},meta.join(' · ')));
     if(item.priceSp===null){const value=el('small',{},magicValue(item,loadedEquipment||[])?.label||'');value.hidden=!value.textContent;info.append(value);valuationRows.push([item,value]);}
     if(item.details||item.source)info.title=[item.details,item.source].filter(Boolean).join('\n');
-    if(gm())info.append(btn('Вес и цена',()=>editItemValues(item),{class:'sheet-item-values',...(canEdit()?{}:{disabled:''}),'aria-label':'Изменить вес и цену: '+item.name}));
     const qty=el('div',{class:'sheet-item-quantity'}),disabled=canEdit()?{}:{disabled:''};
     qty.append(btn('−',()=>void change(s=>{const i=s.inventory.find(x=>x.id===item.id);if(!i||i.qty<1)return false;i.qty--;}),{...disabled,'aria-label':'Уменьшить количество'}),el('strong',{},String(item.qty)),btn('+',()=>void change(s=>{const i=s.inventory.find(x=>x.id===item.id);if(!i||i.qty>=100000)return false;i.qty++;}),{...disabled,'aria-label':'Увеличить количество'}));
     const carry=btn(item.carried?'С собой':'На хранении',()=>void change(s=>{const i=s.inventory.find(x=>x.id===item.id);if(!i)return false;i.carried=!i.carried;}),{...disabled,class:'sheet-item-carry',title:item.carried?'Убрать на хранение: вес не будет учитываться в нагрузке':'Взять с собой: вес будет учитываться в нагрузке','aria-pressed':String(item.carried)});
