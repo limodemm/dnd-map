@@ -665,3 +665,17 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 #dnd-journal[data-compact="true"][data-keyboard="true"] .journal-keyboard-done{display:block;white-space:nowrap;}
 #dnd-journal[data-compact="true"][data-keyboard="true"] .journal-book{border-width:3px;border-image-width:3px;}
 #dnd-journal[data-compact="true"][data-keyboard="true"] .journal-book-flow{padding-top:4px;padding-bottom:4px;}
+
+/* V64.18.8 — a scrollable full-height paper spread on compact screens.
+   Keep the navigation footer and writing tools outside the scroll area.
+   The 3D leaf still turns inside the complete, unclipped paper stage. */
+.journal-book-scroll{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden;}
+.journal-book-scroll>.journal-book-stage{height:100%;min-height:0;flex:none;}
+#dnd-journal[data-compact="true"] .journal-book-scroll{
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;
+  touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#927553 #c7b18b;
+  -webkit-overflow-scrolling:touch;
+}
+#dnd-journal[data-compact="true"] .journal-book-scroll>.journal-book-stage{
+  min-height:max(100%,var(--journal-paper-height,420px));
+}

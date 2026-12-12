@@ -139,3 +139,10 @@ export function journalKeyboardOpen(visualHeight,layoutHeight,writing){
   return !!writing&&Number.isFinite(visualHeight)&&visualHeight>0&&
     (visualHeight<360||visualHeight<layoutHeight*.76);
 }
+
+/* Paper should keep a portrait-like shape even on a short landscape screen.
+   Vertical scrolling belongs to the outer reader, not to the text columns. */
+export function minimumPaperHeight(width,columns){
+  if(!Number.isFinite(width)||width<=0||![1,2].includes(columns))return 0;
+  return Math.ceil(width/columns*1.3);
+}

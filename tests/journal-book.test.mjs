@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {inlineTokens,lineTokens,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection,pageTurnPlan,bookColumnLayout,journalKeyboardOpen} from '../src/journal-book.mjs';
+import {inlineTokens,lineTokens,serializeRich,spreadForOffset,ensureEditorSelection,quoteSelection,pageTurnPlan,bookColumnLayout,journalKeyboardOpen,minimumPaperHeight} from '../src/journal-book.mjs';
 const require=createRequire(import.meta.url),M=require('../src/journal-model.js');
 test('sessions are explicit; notes may only belong to existing sessions',()=>{
   const d=M.empty();M.add(d,'note','a',null,1);M.add(d,'session','s',null,2);M.add(d,'note','b',null,3,1);
@@ -73,4 +73,12 @@ test('mobile book prioritizes one readable page and restores two on a wide table
   assert.equal(journalKeyboardOpen(530,820,true),true);
   assert.equal(journalKeyboardOpen(820,820,true),false);
   assert.equal(journalKeyboardOpen(310,820,false),false);
+});
+
+test('short landscape screens keep full-height paper independently of visible reader height',()=>{
+  assert.equal(minimumPaperHeight(800,2),520);
+  assert.equal(minimumPaperHeight(390,1),507);
+  assert.equal(minimumPaperHeight(1024,2),666);
+  assert.equal(minimumPaperHeight(0,2),0);
+  assert.equal(minimumPaperHeight(800,3),0);
 });
