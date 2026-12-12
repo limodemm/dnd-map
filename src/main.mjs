@@ -1,5 +1,5 @@
 
-  import {campAllowed,remainingCampHours,campCompletionHour,campControlState,elapsedWorldTime,campWaitLabel} from './sheet-rest-clock.mjs?v=64.16.2';
+  import {campAllowed,remainingCampHours,campCompletionHour,campControlState,elapsedWorldTime,campWaitLabel,campClockDiagnostic} from './sheet-rest-clock.mjs?v=64.16.3';
   import {decode,cleanState} from './sheet-model.mjs?v=64.15.1';
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js";
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
@@ -151,20 +151,62 @@ let partyIcon = createPartyIcon();
     const restClockRef=ref(database,"characterSheetsV1/longRestClock");
     window.dndLongRestClockReady=false;
     window.dndLongRestClock=null;
-    onValue(restClockRef,snapshot=>{
-      window.dndLongRestClock=snapshot.val();window.dndLongRestClockReady=true;
+    window.dndLongRestClockError=null;
+    let restClockRevision=0;
+    function applyRestClock(snapshot){
+      restClockRevision++;
+      const clock=snapshot.val();
+      if(clock!==null&&(!Number.isFinite(clock.completedHour)||clock.completedHour<0)){
+        window.dndLongRestClockReady=false;
+        window.dndLongRestClockError="invalid";
+      }else{
+        window.dndLongRestClock=clock;
+        window.dndLongRestClockReady=true;
+        window.dndLongRestClockError=null;
+      }
       window.refreshCampControls?.();
-    },error=>{
-      window.dndLongRestClockReady=false;window.refreshCampControls?.();
-      console.warn("Не настроены правила продолжительного отдыха",error);
-    });
+    }
+    function failRestClock(error){
+      restClockRevision++;
+      window.dndLongRestClockReady=false;
+      window.dndLongRestClockError=/permission.?denied/i.test(String(error?.code||error?.message||error))?"permission":"network";
+      window.refreshCampControls?.();
+      console.warn("Не удалось прочитать часы продолжительного отдыха",error);
+    }
+    let restClockRefresh=null;
+    let restClockRetryStop=null;
+    const listenRestClock=()=>{
+      if(restClockRetryStop)restClockRetryStop();
+      restClockRetryStop=onValue(restClockRef,applyRestClock,error=>{
+        restClockRetryStop=null;failRestClock(error);
+      });
+    };
+    listenRestClock();
+    window.refreshLongRestClock=async function(){
+      if(restClockRefresh)return restClockRefresh;
+      const revision=restClockRevision;
+      const wasUnavailable=!window.dndLongRestClockReady;
+      const job=(async()=>{
+        if(!firebaseServerConnected||!window.dndFirebase?.ready)throw Error("Нет связи с Firebase");
+        try{
+          const snapshot=await get(restClockRef);
+          // A listener may have delivered a newer clock during the read.
+          if(revision===restClockRevision)applyRestClock(snapshot);
+          if(wasUnavailable&&window.dndLongRestClockReady&&!restClockRetryStop)listenRestClock();
+        }catch(error){if(revision===restClockRevision)failRestClock(error);throw error;}
+        return window.dndLongRestClock;
+      })();
+      restClockRefresh=job;
+      try{return await job;}finally{if(restClockRefresh===job)restClockRefresh=null;}
+    };
     // Time skips only modify the committed movement clock. Do not publish a
     // stale copy of the entire movement or optimistically unlock the camp.
     window.publishPartyElapsedTime=async function(expected,hours,untilCamp=false){
       if(!window.dndFirebase?.ready||!window.dndFirebase.uid||!firebaseServerConnected)throw Error("Нет связи с Firebase");
       await firebaseServerTimeOffsetPromise;
       const uid=window.dndFirebase.uid;
-      const clock=untilCamp?(await get(restClockRef)).val():null;
+      const clock=untilCamp?await window.refreshLongRestClock():null;
+      if(untilCamp&&!window.dndLongRestClockReady)throw Error("Часы долгого отдыха не прочитаны");
       const movementRef=ref(database,"party/route/movement");
       const result=await runTransaction(movementRef,current=>{
         if(!current||current.status!=="paused"||current.campEncounter||current.travelEvent||
@@ -1091,6 +1133,8 @@ function ensurePartyActionConfirmationDialog() {
     }
     #party-action-until-camp:disabled{opacity:.5;cursor:default}
     #party-action-until-camp[hidden]{display:none}
+    #party-camp-clock-status{margin:0 0 12px;padding:8px;border:1px solid #6c5739;border-radius:6px;color:#ddc8a4;background:#191510;text-align:left;font:12px/1.5 system-ui,sans-serif;white-space:pre-line;overflow-wrap:anywhere}
+    #party-camp-clock-status[hidden]{display:none}
     #party-action-confirmation-buttons {
       display: flex;
       justify-content: center;
@@ -1123,6 +1167,7 @@ function ensurePartyActionConfirmationDialog() {
     <div id="party-action-confirmation-dialog" role="dialog" aria-modal="true" aria-labelledby="party-action-confirmation-text">
       <div id="party-action-confirmation-text"></div>
       <input id="party-action-confirmation-hours" type="number" min="0.1" max="720" step="0.1" inputmode="decimal" placeholder="Часы" aria-label="Количество часов">
+      <p id="party-camp-clock-status" role="status" hidden></p>
       <button id="party-action-until-camp" type="button" hidden>Провести время до ночлега</button>
       <div id="party-action-confirmation-buttons">
         <button type="button" data-answer="yes">Да</button>
@@ -1236,6 +1281,7 @@ window.applyPartyActionConfirmation = function(confirmation) {
   const hoursInput = overlay.querySelector("#party-action-confirmation-hours");
   if (hoursInput) hoursInput.style.display = "none";
   overlay.querySelector("#party-action-until-camp").hidden=true;
+  overlay.querySelector("#party-camp-clock-status").hidden=true;
   message.textContent = confirmation.action === "camp"
     ? "Разбить лагерь здесь?"
     : "Остановиться отдохнуть здесь?";
@@ -1290,7 +1336,8 @@ function requestPartyElapsedTime() {
   const message = overlay.querySelector("#party-action-confirmation-text");
   const hoursInput = overlay.querySelector("#party-action-confirmation-hours");
   const wait=window.getPartyCampWait(state);
-  message.textContent = "Сколько часов прошло?" + (Number.isFinite(wait)&&wait>0?"\nДо ночлега: "+campWaitLabel(wait):"");
+  message.textContent = "Сколько часов прошло?";
+  overlay.querySelector("#party-camp-clock-status").hidden=false;
   const until=overlay.querySelector("#party-action-until-camp");
   until.hidden=false;
   until.disabled=!Number.isFinite(wait)||wait<=0;
@@ -1304,6 +1351,7 @@ function requestPartyElapsedTime() {
   overlay.querySelectorAll("button").forEach(button => { button.disabled = false; });
   until.disabled=!Number.isFinite(wait)||wait<=0;
   syncRouteLaunchControls();
+  window.refreshLongRestClock?.().catch(()=>{}).finally(()=>syncRouteLaunchControls());
   if (hoursInput) {
     setTimeout(() => { if (partyActionConfirmationType === "time") { hoursInput.focus(); hoursInput.select(); } }, 0);
   }
@@ -1321,6 +1369,12 @@ async function performPartyElapsedTime(hours,untilCamp=false) {
   if(current&&Number(current.routeStartedAt)===Number(committed.routeStartedAt)&&
       (Number(current.updatedAt)||0)<=(Number(committed.updatedAt)||0)){
     window.applyPartyPlaybackState(committed);
+  }
+  // A manual time skip must also refresh the independent rest clock.
+  // Never unlock on a read error or assume it means there was no previous rest.
+  try{await window.refreshLongRestClock?.();}catch(error){
+    console.warn("Игровое время сохранено, но часы отдыха недоступны",error);
+    if(window.dndLongRestClockError==="permission")alert("Игровое время сохранено, но палатка заблокирована: Firebase запрещает чтение longRestClock. Опубликуй правила V64.15.1.");
   }
   syncRouteLaunchControls();
 }
@@ -2096,7 +2150,16 @@ function syncRouteLaunchControls() {
     campButton.classList.toggle("active",availability.active);
     campButton.setAttribute("aria-pressed",String(availability.active));
     campButton.setAttribute("aria-disabled",String(availability.disabled));
-    campButton.title=!window.dndLongRestClockReady?"Ожидается синхронизация правил отдыха":availability.wait>0?"До ночлега: "+campWaitLabel(availability.wait):"Разбить лагерь и отдохнуть 8 часов";
+    const diagnosis=campClockDiagnostic({ready:window.dndLongRestClockReady,error:window.dndLongRestClockError,
+      clock:window.dndLongRestClock,now:window.getPartyGameTimeHours?.(state),paused,animationRunning,confirmationOpen:confirmationOpen&&partyActionConfirmationType!=="time",pending:eventOpen});
+    campButton.title=availability.disabled?diagnosis.reason==="available"?"Закрой окно подтверждения":diagnosis.message:"Разбить лагерь и отдохнуть 8 часов";
+    const clockStatus=partyActionConfirmationOverlay?.querySelector("#party-camp-clock-status");
+    if(clockStatus&&partyActionConfirmationType==="time"){
+      clockStatus.textContent=diagnosis.details+"\n"+diagnosis.message;
+      const until=partyActionConfirmationOverlay.querySelector("#party-action-until-camp");
+      until.disabled=partyActionConfirmationSubmitting||!Number.isFinite(availability.wait)||availability.wait<=0;
+      until.title=diagnosis.message;
+    }
     campButton.setAttribute("aria-label",campButton.title);
   }
   if (shortRestButton) shortRestButton.disabled = animationRunning || !paused || confirmationOpen || eventOpen;

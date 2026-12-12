@@ -34,3 +34,26 @@ export function elapsedWorldTime(now,hours,clock,untilCamp=false){
   const next=now+hours;
   return hours<=720&&Number.isFinite(next)&&next>now?next:null;
 }
+
+export function campClockDiagnostic({ready,error,clock,now,paused=true,animationRunning=false,confirmationOpen=false,pending=false}){
+  const fmt=v=>Number.isFinite(v)?String(Math.round(v*1000000)/1000000):'—';
+  const details=['Игровое время: '+fmt(now)+' ч.'];
+  let reason='available',message='Долгий отдых доступен';
+  if(!ready){
+    details.push('Последний отдых: не удалось проверить');
+    reason=error||'loading';
+    message=reason==='permission'?'Firebase: нет доступа к longRestClock. Нужны правила V64.15.1.':reason==='invalid'?'Некорректная запись часов отдыха в Firebase.':reason==='network'?'Не удалось прочитать часы отдыха. Проверь соединение.':'Ожидается чтение часов отдыха из Firebase.';
+  }else{
+    const last=clock?.completedHour;
+    if(Number.isFinite(last))details.push('Последний отдых: '+fmt(last)+' ч.','Следующий доступен с: '+fmt(last+CAMP_WAIT_HOURS)+' ч.');
+    else details.push('Предыдущий отдых не записан');
+    const wait=remainingCampHours(clock,now);
+    if(!Number.isFinite(now)){reason='time';message='Игровое время не синхронизировано.';}
+    else if(wait>0){reason='cooldown';message='До ночлега: '+campWaitLabel(wait);}
+    else if(!paused){reason='moving';message='Сначала останови отряд.';}
+    else if(pending){reason='event';message='Сначала заверши текущее событие.';}
+    else if(animationRunning){reason='animation';message='Дождись построения маршрута.';}
+    else if(confirmationOpen){reason='confirmation';message='Закрой текущее подтверждение.';}
+  }
+  return {reason,message,details:details.join('\n')};
+}

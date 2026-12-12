@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {campAllowed,remainingCampHours,campCompletionHour,campControlState,elapsedWorldTime,campWaitLabel} from '../src/sheet-rest-clock.mjs';
+import {campAllowed,remainingCampHours,campCompletionHour,campControlState,elapsedWorldTime,campWaitLabel,campClockDiagnostic} from '../src/sheet-rest-clock.mjs';
 import * as M from '../src/sheet-model.mjs';
 test('camp availability uses world time; exact boundary and first camp',()=>{
   const clock={completedHour:30,eventId:'a'};
@@ -49,4 +49,17 @@ test('time skip reaches exactly the same boundary checked by Firebase',()=>{
   assert.equal(elapsedWorldTime(now,0,null),null);
   assert.equal(elapsedWorldTime(now,721,null),null);
   assert.equal(campWaitLabel(8.5),'8 ч. 30 мин.');
+});
+
+test('clock diagnostics distinguishes permission failure from waiting even after large skips',()=>{
+  const base={ready:false,error:'permission',clock:null,now:1000,paused:true,campRequired:true};
+  assert.equal(campClockDiagnostic(base).reason,'permission');
+  assert.match(campClockDiagnostic(base).message,/V64.15.1/);
+  assert.equal(campControlState(base).disabled,true);
+  const ready={...base,ready:true,error:null,clock:{completedHour:1000}};
+  assert.equal(campClockDiagnostic({...ready,now:1008}).reason,'cooldown');
+  assert.equal(campClockDiagnostic({...ready,now:1016}).reason,'available');
+  assert.equal(campClockDiagnostic({...ready,now:1016,pending:true}).reason,'event');
+  assert.equal(campClockDiagnostic({...ready,now:1016,confirmationOpen:true}).reason,'confirmation');
+  assert.equal(campControlState({...ready,now:1016}).disabled,false);
 });
