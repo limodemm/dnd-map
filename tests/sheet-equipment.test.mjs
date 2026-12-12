@@ -17,3 +17,15 @@ assert.deepEqual(replacementReference(smoke,{inventory:[{...old,priceSp:900}]},{
 assert.equal(replacementReference(smoke,{inventory:[{...old,priceSp:null}]},{inventory:[]}),null);
 assert.equal(replacementReference({name:'Другой плащ'},{inventory:[old]},null),null);
 assert.equal(parseItemNumber('0',100),0);assert.equal(parseItemNumber('1,5',100),1.5);assert.equal(parseItemNumber('',100),null);assert.throws(()=>parseItemNumber('-1',100));assert.throws(()=>parseItemNumber('101',100));
+
+import {campaignCatalog,magicValue} from '../src/sheet-magic-values.mjs';
+assert.ok(campaignCatalog(all).some(i=>i.id==='official-xge-mystery-key'));
+assert.ok(!campaignCatalog(all).some(i=>i.source.includes('(ERLW)')));
+assert.equal(campaignCatalog(all,true).length,all.length);
+assert.deepEqual([magicValue({name:'Плащ',details:'Редкость: Обычный'}).minGp,magicValue({name:'Плащ',details:'Редкость: Обычный'}).maxGp],[50,100]);
+assert.equal(magicValue({name:'Дымящийся плащ'},all).minGp,50);
+assert.equal(magicValue({name:'Таинственный ключ'},all).minGp,25);
+assert.equal(magicValue({name:'Свиток заклинания',details:'Редкость: Редкий'}).maxGp,2500);
+assert.equal(magicValue({name:'Артефакт',details:'Редкость: Артефакт'}).minGp,null);
+assert.equal(magicValue({name:'Верёвка'}),null);
+assert.ok(campaignCatalog(all).filter(i=>i.details.includes('Редкость:')).every(i=>magicValue(i)?.label));
