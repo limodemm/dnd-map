@@ -59,6 +59,7 @@ export function createCodex({el,btn,same,onChange,getNote=()=>'',setNote=()=>{}}
     }
   }
   const getCharacter=slot=>people[slotId(slot)]||null;
+  const publicNameplates=()=>Object.entries(people).map(([slot,person])=>({slot:Number(slot),name:nameplateName(person.name)}));
   const getImage=id=>images[mediaId(id)]||null;
   function getImageData(id,hidden=false){
     id=mediaId(id);
@@ -321,5 +322,5 @@ export function createCodex({el,btn,same,onChange,getNote=()=>'',setNote=()=>{}}
       holder.replaceChildren(el('img',{src:data,alt:meta.name,loading:'lazy'}),el('small',{},meta.name));
     });
   }
-  return {start,reset,getCharacter,getImage,renderGrid,renderCharacter,refreshCharacter,refreshPersonalNote,renderGallery,makePicker,refreshPicker,renderImageReference};
+  return {start,reset,getCharacter,publicNameplates,getImage,renderGrid,renderCharacter,refreshCharacter,refreshPersonalNote,renderGallery,makePicker,refreshPicker,renderImageReference};
 }
