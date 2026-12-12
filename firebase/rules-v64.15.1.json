@@ -1,0 +1,299 @@
+{
+  "rules": {
+    "players": {
+      "$uid": {
+        "markers": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
+    "party": {
+      "state": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2'"
+      },
+      "route": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".validate": "(!data.child('movement/campEncounter/restRequestId').exists() && !newData.child('movement/campEncounter/restRequestId').exists()) || (!data.child('movement/campEncounter/restRequestId').exists() && newData.child('movement/campEncounter/restRequestId').isString() && data.child('actionConfirmation').child('id').val() === newData.child('movement/campEncounter/restRequestId').val() && data.child('actionConfirmation').child('status').val() === 'resolved' && data.child('actionConfirmation').child('answer').val() === 'yes' && data.child('actionConfirmation').child('action').val() === 'camp' && data.child('actionConfirmation').child('resolvedBy').val() === auth.uid && newData.child('movement/campEncounter/startHour').isNumber() && newData.child('movement/campEncounter/startHour').val() === newData.child('movement/worldTimeHours').val() && (newData.child('movement/campEncounter/startHour').val() === data.child('movement/worldTimeHours').val() || (!data.child('movement/worldTimeHours').exists() && newData.child('movement/campEncounter/startHour').val() === 0)) && (!root.child('characterSheetsV1/longRestClock/completedHour').exists() || newData.child('movement/campEncounter/startHour').val() >= root.child('characterSheetsV1/longRestClock/completedHour').val() + 16) && newData.child('movement/status').val() === 'paused' && !newData.child('movement/travelEvent').exists()) || (data.child('movement/campEncounter/restRequestId').exists() && newData.child('movement/campEncounter/restRequestId').val() === data.child('movement/campEncounter/restRequestId').val() && newData.child('movement/campEncounter/startHour').val() === data.child('movement/campEncounter/startHour').val() && newData.child('movement/worldTimeHours').val() === data.child('movement/worldTimeHours').val() && newData.child('movement/startDistance').val() === data.child('movement/startDistance').val() && newData.child('movement/status').val() === 'paused' && !newData.child('movement/travelEvent').exists()) || (data.child('movement/campEncounter/restRequestId').exists() && !newData.child('movement/campEncounter/restRequestId').exists() && (auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) && newData.child('movement/status').val() === 'paused' && !newData.child('movement/travelEvent').exists() && newData.parent().parent().child('characterSheetsV1/longRestClock/eventId').val() === data.child('movement/campEncounter/restRequestId').val() && newData.parent().parent().child('characterSheetsV1/restEvents').child(data.child('movement/campEncounter/restRequestId').val()).child('kind').val() === 'long' && !root.child('characterSheetsV1/restEvents').child(data.child('movement/campEncounter/restRequestId').val()).exists())"
+      }
+    },
+    "settlements": {
+      "areas": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2'"
+      }
+    },
+    "terrain": {
+      "areas": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2'"
+      }
+    },
+    "connectionTest": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2'"
+    },
+    "tacticalDarknessV1": {
+      ".read": "(auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1' || auth.uid === 'GxDHXVutaKS30q4aNJ1KhROHueF3'))",
+      "enabled": {
+        ".write": false
+      },
+      "state": {
+        ".write": "(auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1' || auth.uid === 'GxDHXVutaKS30q4aNJ1KhROHueF3')) && root.child('tacticalDarknessV1/enabled').val() === true && newData.exists() && (data.exists() || (auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')))",
+        ".validate": "newData.hasChildren(['revision','payload','updatedBy']) && newData.child('updatedBy').val() === auth.uid && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1))",
+        "revision": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 2147483647"
+        },
+        "payload": {
+          ".validate": "newData.isString() && newData.val().length <= 200000"
+        },
+        "updatedBy": {
+          ".validate": "newData.isString() && newData.val() === auth.uid"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "journalV1": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.exists()",
+        ".validate": "newData.hasChildren(['revision','payload']) && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1))",
+        "revision": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 2147483647"
+        },
+        "payload": {
+          ".validate": "newData.isString() && newData.val().length <= 1000000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "codexV1": {
+      "privateCharacters": {
+        ".read": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+        "$slot": {
+          ".write": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+          ".validate": "$slot.matches(/^([1-9]|[1-9][0-9]|100)$/) && newData.hasChildren(['name','role','location','description','portrait','revision','secret']) && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1))",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 100"
+          },
+          "role": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "location": {
+            ".validate": "newData.isString() && newData.val().length <= 160"
+          },
+          "description": {
+            ".validate": "newData.isString() && newData.val().length <= 8000"
+          },
+          "portrait": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "revision": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 2147483647"
+          },
+          "secret": {
+            ".validate": "newData.isString() && newData.val().length <= 12000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "publicCharacters": {
+        ".read": "auth != null",
+        "$slot": {
+          ".write": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+          ".validate": "$slot.matches(/^([1-9]|[1-9][0-9]|100)$/) && newData.hasChildren(['name','role','location','description','portrait','revision']) && newData.child('name').val().length > 0 && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1))",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 100"
+          },
+          "role": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "location": {
+            ".validate": "newData.isString() && newData.val().length <= 160"
+          },
+          "description": {
+            ".validate": "newData.isString() && newData.val().length <= 8000"
+          },
+          "portrait": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "revision": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 2147483647"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "privateImageIndex": {
+        ".read": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+        "$id": {
+          ".write": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+          ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.hasChildren(['name','width','height','createdAt'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "width": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1200"
+          },
+          "height": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1200"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "publicImageIndex": {
+        ".read": "auth != null",
+        "$id": {
+          ".write": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+          ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.hasChildren(['name','width','height','createdAt'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "width": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1200"
+          },
+          "height": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1200"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "privateImageFiles": {
+        "$id": {
+          ".read": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+          ".write": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+          ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.isString() && newData.val().length <= 450000 && newData.val().beginsWith('data:image/webp;base64,')"
+        }
+      },
+      "publicImageFiles": {
+        "$id": {
+          ".read": "auth != null",
+          ".write": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+          ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,80}$/) && newData.isString() && newData.val().length <= 450000 && newData.val().beginsWith('data:image/webp;base64,')"
+        }
+      }
+    },
+    "characterSheetsV1": {
+      "profiles": {
+        ".read": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+        "$uid": {
+          ".read": "(auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) || (auth != null && auth.uid === $uid)",
+          ".write": "(auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) && (newData.exists() || (data.exists() && newData.parent().parent().child('uidTransfers').child($uid).exists() && newData.parent().parent().child('uidTransfers').child($uid).child('token').val() !== root.child('characterSheetsV1').child('uidTransfers').child($uid).child('token').val()))",
+          ".validate": "newData.hasChildren(['revision','payload']) && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1))",
+          "revision": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 2147483647"
+          },
+          "payload": {
+            ".validate": "newData.isString() && newData.val().length <= 700000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "states": {
+        "$uid": {
+          ".read": "(auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) || (auth != null && auth.uid === $uid)",
+          ".write": "(((auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) || (auth != null && auth.uid === $uid)) && root.child('characterSheetsV1/profiles').child($uid).exists() && newData.exists()) || ((auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) && ((newData.exists() && !data.exists() && newData.parent().parent().child('profiles').child($uid).exists()) || (!newData.exists() && data.exists() && newData.parent().parent().child('uidTransfers').child($uid).exists() && newData.parent().parent().child('uidTransfers').child($uid).child('token').val() !== root.child('characterSheetsV1').child('uidTransfers').child($uid).child('token').val())))",
+          ".validate": "newData.hasChildren(['revision','payload']) && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1))",
+          "revision": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 2147483647"
+          },
+          "payload": {
+            ".validate": "newData.isString() && newData.val().length <= 700000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "restEvents": {
+        ".read": "auth != null",
+        "$event": {
+          ".write": "(auth != null && !data.exists() && newData.exists() && newData.child('kind').val() === 'short' && !root.child('party/route/movement/campEncounter').exists() && root.child('party/route/actionConfirmation/id').val() === $event && root.child('party/route/actionConfirmation/status').val() === 'resolved' && root.child('party/route/actionConfirmation/answer').val() === 'yes' && root.child('party/route/actionConfirmation/resolvedBy').val() === auth.uid) || ((auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) && !data.exists() && newData.exists() && newData.child('kind').val() === 'long' && root.child('party/route/movement/campEncounter').child('restRequestId').val() === $event)",
+          ".validate": "newData.hasChildren(['kind','completedAt','confirmedBy']) && newData.child('confirmedBy').val() === auth.uid && ((newData.child('kind').val() === 'short' && root.child('party/route/actionConfirmation/action').val() === 'fire' && !newData.child('gameHour').exists() && !newData.child('eligibleUids').exists()) || (newData.child('kind').val() === 'long' && (auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) && newData.hasChildren(['gameHour','eligibleUids']) && root.child('party/route/movement/campEncounter').child('restRequestId').val() === $event && root.child('party/route/movement/campEncounter').child('startHour').isNumber() && newData.child('gameHour').val() === root.child('party/route/movement/campEncounter').child('startHour').val() + 8 && (!root.child('characterSheetsV1/longRestClock/completedHour').exists() || root.child('party/route/movement/campEncounter').child('startHour').val() >= root.child('characterSheetsV1/longRestClock/completedHour').val() + 16) && newData.child('eligibleUids').val() === root.child('characterSheetsV1/campEligibility').child($event).val() && newData.parent().parent().parent().child('characterSheetsV1/longRestClock/eventId').val() === $event && newData.parent().parent().parent().child('characterSheetsV1/longRestClock/completedHour').val() === newData.child('gameHour').val() && newData.parent().parent().parent().child('party/route/movement/worldTimeHours').val() === newData.child('gameHour').val() && !newData.parent().parent().parent().child('party/route/movement/campEncounter').exists()))",
+          "kind": {
+            ".validate": "newData.val() === 'long' || newData.val() === 'short'"
+          },
+          "completedAt": {
+            ".validate": "newData.isNumber() && newData.val() >= now - 60000 && newData.val() <= now + 1000"
+          },
+          "confirmedBy": {
+            ".validate": "newData.isString() && newData.val() === auth.uid"
+          },
+          "$other": {
+            ".validate": false
+          },
+          "gameHour": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "eligibleUids": {
+            ".validate": "newData.isString() && newData.val().length <= 12000"
+          }
+        }
+      },
+      "uidTransfers": {
+        ".read": "auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')",
+        "$from": {
+          ".write": "(auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) && newData.exists()",
+          ".validate": "(newData.hasChildren(['to','token','profileRevision','stateRevision'])) && (newData.child('to').isString() && newData.child('to').val().matches(/^[A-Za-z0-9_-]{1,128}$/) && newData.child('to').val() !== $from) && (newData.child('token').isString() && newData.child('token').val().matches(/^[A-Za-z0-9_-]{1,128}$/) && newData.child('token').val() !== data.child('token').val()) && (root.child('characterSheetsV1').child('profiles').child($from).exists() && newData.child('profileRevision').val() === root.child('characterSheetsV1').child('profiles').child($from).child('revision').val()) && (!root.child('characterSheetsV1').child('profiles').child(newData.child('to').val()).exists() && !root.child('characterSheetsV1').child('states').child(newData.child('to').val()).exists()) && (!newData.parent().parent().child('profiles').child($from).exists() && !newData.parent().parent().child('states').child($from).exists()) && (newData.parent().parent().child('profiles').child(newData.child('to').val()).child('revision').val() === 1 && newData.parent().parent().child('profiles').child(newData.child('to').val()).child('payload').val() === root.child('characterSheetsV1').child('profiles').child($from).child('payload').val()) && (((root.child('characterSheetsV1').child('states').child($from).exists() && newData.child('stateRevision').val() === root.child('characterSheetsV1').child('states').child($from).child('revision').val() && newData.parent().parent().child('states').child(newData.child('to').val()).child('revision').val() === 1 && newData.parent().parent().child('states').child(newData.child('to').val()).child('payload').val() === root.child('characterSheetsV1').child('states').child($from).child('payload').val()) || (!root.child('characterSheetsV1').child('states').child($from).exists() && newData.child('stateRevision').val() === 0 && !newData.parent().parent().child('states').child(newData.child('to').val()).exists())))",
+          "to": {
+            ".validate": "newData.isString()"
+          },
+          "token": {
+            ".validate": "newData.isString()"
+          },
+          "profileRevision": {
+            ".validate": "newData.isNumber() && newData.val() >= 1"
+          },
+          "stateRevision": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "longRestClock": {
+        ".read": "auth != null",
+        ".write": "(auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) && newData.exists()",
+        ".validate": "newData.hasChildren(['completedHour','eventId']) && (!data.exists() || newData.child('completedHour').val() >= data.child('completedHour').val() + 24) && root.child('party/route/movement/campEncounter').child('restRequestId').val() === newData.child('eventId').val() && root.child('party/route/movement/campEncounter').child('startHour').isNumber() && newData.child('completedHour').val() === root.child('party/route/movement/campEncounter').child('startHour').val() + 8 && !root.child('characterSheetsV1/restEvents').child(newData.child('eventId').val()).exists() && newData.parent().child('restEvents').child(newData.child('eventId').val()).child('gameHour').val() === newData.child('completedHour').val() && !newData.parent().parent().child('party/route/movement/campEncounter').exists()",
+        "completedHour": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "eventId": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,200}$/)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      "campEligibility": {
+        ".read": "(auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1'))",
+        "$event": {
+          ".write": "(auth != null && (auth.uid === 'qxdgnWhXmQeqHTLPMI3q8EK60Fi2' || auth.uid === 'Aw1ZpgzM3yQohnAPqGSY2moXc1z1')) && !data.exists() && newData.exists() && root.child('party/route/movement/campEncounter').child('restRequestId').val() === $event",
+          ".validate": "newData.isString() && newData.val().length <= 12000"
+        }
+      }
+    }
+  }
+}

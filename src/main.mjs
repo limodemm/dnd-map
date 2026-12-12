@@ -1,6 +1,6 @@
 
-  import {campAllowed,remainingCampHours,campCompletionHour} from './sheet-rest-clock.mjs?v=64.15';
-  import {decode,cleanState} from './sheet-model.mjs?v=64.15';
+  import {campAllowed,remainingCampHours,campCompletionHour} from './sheet-rest-clock.mjs?v=64.15.1';
+  import {decode,cleanState} from './sheet-model.mjs?v=64.15.1';
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js";
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
   import { getDatabase, ref, set, get, update, onValue, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js";
@@ -162,11 +162,11 @@ let partyIcon = createPartyIcon();
       if(!firebaseServerConnected||!window.dndFirebase?.isGameMaster)throw Error("Нет связи или доступа мастера");
       return (await get(ref(database,"party/route/movement"))).val();
     };
-    window.cancelCampMovement=async function(event){
+    window.closeLegacyCampMovement=async function(event){
       if(!window.dndFirebase?.isGameMaster||!firebaseServerConnected)throw Error("Нет связи или доступа мастера");
       const result=await runTransaction(ref(database,"party/route/movement"),current=>{
         if(!current?.campEncounter)return;
-        if(event.restRequestId?current.campEncounter.restRequestId!==event.restRequestId:current.campEncounter.id!==event.id)return;
+        if(event.restRequestId||current.campEncounter.restRequestId||current.campEncounter.id!==event.id)return;
         return {...current,campEncounter:null,startedAt:null,status:"paused",updatedAt:window.getRouteSynchronizedNow(),updatedBy:window.dndFirebase.uid};
       },{applyLocally:false});
       if(!result.committed)throw Error("Событие уже завершено или изменилось");
@@ -262,7 +262,7 @@ let partyIcon = createPartyIcon();
           "party/route/movement":movementPayload,
           ["characterSheetsV1/restEvents/"+id]:{
             kind:"long",completedAt:serverTimestamp(),confirmedBy:window.dndFirebase.uid,
-            gameHour:sheetRest.gameHour,provisions:sheetRest.provisions===true,eligibleUids:sheetRest.eligibleUids
+            gameHour:sheetRest.gameHour,eligibleUids:sheetRest.eligibleUids
           },
           "characterSheetsV1/longRestClock":{completedHour:sheetRest.gameHour,eventId:id}
         });
@@ -1325,19 +1325,19 @@ window.canStartPartyCamp=function(state=window.partyPlaybackState){
     now:window.getPartyGameTimeHours?.(state),pending:!!(state?.campEncounter||state?.travelEvent)});
 };
 let campCompletionBusy=false;
-window.finishCampEncounter=async function(restore=true,provisions=false){
+window.finishCampEncounter=async function(){
   if(campCompletionBusy||!window.dndFirebase?.isGameMaster)throw Error("Завершение уже выполняется или нет доступа");
   campCompletionBusy=true;
   try{
     const state=await window.readCampMovement(),event=state?.campEncounter;
     if(!event)return;
     window.applyPartyPlaybackState(state);
-    if(!restore||!event.restRequestId){
-      const next=await window.cancelCampMovement(event);
+    if(!event.restRequestId){
+      const next=await window.closeLegacyCampMovement(event);
       window.applyPartyPlaybackState(next);return;
     }
     const eligibleUids=await window.prepareCampRecovery(event);
-    await performPartyRest("camp",event.safety,null,event.restRequestId,{provisions,eligibleUids});
+    await performPartyRest("camp",event.safety,null,event.restRequestId,{eligibleUids});
   }finally{campCompletionBusy=false;}
 };
 async function performPartyRest(action, campSafety = "unsafe", movementSnapshot = null, requestId = null, completion = null) {
@@ -1615,7 +1615,7 @@ async function performPartyRest(action, campSafety = "unsafe", movementSnapshot 
         forcedMarchStartUnits: Math.max(0, Number(routeForcedMarchStartUnits) || 0),
         forcedMarchEpochStartDistance: Math.max(0, Number(routeForcedMarchEpochStartDistance) || 0)
       } : {})
-    }, requestId ? (completion?{id:String(requestId),kind:"long",gameHour:worldTimeHours,provisions:completion.provisions,eligibleUids:completion.eligibleUids}:{id:String(requestId),kind:"short"}) : null);
+    }, requestId ? (completion?{id:String(requestId),kind:"long",gameHour:worldTimeHours,eligibleUids:completion.eligibleUids}:{id:String(requestId),kind:"short"}) : null);
     if(completion){
       window.dndLongRestClock={completedHour:worldTimeHours,eventId:String(requestId)};
       window.refreshCampControls?.();

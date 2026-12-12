@@ -117,7 +117,7 @@ export function applyRestEvent(s,p,e,uid){
     rest(s,p,'long');
     if(p.maxHp!==null)s.hp=p.maxHp;
     s.tempHp=0;
-    if(e.provisions===true)s.exhaustion=Math.max(0,s.exhaustion-1);
+    // Exhaustion is managed manually by players, including after long rests.
     return true;
   }
   return rest(s,p,e.kind);
