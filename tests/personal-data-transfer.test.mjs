@@ -21,3 +21,5 @@ test('existing different data cannot be silently replaced and identical retry wo
   assert.throws(()=>validateMarkers({'2':mark}));
   assert.equal(validateMarkers(null),null);
 });
+
+test('quest marker is included in handoff',()=>assert.deepEqual(validateMarkers({'1':{...mark,type:'quest'}}),{'1':{...mark,type:'quest'}}));

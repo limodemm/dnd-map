@@ -6,7 +6,7 @@ export function validateMarkers(raw){
   if(raw===null)return null;
   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Некорректные метки');
   for(const [key,m] of Object.entries(raw)){
-    if(!m||typeof m!=='object'||String(m.id)!==key||!Number.isSafeInteger(m.id)||!Number.isFinite(m.lat)||!Number.isFinite(m.lng)||typeof m.title!=='string'||typeof m.description!=='string'||!['camp','cave','note','interest'].includes(m.type))throw Error('Некорректная метка');
+    if(!m||typeof m!=='object'||String(m.id)!==key||!Number.isSafeInteger(m.id)||!Number.isFinite(m.lat)||!Number.isFinite(m.lng)||typeof m.title!=='string'||typeof m.description!=='string'||!['camp','cave','note','interest','quest'].includes(m.type))throw Error('Некорректная метка');
   }
   return Object.keys(raw).length?raw:null;
 }
