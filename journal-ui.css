@@ -570,3 +570,5 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
 .journal-book-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex:none;padding:3px 8px;background:#c9b18a;color:#725736;border-top:1px solid #a68a62;font:600 13px var(--journal-display);}
 #dnd-journal .journal-book-footer button{font-size:20px;line-height:1;min-width:36px;padding:0 7px;}
 @media(max-width:650px){.journal-book-flow{font-size:14px;padding:8px 16px}.journal-book-toolbar{padding:3px}.journal-book-controls{font-size:11px}.journal-book-session{font-size:15px}#dnd-journal .journal-book-title{font-size:19px}}
+
+.journal-book-tail{position:absolute;top:0;width:1px;height:1px;pointer-events:none;visibility:hidden;}

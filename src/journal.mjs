@@ -17,7 +17,7 @@ let characterSlot=null,returnScreen='characters',codexArea=null,codexPicker=null
 const codex=createCodex({el,btn,same,getNote:slot=>M.characterNote(doc,slot),setNote:(slot,value)=>{if(same()&&M.setCharacterNote(doc,slot,value))changed();},onChange:()=>{
   if(!root||root.hidden)return;
   if(screen==='characters'&&characterSlot===null&&codexArea)codex.renderGrid(codexArea,openCharacter);
-  if(screen==='notes'&&codexPicker)codex.refreshPicker(codexPicker);
+  if(screen==='notes'&&codexPicker){codex.refreshPicker(codexPicker);paintBookToolbar();}
   if(screen==='notes'&&bookFlow)refreshBookReferences();
   if(screen==='characters'&&characterSlot!==null&&codexArea){
     if(window.dndFirebase?.isGameMaster!==true)codex.refreshCharacter(codexArea,characterSlot,()=>{characterSlot=null;render();});
@@ -56,7 +56,7 @@ function changed(){
 }
 function applyCloud(r){
   doc=r.doc;revision=r.revision;dirty=false;cloud='ready';notice='';persist();
-  if(!note())selected=lastNote();
+  if(!note())selected=activeSession===null?lastNote():null;
   if(!doc.sessions.includes(activeSession))activeSession=note()?.session??doc.session;
   if(screen==='notes'&&root&&!root.hidden){renderList();renderDetail();}
   if(screen==='characters'&&characterSlot!==null&&root&&!root.hidden){codex.refreshPersonalNote(codexArea);renderCharacterLinks();}
@@ -234,8 +234,9 @@ function render(){
     list=el('nav',{class:'journal-list','aria-label':'Записи и сессии'});
     detail=el('section',{class:'journal-page','aria-label':'Редактор записи'});
     workspace.append(list,detail);root.append(workspace);
-    if(!note())selected=lastNote();
-    if(!doc.sessions.includes(activeSession))activeSession=note()?.session??doc.session;
+    if(!note())selected=activeSession===null?lastNote():null;
+    if(note())activeSession=note().session;
+    else if(!doc.sessions.includes(activeSession))activeSession=doc.session;
     renderList();renderDetail();
   }
   if(screen==='notes'||screen==='characters'&&characterSlot!==null&&window.dndFirebase?.isGameMaster!==true){
@@ -326,24 +327,31 @@ function findBookNote(id){return bookFlow&&[...bookFlow.querySelectorAll('[data-
 function findBookSession(session){return bookFlow&&[...bookFlow.querySelectorAll('[data-book-session]')].find(n=>Number(n.dataset.bookSession)===session);}
 function bookMetrics(){
   if(!bookViewport||!bookFlow)return null;
-  const width=bookViewport.clientWidth,columns=width<420?1:2,gap=columns===1?32:48,step=(width+gap)/columns;
-  return {width,columns,gap,step,spread:step*columns,max:Math.max(0,bookViewport.scrollWidth-width)};
+  const width=bookViewport.clientWidth,columns=width<420?1:2,gap=columns===1?32:48,step=width/columns;
+  const total=Math.max(columns,Math.ceil(bookFlow.scrollWidth/Math.max(1,step)-0.02));
+  return {width,columns,gap,step,spread:width,total,max:Math.max(0,bookViewport.scrollWidth-width)};
 }
 function bookLayout(){
   if(!bookViewport||!bookFlow)return;
   const m=bookMetrics();if(!m||m.width<1)return;
   bookViewport.dataset.columns=String(m.columns);
-  bookFlow.style.columnCount=String(m.columns);bookFlow.style.columnGap=m.gap+'px';
+  bookFlow.style.columnCount=String(m.columns);bookFlow.style.columnGap=m.gap+'px';bookFlow.style.paddingInline=(m.gap/2)+'px';
   // A full-width pair of paper columns; extra columns overflow horizontally.
   bookFlow.style.width=m.width+'px';
-  updateBookFooter();
+  padBookEnd();updateBookFooter();
+}
+function padBookEnd(){
+  if(!bookViewport||!bookFlow)return;
+  const m=bookMetrics();if(!m||m.width<1)return;
+  const tail=bookViewport.querySelector('.journal-book-tail');
+  if(tail)tail.style.left=(Math.ceil(m.total/m.columns)*m.width-1)+'px';
 }
 function updateBookFooter(){
   if(!bookFooter||!bookViewport)return;
   const m=bookMetrics();if(!m)return;
-  const total=Math.max(m.columns,Math.ceil((bookViewport.scrollWidth+m.gap)/m.step-0.01));
-  const index=Math.min(Math.ceil(m.max/m.spread),Math.round(bookViewport.scrollLeft/m.spread));
-  const first=index*m.columns+1,last=Math.min(total,first+m.columns-1);
+  const total=m.total;
+  const index=Math.min(Math.ceil(m.max/Math.max(1,m.spread)),Math.round(bookViewport.scrollLeft/Math.max(1,m.spread)));
+  const first=Math.min(total,index*m.columns+1),last=Math.min(total,first+m.columns-1);
   bookFooter.querySelector('span').textContent=(m.columns===2?first+' — '+Math.max(first,last):String(first))+' / '+total;
   const buttons=bookFooter.querySelectorAll('button');buttons[0].disabled=bookViewport.scrollLeft<2;buttons[1].disabled=bookViewport.scrollLeft>=m.max-2;
 }
@@ -409,7 +417,7 @@ function saveBookEditor(editor,entry){
     editor.replaceChildren();renderRich(editor,entry.body,referenceNode);bookRange=null;return false;
   }
   if(value!==entry.body){entry.body=value;entry.updatedAt=Date.now();changed();renderList();}
-  rememberBookRange(editor);updateBookFooter();return true;
+  rememberBookRange(editor);padBookEnd();updateBookFooter();return true;
 }
 function formatBook(command,value=null){
   const editor=restoreBookSelection();if(!editor)return;
@@ -469,7 +477,7 @@ function renderDetail(){
   const del=btn('Удалить запись',()=>{const entry=note();if(!same()||!entry||!confirm('Удалить эту запись из своего журнала?'))return;doc.entries=doc.entries.filter(n=>n.id!==entry.id);selected=null;activeSession=entry.session;changed();render();},{class:'journal-delete'});
   controls.append(el('span',{class:'journal-book-current'}),move,pin,time,del);bookToolbar.append(controls);detail.append(bookToolbar);
   bookViewport=el('div',{class:'journal-book-viewport','aria-label':'Разворот книги'});
-  bookFlow=el('div',{class:'journal-book-flow'});bookViewport.append(bookFlow);detail.append(bookViewport);
+  bookFlow=el('div',{class:'journal-book-flow'});bookViewport.append(bookFlow,el('div',{class:'journal-book-tail','aria-hidden':'true'}));detail.append(bookViewport);
   for(const g of M.timeline(doc)){
     const divider=el('div',{class:'journal-book-session','data-book-session':g.session});
     divider.append(el('span',{},'✧'),el('strong',{},M.sessionTitle(doc,g.session)),el('span',{},'✧'));bookFlow.append(divider);
@@ -503,6 +511,7 @@ function renderDetail(){
   bookFooter=el('div',{class:'journal-book-footer'});
   bookFooter.append(btn('‹',()=>flipBook(-1),{'aria-label':'Предыдущий разворот'}),el('span',{'aria-live':'polite'}),btn('›',()=>flipBook(1),{'aria-label':'Следующий разворот'}));detail.append(bookFooter);
   bookViewport.addEventListener('scroll',updateBookFooter,{passive:true});
+  bookViewport.addEventListener('load',()=>{padBookEnd();updateBookFooter();},true);
   bookResize=new ResizeObserver(()=>bookLayout());bookResize.observe(bookViewport);
   paintBookToolbar();requestAnimationFrame(()=>{bookLayout();jumpBook(selected,activeSession,false);});
 }
