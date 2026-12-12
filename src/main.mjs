@@ -1,5 +1,5 @@
 
-  import {campAllowed,remainingCampHours,campCompletionHour} from './sheet-rest-clock.mjs?v=64.15.1';
+  import {campAllowed,remainingCampHours,campCompletionHour,campControlState,elapsedWorldTime,campWaitLabel} from './sheet-rest-clock.mjs?v=64.16.2';
   import {decode,cleanState} from './sheet-model.mjs?v=64.15.1';
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js";
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
@@ -158,6 +158,28 @@ let partyIcon = createPartyIcon();
       window.dndLongRestClockReady=false;window.refreshCampControls?.();
       console.warn("Не настроены правила продолжительного отдыха",error);
     });
+    // Time skips only modify the committed movement clock. Do not publish a
+    // stale copy of the entire movement or optimistically unlock the camp.
+    window.publishPartyElapsedTime=async function(expected,hours,untilCamp=false){
+      if(!window.dndFirebase?.ready||!window.dndFirebase.uid||!firebaseServerConnected)throw Error("Нет связи с Firebase");
+      await firebaseServerTimeOffsetPromise;
+      const uid=window.dndFirebase.uid;
+      const clock=untilCamp?(await get(restClockRef)).val():null;
+      const movementRef=ref(database,"party/route/movement");
+      const result=await runTransaction(movementRef,current=>{
+        if(!current||current.status!=="paused"||current.campEncounter||current.travelEvent||
+          window.dndFirebase?.uid!==uid||
+          Number(current.routeStartedAt)!==Number(expected.routeStartedAt)||
+          Math.abs((Number(current.startDistance)||0)-(Number(expected.startDistance)||0))>.001||
+          (Number(current.worldTimeHours)||0)!==expected.worldTimeHours)return;
+        const now=Number(current.worldTimeHours)||0;
+        const next=elapsedWorldTime(now,hours,clock,untilCamp);
+        if(next===null)return;
+        return {...current,worldTimeHours:next,startedAt:null,updatedAt:window.getRouteSynchronizedNow(),updatedBy:uid};
+      },{applyLocally:false});
+      if(!result.committed)throw Error("Время или состояние отряда изменилось. Открой часы снова.");
+      return result.snapshot.val();
+    };
     window.readCampMovement=async function(){
       if(!firebaseServerConnected||!window.dndFirebase?.isGameMaster)throw Error("Нет связи или доступа мастера");
       return (await get(ref(database,"party/route/movement"))).val();
@@ -1117,8 +1139,8 @@ function ensurePartyActionConfirmationDialog() {
     if(!Number.isFinite(wait)||wait<=0||state?.campEncounter||state?.travelEvent)return;
     partyActionConfirmationSubmitting=true;
     overlay.querySelectorAll("button").forEach(button=>button.disabled=true);
-    try{await performPartyElapsedTime(wait);closePartyActionConfirmation();}
-    catch(error){console.error(error);partyActionConfirmationSubmitting=false;overlay.querySelectorAll("button").forEach(button=>button.disabled=false);}
+    try{await performPartyElapsedTime(wait,true);closePartyActionConfirmation();}
+    catch(error){console.error(error);partyActionConfirmationSubmitting=false;overlay.querySelectorAll("button").forEach(button=>button.disabled=false);alert(error.message||"Не удалось перевести игровое время");syncRouteLaunchControls();}
   });
   overlay.querySelectorAll("button[data-answer]").forEach(button => {
     button.addEventListener("click", async function() {
@@ -1163,6 +1185,8 @@ function ensurePartyActionConfirmationDialog() {
         console.error("Не удалось обработать подтверждение отдыха:", error);
         partyActionConfirmationSubmitting = false;
         overlay.querySelectorAll("button").forEach(item => { item.disabled = false; });
+        alert(error.message||"Не удалось сохранить действие");
+        syncRouteLaunchControls();
       }
     });
   });
@@ -1251,6 +1275,8 @@ async function requestPartyActionConfirmation(action) {
     await window.publishPartyActionConfirmation(action, campSafety, movementSnapshot);
   } catch (error) {
     console.error("Не удалось запросить подтверждение отдыха:", error);
+    alert(error.message||"Не удалось запросить отдых");
+    syncRouteLaunchControls();
   }
 }
 
@@ -1263,12 +1289,12 @@ function requestPartyElapsedTime() {
   partyActionConfirmationType = "time";
   const message = overlay.querySelector("#party-action-confirmation-text");
   const hoursInput = overlay.querySelector("#party-action-confirmation-hours");
-  message.textContent = "Сколько часов прошло?";
-  const until=overlay.querySelector("#party-action-until-camp");
   const wait=window.getPartyCampWait(state);
+  message.textContent = "Сколько часов прошло?" + (Number.isFinite(wait)&&wait>0?"\nДо ночлега: "+campWaitLabel(wait):"");
+  const until=overlay.querySelector("#party-action-until-camp");
   until.hidden=false;
   until.disabled=!Number.isFinite(wait)||wait<=0;
-  until.title=Number.isFinite(wait)&&wait>0?"До ночлега: "+Math.ceil(wait*60)+" мин.":"Продолжительный отдых доступен";
+  until.title=Number.isFinite(wait)&&wait>0?"До ночлега: "+campWaitLabel(wait):Number.isFinite(wait)?"Продолжительный отдых доступен":"Ожидается синхронизация отдыха";
   if (hoursInput) {
     hoursInput.style.display = "block";
     hoursInput.value = "1";
@@ -1283,37 +1309,20 @@ function requestPartyElapsedTime() {
   }
 }
 
-async function performPartyElapsedTime(hours) {
+async function performPartyElapsedTime(hours,untilCamp=false) {
   const state = window.partyPlaybackState;
-  if (!state || state.status !== "paused" || state.campEncounter || state.travelEvent || !Number.isFinite(hours) || hours <= 0 || hours > 720) return;
-  const shiftedState = {
-    ...state,
-    status: "paused",
-    startedAt: null,
-    worldTimeHours: window.getPartyGameTimeHours(state) + hours
-  };
-  window.partyPlaybackState = shiftedState;
-  window.updateCelestialClock(shiftedState);
-  renderPartyPlaybackState(shiftedState);
-  try {
-    await window.publishPartyPlaybackState({
-      status: "paused",
-      startDistance: Math.max(0, Number(state.startDistance) || 0),
-      startedAt: null,
-      routeStartedAt: Number(state.routeStartedAt || window.routePlaybackRouteStartedAt) || null,
-      campRequired: Boolean(state.campRequired),
-      campHoursElapsed: Math.max(0, Number(state.campHoursElapsed) || 0),
-      worldTimeHours: shiftedState.worldTimeHours,
-      restResetDistances: Array.isArray(state.restResetDistances)
-        ? state.restResetDistances.slice() : routeRestResetDistances.slice()
-    });
-  } catch (error) {
-    console.error("Не удалось сохранить прошедшее игровое время:", error);
-    window.partyPlaybackState = state;
-    window.updateCelestialClock(state);
-    renderPartyPlaybackState(state);
-    throw error;
+  if (!state || state.status !== "paused" || state.campEncounter || state.travelEvent || !Number.isFinite(hours) || hours <= 0 || (!untilCamp&&hours > 720)) throw Error("Игровое время сейчас изменить нельзя");
+  if(typeof window.publishPartyElapsedTime!=="function")throw Error("Синхронизация времени ещё не готова");
+  const expected={routeStartedAt:state.routeStartedAt||window.routePlaybackRouteStartedAt||null,
+    startDistance:Math.max(0,Number(state.startDistance)||0),worldTimeHours:window.getPartyGameTimeHours(state)};
+  const committed=await window.publishPartyElapsedTime(expected,hours,untilCamp);
+  // A newer Firebase snapshot must not be overwritten by this response.
+  const current=window.partyPlaybackState;
+  if(current&&Number(current.routeStartedAt)===Number(committed.routeStartedAt)&&
+      (Number(current.updatedAt)||0)<=(Number(committed.updatedAt)||0)){
+    window.applyPartyPlaybackState(committed);
   }
+  syncRouteLaunchControls();
 }
 
 window.getPartyCampWait=function(state=window.partyPlaybackState){
@@ -2081,10 +2090,14 @@ function syncRouteLaunchControls() {
   if (editButton) editButton.disabled = editUnavailable;
   const confirmationOpen = Boolean(partyActionConfirmationId || partyActionConfirmationSubmitting);
   if (campButton) {
-    const wait=window.getPartyCampWait?.(state)??Infinity;
-    campButton.disabled=animationRunning||!paused||confirmationOpen||eventOpen||!window.canStartPartyCamp?.(state);
-    campButton.title=!window.dndLongRestClockReady?"Ожидается настройка правил отдыха":wait>0?"До ночлега: "+Math.ceil(wait*60)+" мин.":"Разбить лагерь и отдохнуть 8 часов";
-    campButton.setAttribute("aria-disabled",String(campButton.disabled));
+    const availability=campControlState({ready:window.dndLongRestClockReady,clock:window.dndLongRestClock,
+      now:window.getPartyGameTimeHours?.(state),paused,campRequired,animationRunning,confirmationOpen,pending:eventOpen});
+    campButton.disabled=availability.disabled;
+    campButton.classList.toggle("active",availability.active);
+    campButton.setAttribute("aria-pressed",String(availability.active));
+    campButton.setAttribute("aria-disabled",String(availability.disabled));
+    campButton.title=!window.dndLongRestClockReady?"Ожидается синхронизация правил отдыха":availability.wait>0?"До ночлега: "+campWaitLabel(availability.wait):"Разбить лагерь и отдохнуть 8 часов";
+    campButton.setAttribute("aria-label",campButton.title);
   }
   if (shortRestButton) shortRestButton.disabled = animationRunning || !paused || confirmationOpen || eventOpen;
   if (elapsedTimeButton) elapsedTimeButton.disabled = animationRunning || !paused || confirmationOpen || eventOpen;
@@ -5797,12 +5810,7 @@ function renderPartyPlaybackState(state) {
   playButton.classList.toggle("disabled", playUnavailable);
   playButton.setAttribute("aria-disabled", playUnavailable ? "true" : "false");
   const confirmationOpen = Boolean(partyActionConfirmationId || partyActionConfirmationSubmitting);
-  if (campButton) {
-    campButton.disabled = !paused || confirmationOpen;
-    campButton.classList.toggle("active", campRequired);
-    campButton.setAttribute("aria-pressed", campRequired ? "true" : "false");
-    campButton.setAttribute("aria-disabled", campButton.disabled ? "true" : "false");
-  }
+  // Camp disabled/active/aria state is owned exclusively by syncRouteLaunchControls().
   if (shortRestButton) {
     shortRestButton.disabled = !paused || confirmationOpen;
     shortRestButton.setAttribute("aria-disabled", shortRestButton.disabled ? "true" : "false");
