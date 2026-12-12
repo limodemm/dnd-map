@@ -1,5 +1,5 @@
 
-  import {campAllowed,remainingCampHours,campCompletionHour,campControlState,elapsedWorldTime,campWaitLabel,campClockDiagnostic} from './sheet-rest-clock.mjs?v=64.16.3';
+  import {campAllowed,remainingCampHours,campCompletionHour,campControlState,elapsedWorldTime,campHoursLabel} from './sheet-rest-clock.mjs?v=64.16.4';
   import {decode,cleanState} from './sheet-model.mjs?v=64.15.1';
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js";
   import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
@@ -1133,7 +1133,7 @@ function ensurePartyActionConfirmationDialog() {
     }
     #party-action-until-camp:disabled{opacity:.5;cursor:default}
     #party-action-until-camp[hidden]{display:none}
-    #party-camp-clock-status{margin:0 0 12px;padding:8px;border:1px solid #6c5739;border-radius:6px;color:#ddc8a4;background:#191510;text-align:left;font:12px/1.5 system-ui,sans-serif;white-space:pre-line;overflow-wrap:anywhere}
+    #party-camp-clock-status{margin:0 0 12px;padding:8px;border:1px solid #6c5739;border-radius:6px;color:#ddc8a4;background:#191510;text-align:center;font:14px/1.5 Georgia,serif;overflow-wrap:anywhere}
     #party-camp-clock-status[hidden]{display:none}
     #party-action-confirmation-buttons {
       display: flex;
@@ -1341,7 +1341,7 @@ function requestPartyElapsedTime() {
   const until=overlay.querySelector("#party-action-until-camp");
   until.hidden=false;
   until.disabled=!Number.isFinite(wait)||wait<=0;
-  until.title=Number.isFinite(wait)&&wait>0?"До ночлега: "+campWaitLabel(wait):Number.isFinite(wait)?"Продолжительный отдых доступен":"Ожидается синхронизация отдыха";
+  until.removeAttribute("title");
   if (hoursInput) {
     hoursInput.style.display = "block";
     hoursInput.value = "1";
@@ -2150,17 +2150,15 @@ function syncRouteLaunchControls() {
     campButton.classList.toggle("active",availability.active);
     campButton.setAttribute("aria-pressed",String(availability.active));
     campButton.setAttribute("aria-disabled",String(availability.disabled));
-    const diagnosis=campClockDiagnostic({ready:window.dndLongRestClockReady,error:window.dndLongRestClockError,
-      clock:window.dndLongRestClock,now:window.getPartyGameTimeHours?.(state),paused,animationRunning,confirmationOpen:confirmationOpen&&partyActionConfirmationType!=="time",pending:eventOpen});
-    campButton.title=availability.disabled?diagnosis.reason==="available"?"Закрой окно подтверждения":diagnosis.message:"Разбить лагерь и отдохнуть 8 часов";
+    campButton.removeAttribute("title");
     const clockStatus=partyActionConfirmationOverlay?.querySelector("#party-camp-clock-status");
     if(clockStatus&&partyActionConfirmationType==="time"){
-      clockStatus.textContent=diagnosis.details+"\n"+diagnosis.message;
+      clockStatus.textContent=campHoursLabel(availability.wait);
       const until=partyActionConfirmationOverlay.querySelector("#party-action-until-camp");
       until.disabled=partyActionConfirmationSubmitting||!Number.isFinite(availability.wait)||availability.wait<=0;
-      until.title=diagnosis.message;
+      until.removeAttribute("title");
     }
-    campButton.setAttribute("aria-label",campButton.title);
+    campButton.setAttribute("aria-label","Долгий отдых");
   }
   if (shortRestButton) shortRestButton.disabled = animationRunning || !paused || confirmationOpen || eventOpen;
   if (elapsedTimeButton) elapsedTimeButton.disabled = animationRunning || !paused || confirmationOpen || eventOpen;
@@ -2744,7 +2742,7 @@ function createRouteLaunchPanel() {
         <input type="range" id="route-party-camp-safety-slider" min="0" max="1" step="1" value="0" aria-label="Безопасность лагеря" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.2c-4.8 0-8.2 3.7-8.2 8.3v3.2l2.2 2.1v2.1h12v-2.1l2.2-2.1v-3.2c0-4.6-3.4-8.3-8.2-8.3Z"/><path d="M8.2 10.2h.01M15.8 10.2h.01M8.5 14.2l1.6-1 1.9 1 1.9-1 1.6 1M9 18.9v2h6v-2"/></svg>
       </div>
-      <button type="button" id="route-party-camp" aria-label="Разбить лагерь и отдохнуть 8 часов" disabled>
+      <button type="button" id="route-party-camp" aria-label="Долгий отдых" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 19 12 5l9 14H3Z"/><path d="m10 19 2-6 2 6"/></svg>
       </button>
       <button type="button" id="route-party-short-rest" aria-label="Короткий отдых" disabled>

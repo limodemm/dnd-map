@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {campAllowed,remainingCampHours,campCompletionHour,campControlState,elapsedWorldTime,campWaitLabel,campClockDiagnostic} from '../src/sheet-rest-clock.mjs';
+import {campAllowed,remainingCampHours,campCompletionHour,campControlState,elapsedWorldTime,campWaitLabel,campClockDiagnostic,campHoursLabel} from '../src/sheet-rest-clock.mjs';
 import * as M from '../src/sheet-model.mjs';
 test('camp availability uses world time; exact boundary and first camp',()=>{
   const clock={completedHour:30,eventId:'a'};
@@ -62,4 +62,11 @@ test('clock diagnostics distinguishes permission failure from waiting even after
   assert.equal(campClockDiagnostic({...ready,now:1016,pending:true}).reason,'event');
   assert.equal(campClockDiagnostic({...ready,now:1016,confirmationOpen:true}).reason,'confirmation');
   assert.equal(campControlState({...ready,now:1016}).disabled,false);
+});
+
+test('camp clock label shows hours only, rounded up until available',()=>{
+  assert.equal(campHoursLabel(7.2),'До ночлега: 8 ч.');
+  assert.equal(campHoursLabel(0.01),'До ночлега: 1 ч.');
+  assert.equal(campHoursLabel(0),'До ночлега: 0 ч.');
+  assert.equal(campHoursLabel(Infinity),'До ночлега: — ч.');
 });

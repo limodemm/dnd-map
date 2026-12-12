@@ -57,3 +57,8 @@ export function campClockDiagnostic({ready,error,clock,now,paused=true,animation
   }
   return {reason,message,details:details.join('\n')};
 }
+
+/* Display only whole hours; round up without changing the exact cooldown. */
+export function campHoursLabel(wait){
+  return 'До ночлега: '+(Number.isFinite(wait)?Math.ceil(Math.max(0,wait)):'—')+' ч.';
+}
