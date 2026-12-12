@@ -6,9 +6,15 @@ const require=createRequire(import.meta.url),M=require('../src/journal-model.js'
 test('sessions are explicit; notes may only belong to existing sessions',()=>{
   const d=M.empty();M.add(d,'note','a',null,1);M.add(d,'session','s',null,2);M.add(d,'note','b',null,3,1);
   assert.equal(M.add(d,'note','bad',null,4,99),null);
+  M.add(d,'note','keep',null,5,2);M.setCharacterNote(d,3,'NPC');
+  M.renameSession(d,1,'Удаляемая');M.renameSession(d,2,'Остающаяся');
   assert.equal(M.deleteSession(d,1),true);
-  assert.deepEqual(M.timeline(d).map(g=>[g.session,g.notes.map(n=>n.id)]),[[2,['a','b']]]);
-  assert.equal(M.deleteSession(d,2),false);assert.equal(M.deleteSession(d,2,true),true);
+  assert.deepEqual(M.timeline(d).map(g=>[g.session,g.notes.map(n=>n.id)]),[[2,['keep']]]);
+  assert.equal(M.sessionTitle(d,2),'Остающаяся');
+  assert.equal(d.sessionTitles[1],undefined);
+  assert.equal(M.characterNote(d,3),'NPC');
+  assert.equal(M.deleteSession(d,1),false);
+  assert.equal(M.deleteSession(d,2),true);
   assert.deepEqual(M.timeline(M.clean(d)),[]);assert.equal(M.add(d,'note','bad',null,4),null);
   assert.equal(M.add(d,'session','new',null,5).session,1);
 });
