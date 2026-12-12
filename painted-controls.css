@@ -104,6 +104,17 @@ body #party-route-launch-panel .launch-actions > button[aria-pressed="true"] {
 }
 body #party-route-launch-panel .launch-actions > button.active::after,
 body #party-route-launch-panel .launch-actions > button[aria-pressed="true"]::after { opacity: .88; }
+/* Keep the required, available camp lit while hovered. The generic hover
+   selectors otherwise outrank the active glow and dim it to .18. */
+@media (hover: hover) {
+  body #party-route-launch-panel .launch-actions > #route-party-camp.active:hover:not(:disabled) {
+    border-color: #a48a65 !important;
+    box-shadow: inset 0 0 0 1px #30271f, inset 0 0 0 2px #716042, 0 1px 3px #0009 !important;
+  }
+  body #party-route-launch-panel .launch-actions > #route-party-camp.active:hover:not(:disabled)::after {
+    opacity: .88;
+  }
+}
 body .leaflet-control-zoom.leaflet-bar > a:active:not(.leaflet-disabled)::after,
 body #party-route-launch-panel .launch-actions > button:active:not(:disabled)::after {
   opacity: .9;
