@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {inlineTokens,lineTokens,serializeRich,spreadForOffset} from '../src/journal-book.mjs';
+const require=createRequire(import.meta.url),M=require('../src/journal-model.js');
+test('sessions are explicit; notes may only belong to existing sessions',()=>{
+  const d=M.empty();M.add(d,'note','a',null,1);M.add(d,'session','s',null,2);M.add(d,'note','b',null,3,1);
+  assert.equal(M.add(d,'note','bad',null,4,99),null);
+  assert.equal(M.deleteSession(d,1),true);
+  assert.deepEqual(M.timeline(d).map(g=>[g.session,g.notes.map(n=>n.id)]),[[2,['a','b']]]);
+  assert.equal(M.deleteSession(d,2),false);assert.equal(M.deleteSession(d,2,true),true);
+  assert.deepEqual(M.timeline(M.clean(d)),[]);assert.equal(M.add(d,'note','bad',null,4),null);
+  assert.equal(M.add(d,'session','new',null,5).session,1);
+});
+test('legacy journal migration preserves implicit first session and NPC notes',()=>{
+  const old={session:2,entries:[{id:'a',type:'note',session:1,body:'старое'},{id:'s',type:'session',session:2}],npcNotes:{'3':'секрет'}};
+  const d=M.clean(old);assert.deepEqual(d.sessions,[1,2]);assert.equal(M.characterNote(d,3),'секрет');assert.equal(d.entries[0].body,'старое');
+  assert.deepEqual(M.decode({revision:1,payload:M.encode(d)}).doc,d);
+});
+test('legacy and new formatting tokens, nesting, references and literal HTML',()=>{
+  const tokens=inlineTokens('**жирный** *курсив* [u][b]оба[/b][/u] ~~зачёркнутый~~ [[npc:3]] <img>');
+  assert.equal(tokens[0].tag,'strong');assert.equal(tokens[2].tag,'em');assert.equal(tokens[4].tag,'u');assert.equal(tokens[4].children[0].tag,'strong');
+  assert.equal(tokens[6].tag,'s');assert.equal(tokens[8].ref,'[[npc:3]]');assert.equal(tokens[9].text,' <img>');
+  assert.deepEqual(inlineTokens('\\*текст\\*'),[{text:'*текст*'}]);
+  assert.deepEqual(lineTokens('## Глава\n- пункт\n> цитата\n1. строка').map(l=>l.kind),['h4','ul','blockquote','ol']);
+});
+test('serializer preserves rich inline marks and references, no raw HTML',()=>{
+  const text=nodeValue=>({nodeType:3,nodeValue});
+  const element=(tagName,childNodes=[],dataset={})=>({nodeType:1,tagName,childNodes,children:childNodes.filter(n=>n.nodeType===1),dataset,style:{}});
+  const root=element('DIV',[element('P',[element('B',[text('жирный')]),text(' '),element('U',[text('линия')]),element('SPAN',[text('имя')],{journalRef:'[[npc:2]]'})]),element('P',[text('<script>')])]);
+  assert.equal(serializeRich(root),'[b]жирный[/b] [u]линия[/u][[npc:2]]\n<scr'+'ipt\\>');
+});
+test('spread calculation selects the pair containing the requested page',()=>{
+  assert.equal(spreadForOffset(0,300,2),0);assert.equal(spreadForOffset(300,300,2),0);assert.equal(spreadForOffset(600,300,2),1);assert.equal(spreadForOffset(300,300,1),1);
+});

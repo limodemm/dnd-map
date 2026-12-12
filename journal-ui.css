@@ -531,3 +531,44 @@ body.dnd-journal-open #marker-form {visibility:hidden!important;}
   border-image-width:3px;
   text-align:center;
 }
+
+/* V64.18: one continuous, horizontally paged manuscript. */
+#dnd-journal .journal-book{padding:0;gap:0;overflow:hidden;min-width:0;background:#d9c7a2;}
+.journal-book-toolbar{flex:none;padding:5px 8px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;background:linear-gradient(#48392a,#2d241c);color:#e0c495;border-bottom:1px solid #9c8058;}
+.journal-book-toolbar .codex-picker{flex:1;min-width:120px;}
+.journal-book-controls{display:flex;flex-wrap:wrap;align-items:center;gap:4px;width:100%;font-size:12px;}
+.journal-book-current{margin-right:auto;overflow-wrap:anywhere;}
+#dnd-journal .journal-book-move{max-width:145px;background:#30261e;color:#e0c495;border:1px solid #927553;font:inherit;}
+#dnd-journal .journal-book [data-format-command="bold"]{font-weight:bold}
+#dnd-journal .journal-book [data-format-command="italic"]{font-style:italic}
+#dnd-journal .journal-book [data-format-command="underline"]{text-decoration:underline}
+#dnd-journal .journal-book [data-format-command="strikeThrough"]{text-decoration:line-through}
+.journal-book-viewport{position:relative;flex:1;min-height:0;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;scrollbar-width:none;background:linear-gradient(90deg,#bd9f7326,transparent 4%,transparent 46%,#76522d2a 49%,#76522d73 50%,#fff5d85c 51%,transparent 54%,transparent 96%,#bd9f7326),linear-gradient(#eadbb8,#cbb18a);}
+.journal-book-viewport[data-columns="1"]{background:linear-gradient(90deg,#bd9f7330,transparent 5%,transparent 95%,#bd9f7330),linear-gradient(#eadbb8,#cbb18a);}
+.journal-book-viewport::-webkit-scrollbar{display:none;}
+.journal-book-flow{height:100%;box-sizing:border-box;padding:12px 24px;column-count:2;column-gap:48px;column-fill:auto;overflow:visible;color:#38291b;font:16px/1.45 var(--journal-text);overflow-wrap:anywhere;}
+.journal-book-flow>*{min-width:0}
+.journal-book-session{display:flex;align-items:center;gap:7px;break-inside:avoid;break-after:avoid;margin:10px 0 9px;color:#785b36;text-align:center;font:700 18px/1.2 var(--journal-display);}
+.journal-book-session::before,.journal-book-session::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#9b7950);}
+.journal-book-session::after{transform:scaleX(-1)}
+.journal-book-session:first-child{margin-top:0;}
+.journal-book-note{display:block;margin:0 0 9px;padding:0;break-inside:auto;}
+.journal-book-heading{break-inside:avoid;break-after:avoid;}
+#dnd-journal .journal-book-title{display:block;width:100%;background:transparent;border:0;border-bottom:1px solid #98744775;color:#432e1a;padding:3px 0;font:700 22px/1.2 var(--journal-display);}
+.journal-book-time{display:block;color:#836b4a;font-size:11px;margin:2px 0 4px;}
+.journal-book-editor{display:block;min-height:1.55em;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;border:0;break-inside:auto;}
+.journal-book-editor:focus{box-shadow:inset 2px 0 #9c80586b;}
+.journal-book-editor p,.journal-book-editor div{margin:0 0 5px;min-height:1.4em;orphans:2;widows:2;}
+.journal-book-editor h3,.journal-book-editor h4,.journal-book-editor h5{font:700 20px/1.2 var(--journal-display);break-after:avoid;margin:8px 0 4px;}
+.journal-book-editor blockquote{margin:5px 0;border-left:2px solid #9e8057;padding-left:9px;font-style:italic;}
+.journal-book-editor ul,.journal-book-editor ol{margin:4px 0;padding-left:19px;}
+.journal-book-reference{color:#69421f;text-decoration:underline;cursor:pointer;font-weight:600;}
+.journal-book-editor .journal-inline-image{break-inside:avoid;}
+.journal-book-editor .journal-inline-image img{max-height:120px;}
+#dnd-journal .journal-book-tags{display:block;width:100%;background:transparent;border:0;color:#745c3f;font-size:11px;padding:3px 0;break-inside:avoid;}
+.journal-book-empty{font-style:italic;color:#8b7150;break-inside:avoid;}
+.journal-book-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex:none;padding:3px 8px;background:#c9b18a;color:#725736;border-top:1px solid #a68a62;font:600 13px var(--journal-display);}
+#dnd-journal .journal-book-footer button{font-size:20px;line-height:1;min-width:36px;padding:0 7px;}
+@media(max-width:650px){.journal-book-flow{font-size:14px;padding:8px 16px}.journal-book-toolbar{padding:3px}.journal-book-controls{font-size:11px}.journal-book-session{font-size:15px}#dnd-journal .journal-book-title{font-size:19px}}
+
+.journal-book-tail{position:absolute;top:0;width:1px;height:1px;pointer-events:none;visibility:hidden;}

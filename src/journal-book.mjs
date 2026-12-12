@@ -1,0 +1,93 @@
+/* Journal text codec: render only allowlisted DOM nodes, never stored HTML.
+   New inline markup uses balanced tags; legacy markdown remains readable. */
+const tags={b:'strong',i:'em',u:'u',s:'s'};
+const escaped=s=>String(s).replace(/[\\[*_~#>\-]/g,'\\$&');
+export function inlineTokens(text){
+  function parse(value){
+    const out=[];let plain='';
+    const flush=()=>{if(plain){out.push({text:plain});plain='';}};
+    for(let i=0;i<value.length;){
+      if(value[i]==='\\'&&i+1<value.length&&/[\\[*_~#>\-]/.test(value[i+1])){plain+=value[i+1];i+=2;continue;}
+      const tail=value.slice(i),ref=tail.match(/^\[\[(?:npc:\d+|image:[A-Za-z0-9_-]{1,80})\]\]/);
+      if(ref){flush();out.push({ref:ref[0]});i+=ref[0].length;continue;}
+      const custom=tail.match(/^\[([bius])\]/);
+      const legacy=tail.match(/^(\*\*\*|\*\*|__|~~|\*)/);
+      if(custom||legacy){
+        const open=(custom||legacy)[0],close=custom?'[/'+custom[1]+']':open;
+        const tag=custom?custom[1]:({'***':'bi','**':'b','*':'i','__':'u','~~':'s'})[open];
+        let end=i+open.length;
+        while((end=value.indexOf(close,end))!==-1){
+          let slash=0;for(let j=end-1;j>=0&&value[j]==='\\';j--)slash++;
+          if(slash%2===0)break;end+=close.length;
+        }
+        if(end>i+open.length){flush();let children=parse(value.slice(i+open.length,end));out.push(tag==='bi'?{tag:'strong',children:[{tag:'em',children}]}:{tag:tags[tag],children});i=end+close.length;continue;}
+      }
+      plain+=value[i++];
+    }
+    flush();return out;
+  }
+  return parse(String(text));
+}
+export function lineTokens(text){
+  return String(text).split('\n').map(line=>{
+    const prefix=line.match(/^(#{1,3}|[-•]|>|\d+\.)\s+/);
+    let kind='p';
+    if(prefix){const p=prefix[1];kind=p[0]==='#'?'h'+(p.length+2):p==='>'?'blockquote':p==='-'||p==='•'?'ul':'ol';line=line.slice(prefix[0].length);}
+    return {kind,children:inlineTokens(line)};
+  });
+}
+export function renderRich(root,body,reference){
+  const doc=root.ownerDocument;
+  const append=(parent,tokens)=>{for(const t of tokens){
+    if(t.text!==undefined)parent.append(doc.createTextNode(t.text));
+    else if(t.ref)parent.append(reference(t.ref));
+    else{const node=doc.createElement(t.tag);append(node,t.children);parent.append(node);}
+  }};
+  let list=null;
+  for(const line of lineTokens(body)){
+    let block;
+    if(line.kind==='ul'||line.kind==='ol'){
+      if(!list||list.tagName.toLowerCase()!==line.kind){list=doc.createElement(line.kind);root.append(list);}
+      block=doc.createElement('li');list.append(block);
+    }else{list=null;block=doc.createElement(line.kind);root.append(block);}
+    append(block,line.children);if(!block.childNodes.length)block.append(doc.createElement('br'));
+  }
+}
+export function serializeRich(root){
+  const inline=node=>{
+    if(node.nodeType===3)return escaped(node.nodeValue||'');
+    if(node.nodeType!==1)return '';
+    if(node.dataset?.journalRef)return node.dataset.journalRef;
+    const tag=node.tagName.toLowerCase();
+    if(tag==='br')return '\n';
+    const value=[...node.childNodes].map(inline).join('');
+    const style=node.style||{},k=[];
+    if(['b','strong'].includes(tag)||style.fontWeight==='bold'||Number(style.fontWeight)>=600)k.push('b');
+    if(['i','em'].includes(tag)||style.fontStyle==='italic')k.push('i');
+    if(tag==='u'||String(style.textDecoration||style.textDecorationLine||'').includes('underline'))k.push('u');
+    if(['s','strike','del'].includes(tag)||String(style.textDecoration||style.textDecorationLine||'').includes('line-through'))k.push('s');
+    return value.split('\n').map(line=>line?k.reduceRight((v,t)=>'['+t+']'+v+'[/'+t+']',line):'').join('\n');
+  };
+  const lines=[];let loose='';
+  const flush=()=>{if(loose){lines.push(...loose.split('\n'));loose='';}};
+  const block=(n,prefix='')=>{
+    let text=[...n.childNodes].map(inline).join('');
+    if(text.endsWith('\n'))text=text.slice(0,-1);
+    lines.push(...text.split('\n').map(l=>prefix+l));
+  };
+  for(const n of root.childNodes){
+    if(n.nodeType!==1){loose+=inline(n);continue;}
+    const tag=n.tagName.toLowerCase();
+    if(['ul','ol'].includes(tag)){flush();let i=0;for(const li of n.children)block(li,tag==='ul'?'- ':(++i)+'. ');}
+    else if(/^(p|div|h[1-6]|blockquote)$/.test(tag)){
+      flush();
+      // Browsers sometimes insert div/p blocks inside an existing paragraph.
+      if([...n.children].some(c=>/^(P|DIV|UL|OL|H[1-6]|BLOCKQUOTE)$/.test(c.tagName))){
+        lines.push(serializeRich(n));continue;
+      }
+      block(n,tag==='blockquote'?'> ':tag[0]==='h'?'#'.repeat(Math.max(1,Math.min(3,Number(tag[1])-2)))+' ':'');
+    }else loose+=inline(n);
+  }
+  flush();return lines.join('\n');
+}
+export function spreadForOffset(offset,step,columns=2){return Math.max(0,Math.floor((Math.max(0,offset)+1)/Math.max(1,step*columns)));}
