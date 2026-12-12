@@ -474,62 +474,94 @@ map.on('zoomend', updateFrame);
 // --- ЗАГРУЗКА СОХРАНЁННЫХ МЕТОК ---
 // Личные метки: локальный список остаётся резервной копией и источником
 // для однократного переноса в личное хранилище Firebase.
-var savedMarkers = JSON.parse(localStorage.getItem("markers") || "[]");
-
-savedMarkers.forEach(function(m) {
-  addMarker(m);
-});
-
-function persistPersonalMarkers() {
-  localStorage.setItem("markers", JSON.stringify(savedMarkers));
-
-  // Firebase может ещё авторизовывать пользователя. В таком случае
-  // локальная копия сохранится, а перенос будет выполнен после входа.
-  if (window.dndFirebase && typeof window.dndFirebase.savePersonalMarkers === "function") {
-    window.dndFirebase.savePersonalMarkers(savedMarkers).catch(function(error) {
-      console.error("Не удалось синхронизировать личные метки:", error);
-      alert("Не удалось сохранить метки в общей базе. Локальная резервная копия сохранена.");
-    });
-  }
+var savedMarkers = [], personalMarkerOwner=null, personalMarkersReady=false, markerPending=false, markerWrite=Promise.resolve(), markerWriteError=null, markerGeneration=0;
+function markerCacheKey(uid){return "dnd-markers-v1:"+uid;}
+function markerRead(uid){
+  try{const x=JSON.parse(localStorage.getItem(markerCacheKey(uid))||"null");return x&&Array.isArray(x.markers)?x:null;}catch(e){return null;}
 }
-
-// Вызывается Firebase после загрузки личных меток текущего UID.
-// Удаляются только обычные метки, но не маркер отряда и не другие слои карты.
-window.applyPersonalMarkers = function(markers) {
-  map.eachLayer(function(layer) {
-    if (layer instanceof L.Marker && layer._customId !== undefined) {
-      map.removeLayer(layer);
+function markerCache(uid,markers,pending){
+  try{localStorage.setItem(markerCacheKey(uid),JSON.stringify({markers,pending}));}catch(e){console.warn("Локальная копия меток недоступна",e);}
+}
+function showPersonalMarkers(markers){
+  map.eachLayer(function(layer){if(layer instanceof L.Marker&&layer._customId!==undefined)map.removeLayer(layer);});
+  savedMarkers=Array.isArray(markers)?markers:[];
+  savedMarkers.forEach(addMarker);
+}
+window.beginPersonalMarkerSession=function(uid){
+  if(personalMarkerOwner===uid)return;
+  markerGeneration++;personalMarkerOwner=uid;personalMarkersReady=false;markerPending=false;markerWrite=Promise.resolve();markerWriteError=null;
+  editId=null;closeForm();showPersonalMarkers([]);
+};
+window.getPersonalMarkerMigration=function(uid){
+  if(uid!==personalMarkerOwner)return [];
+  const own=markerRead(uid);
+  if(own?.pending){
+    if(confirm("Есть несохранённые личные метки этого UID. Восстановить их в пустом облаке?"))return own.markers;
+    return [];
+  }
+  // Old unscoped cache has no verified owner. Never copy it silently.
+  try{
+    if(localStorage.getItem("dnd-legacy-markers-owner"))return [];
+    const legacy=JSON.parse(localStorage.getItem("markers")||"[]");
+    if(Array.isArray(legacy)&&legacy.length&&confirm("Найдены старые метки этого браузера. Они принадлежат твоему текущему UID? Перенести их в личное облако?")){
+      localStorage.setItem("dnd-legacy-markers-owner",uid);markerCache(uid,legacy,true);return legacy;
+    }
+  }catch(e){}
+  return [];
+};
+window.applyPersonalMarkers=function(markers,uid){
+  if(uid!==personalMarkerOwner)return;
+  const incoming=Array.isArray(markers)?markers:[];
+  if(markerPending)return;
+  const own=markerRead(uid);
+  if(!personalMarkersReady&&own?.pending){
+    // Preserve unsynced data separately before accepting the authoritative copy.
+    try{localStorage.setItem(markerCacheKey(uid)+":recovery:"+Date.now(),JSON.stringify(own));}catch(e){alert("Не удалось сохранить отдельную резервную копию меток. Обновление остановлено.");return;}
+    if(JSON.stringify(own.markers)!==JSON.stringify(incoming))alert("В браузере есть несохранённые метки. Они оставлены в отдельной локальной резервной копии; на карте показана облачная версия.");
+  }
+  personalMarkersReady=true;showPersonalMarkers(incoming);markerCache(uid,incoming,false);
+};
+function persistPersonalMarkers(){
+  if(!personalMarkersReady||!personalMarkerOwner)return;
+  const uid=personalMarkerOwner,generation=markerGeneration,snapshot=JSON.parse(JSON.stringify(savedMarkers));
+  markerPending=true;markerCache(uid,snapshot,true);
+  markerWrite=markerWrite.catch(()=>{}).then(async()=>{
+    if(generation!==markerGeneration||uid!==personalMarkerOwner)return;
+    try{
+      if(typeof window.dndFirebase?.savePersonalMarkers!=="function")throw Error("Нет связи");
+      await window.dndFirebase.savePersonalMarkers(snapshot);
+      if(generation!==markerGeneration)return;
+      markerWriteError=null;
+      if(JSON.stringify(savedMarkers)===JSON.stringify(snapshot)){markerPending=false;markerCache(uid,snapshot,false);}
+    }catch(error){
+      if(generation!==markerGeneration)return;
+      markerWriteError=error;console.error("Не удалось синхронизировать личные метки:",error);
+      alert("Не удалось сохранить метки в облаке. Локальная копия для этого UID сохранена.");
     }
   });
-
-  savedMarkers = Array.isArray(markers) ? markers : [];
-  savedMarkers.forEach(function(markerData) {
-    addMarker(markerData);
-  });
-  localStorage.setItem("markers", JSON.stringify(savedMarkers));
+}
+window.flushPersonalMarkers=async function(){
+  if(!personalMarkersReady||!personalMarkerOwner||window.dndFirebase?.uid!==personalMarkerOwner)throw Error("Личные метки ещё не загружены");
+  await markerWrite;
+  if(markerPending||markerWriteError)throw Error("Есть несохранённые метки. Сначала восстанови облачную синхронизацию.");
 };
-
+function markerPopup(data){
+  const root=document.createElement("div");root.className="marker-popup";
+  const title=document.createElement("div");title.className="marker-title";title.textContent=data.title||"";
+  const desc=document.createElement("div");desc.className="marker-desc";desc.textContent=data.description||"";
+  const buttons=document.createElement("div");buttons.className="marker-buttons";
+  for(const [label,action] of [["✏️",editMarker],["🗑",deleteMarker]]){
+    const button=document.createElement("button");button.type="button";button.textContent=label;button.addEventListener("click",()=>action(data.id));buttons.append(button);
+  }
+  root.append(title,desc,buttons);return root;
+}
 function addMarker(data) {
   var marker = L.marker(
   [data.lat, data.lng],
   { icon: icons[data.type || "note"] }
 ).addTo(map);
 
-function renderPopup() {
-  return `
-    <div class="marker-popup">
-      <div class="marker-title">${data.title}</div>
-      <div class="marker-desc">${data.description}</div>
-
-      <div class="marker-buttons">
-        <button onclick="editMarker(${data.id})">✏️</button>
-        <button onclick="deleteMarker(${data.id})">🗑</button>
-      </div>
-    </div>
-  `;
-}
-
-  marker.bindPopup(renderPopup());
+  marker.bindPopup(markerPopup(data));
 
   marker._customId = data.id;
 }
@@ -664,6 +696,7 @@ map.on('click', function(e) {
 });
 
 function deleteMarker(id) {
+  if(!personalMarkersReady)return;
   var confirmDelete = confirm("Удалить метку?");
   if (!confirmDelete) return;
 
@@ -680,6 +713,7 @@ function deleteMarker(id) {
 }
 
 function editMarker(id) {
+  if(!personalMarkersReady)return;
   var marker = savedMarkers.find(m => m.id === id);
   if (!marker) return;
 
@@ -698,6 +732,7 @@ function closeForm() {
 }
 
 function saveMarker() {
+  if(!personalMarkersReady){alert("Дождись загрузки личных меток Firebase.");return;}
   var title = document.getElementById("marker-title").value;
   var desc = document.getElementById("marker-desc").value;
   var type = document.getElementById("marker-type").value;
@@ -706,6 +741,7 @@ function saveMarker() {
 
   if (editId) {
     var marker = savedMarkers.find(m => m.id === editId);
+    if(!marker)return;
     marker.title = title;
     marker.description = desc;
     marker.type = type;
@@ -714,17 +750,7 @@ function saveMarker() {
     map.eachLayer(function(layer) {
       if (layer instanceof L.Marker && layer._customId === editId) {
         layer.setIcon(icons[type]);
-        layer.setPopupContent(`
-          <div class="marker-popup">
-            <div class="marker-title">${title}</div>
-            <div class="marker-desc">${desc}</div>
-
-            <div class="marker-buttons">
-              <button onclick="editMarker(${editId})">✏️</button>
-              <button onclick="deleteMarker(${editId})">🗑</button>
-            </div>
-          </div>
-        `);
+        layer.setPopupContent(markerPopup(marker));
       }
     });
 

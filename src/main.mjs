@@ -12342,12 +12342,18 @@ map.on("zoomend", function() {
     }
   };
 
+  let personalMarkersStop=null;
+  let personalMarkerSession=0;
   async function initializePersonalMarkers(uid) {
+    const session=++personalMarkerSession;
+    if(personalMarkersStop)personalMarkersStop();personalMarkersStop=null;
+    window.beginPersonalMarkerSession?.(uid);
+    const valid=()=>session===personalMarkerSession&&window.dndFirebase.ready&&window.dndFirebase.uid===uid&&auth.currentUser?.uid===uid;
     const personalMarkersRef = ref(database, "players/" + uid + "/markers");
 
     // Метод записи доступен только после подтверждённой авторизации.
     window.dndFirebase.savePersonalMarkers = async function(markers) {
-      if (!window.dndFirebase.ready || window.dndFirebase.uid !== uid) {
+      if (!valid()) {
         throw new Error("Firebase ещё не готов для сохранения личных меток");
       }
 
@@ -12360,39 +12366,28 @@ map.on("zoomend", function() {
       await set(personalMarkersRef, data);
     };
 
-    // Переносим локальные метки этого браузера только если у UID
-    // ещё нет личного набора в Firebase. Локальную копию не удаляем.
-    const remoteSnapshot = await get(personalMarkersRef);
-    if (!remoteSnapshot.exists()) {
-      let localMarkers = [];
-      try {
-        localMarkers = JSON.parse(localStorage.getItem("markers") || "[]");
-      } catch (error) {
-        console.warn("Локальный список меток не удалось прочитать:", error);
-      }
-
-      if (Array.isArray(localMarkers) && localMarkers.length > 0) {
-        const migrated = {};
-        localMarkers.forEach(function(marker) {
-          if (marker && marker.id !== undefined && marker.id !== null) {
-            migrated[String(marker.id)] = marker;
-          }
-        });
-        if (Object.keys(migrated).length > 0) {
-          await set(personalMarkersRef, migrated);
-          console.log("Личные метки перенесены в Firebase:", Object.keys(migrated).length);
+    const remoteSnapshot=await get(personalMarkersRef);
+    if(!valid())return;
+    if(!remoteSnapshot.exists()){
+      const localMarkers=window.getPersonalMarkerMigration?.(uid)||[];
+      if(localMarkers.length){
+        const migrated=Object.fromEntries(localMarkers.filter(m=>m&&m.id!=null).map(m=>[String(m.id),m]));
+        if(Object.keys(migrated).length){
+          const result=await runTransaction(personalMarkersRef,current=>valid()&&current===null?migrated:undefined,{applyLocally:false});
+          if(!valid())return;
+          if(!result.committed)console.warn("Метки уже появились в облаке; перенос не перезаписывает их.");
         }
       }
     }
-
     // Слушаем только собственный узел. Чужие метки этому клиенту недоступны.
-    onValue(personalMarkersRef, function(snapshot) {
+    personalMarkersStop=onValue(personalMarkersRef, function(snapshot) {
+      if(!valid())return;
       const value = snapshot.val() || {};
       const markers = Object.keys(value).map(function(key) {
         return value[key];
       });
       if (typeof window.applyPersonalMarkers === "function") {
-        window.applyPersonalMarkers(markers);
+        window.applyPersonalMarkers(markers,uid);
       }
     }, function(error) {
       console.error("Ошибка чтения личных меток:", error);
@@ -12446,6 +12441,8 @@ map.on("zoomend", function() {
       initializeParty();
       initializeSettlementAreas();
     } else {
+      personalMarkerSession++;if(personalMarkersStop)personalMarkersStop();personalMarkersStop=null;
+      window.beginPersonalMarkerSession?.(null);
       window.dndFirebase.ready = false;
       window.dndFirebase.isGameMaster = false;
       if (!status.isConnected) document.body.appendChild(status);

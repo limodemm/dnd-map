@@ -111,6 +111,13 @@ async function sync(){
   }catch(e){if(session===epoch){cloud='error';notice='Облачное сохранение не удалось; локальная копия сохранена.';}}
   finally{if(session===epoch){pending=false;persist();renderStatus();if(dirty&&cloud==='ready'&&connected){clearTimeout(timer);timer=setTimeout(()=>void sync(),900);}}}
 }
+window.flushPersonalJournal=async function(){
+  if(!same())throw Error("Журнал ещё не привязан к текущему UID");
+  connect();
+  if(pending)throw Error("Журнал синхронизируется. Повтори действие.");
+  if(dirty&&cloud==='ready'&&connected)await sync();
+  if(dirty||pending||['conflict','error','denied'].includes(cloud)||localFailure)throw Error("Есть несохранённые записи журнала. Сначала реши конфликт или дождись синхронизации.");
+};
 function exportBackup(){
   if(!same())return;
   const url=URL.createObjectURL(new Blob([JSON.stringify(M.clean(doc),null,2)],{type:'application/json'}));
