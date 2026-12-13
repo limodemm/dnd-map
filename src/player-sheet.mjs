@@ -1,6 +1,6 @@
 /* V64: player sheets isolated from map, journal and tactical state. */
 import {ref,onValue,get,runTransaction,update} from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-database.js';
-import * as M from './sheet-model.mjs?v=64.15.1';
+import * as M from './sheet-model.mjs?v=64.19.3';
 import {EQUIPMENT} from '../data/sheet-equipment.mjs?v=64.7';
 import {campaignCatalog,magicValue} from './sheet-magic-values.mjs?v=64.19.1';
 import {startRestSync,stopRestSync,restSnapshot,restSyncStatus} from './sheet-rest-sync.mjs?v=64.15.1';
@@ -92,6 +92,21 @@ async function saveProfile(id,value,expected){
     if(!r.committed)throw Error('Лист уже изменён. Открой актуальную версию.');
     busy=false;selectTarget(id);
   }catch(err){if(e===epoch){error=err.message;busy=false;paintStatus();}}
+}
+async function saveSpellCombat(id,expected,attack,dc){
+  if(!gm()||!allowedTarget()||!connected||busy||!profile||target!==id||profileRev!==expected)return;
+  const e=epoch;busy=true;error='';render();
+  try{
+    const result=await runTransaction(path('profiles',id),raw=>{
+      if(e!==epoch||!gm()||!allowedTarget()||target!==id)return undefined;
+      return M.patchSpellCombatRecord(raw,expected,attack,dc);
+    },{applyLocally:false});
+    if(e!==epoch||!same())return;
+    if(!result.committed)throw Error('Лист уже изменился. Проверь актуальные значения и повтори.');
+    const saved=M.decode(result.snapshot.val());
+    if(saved&&saved.revision>=profileRev){profile=saved.value;profileRev=saved.revision;}
+  }catch(err){if(e===epoch)error='Не удалось сохранить параметры заклинаний: '+err.message;}
+  finally{if(e===epoch){busy=false;render();}}
 }
 async function transferUid(from,to,button){
   if(!gm()||!connected||busy||target!==from||!profile||!stateLoaded)return;
@@ -221,7 +236,20 @@ function spells(area){
     }side.append(weapons);
   }else side.append(el('p',{},'Атаки пока не указаны в листе.'));
   side.append(el('h3',{},'Заклинания'));
-  const combat=el('div',{class:'sheet-stats combat'});combat.append(card('Сл заклинаний',fmt(profile.spellDC)),card('Атака заклинанием',profile.spellAttack===null?'—':(profile.spellAttack>=0?'+':'')+profile.spellAttack));side.append(combat);
+  const combat=el('div',{class:'sheet-stats combat'});combat.append(card('СЛ спасброска от заклинаний',fmt(profile.spellDC)),card('Атака заклинанием',profile.spellAttack===null?'—':(profile.spellAttack>=0?'+':'')+profile.spellAttack));side.append(combat);
+  if(gm()){
+    const id=target,expected=profileRev,edit=el('div',{class:'sheet-actions'});
+    const dc=field('СЛ спасброска',profile.spellDC,'number'),attack=field('Бонус атаки заклинаниями',profile.spellAttack,'number');
+    dc.i.min=0;dc.i.max=99;dc.i.step=1;attack.i.min=-30;attack.i.max=30;attack.i.step=1;
+    const enabled=allowedTarget()&&connected&&!busy&&profileLoaded&&expected>0;
+    dc.i.disabled=attack.i.disabled=!enabled;
+    edit.append(dc.l,attack.l,btn('Сохранить параметры',()=>{
+      if(!gm()||target!==id||profileRev!==expected)return;
+      const d=dc.i.value===''?null:dc.i.valueAsNumber,a=attack.i.value===''?null:attack.i.valueAsNumber;
+      if((d!==null&&(!Number.isInteger(d)||d<0||d>99))||(a!==null&&(!Number.isInteger(a)||a< -30||a>30))){error='СЛ: целое число 0–99, бонус атаки: целое число от −30 до +30.';paintStatus();return;}
+      void saveSpellCombat(id,expected,a,d);
+    },enabled?{}:{disabled:''}));side.append(edit);
+  }
   if(!state){side.append(el('p',{},'Загрузка состояния…'));return;}
   const pools=el('div',{class:'sheet-pools'});
   for(const p of profile.pools){const box=el('div',{class:'sheet-pool'}),available=p.max-state.used[p.id];box.append(el('strong',{},p.name?(p.id==='pact'?p.name+' · '+p.level+' круг':p.name):'Ячейки '+p.level+' круга'),el('small',{},available+' / '+p.max+' · '+(p.shortRecovery?'короткий отдых: до '+p.shortRecovery+' · долгий: все':p.reset==='short'?'короткий или долгий отдых':'долгий отдых')));
