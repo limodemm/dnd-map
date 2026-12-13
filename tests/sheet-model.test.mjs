@@ -33,3 +33,17 @@ assert.equal(M.slotChange(state,imported,'pact',1),true);assert.equal(M.resource
 M.rest(state,imported,'short');assert.equal(state.used.pact,0);assert.equal(state.resourceUsed.free,1);
 M.rest(state,imported,'long');assert.equal(state.resourceUsed.free,0);assert.equal(state.resourceUsed.manual,1);assert.equal(state.hp,12);assert.equal(state.exhaustion,1);
 assert.equal(M.cleanState({hp:3,exhaustion:2},imported).hp,3);
+
+const spellRecord={revision:4,payload:JSON.stringify({name:'Mage',spellAttack:5,spellDC:13,restSince:123,inventory:[{id:'a',name:'Rope'}],pools:[{id:'one',level:1,max:4}],extra:{kept:true}})};
+const patched=M.patchSpellCombatRecord(spellRecord,4,-1,17);
+assert.equal(patched.revision,5);
+assert.deepEqual(JSON.parse(patched.payload),{...JSON.parse(spellRecord.payload),spellAttack:-1,spellDC:17});
+assert.equal(M.decode(patched).value.spellAttack,-1);
+assert.equal(M.decode(patched).value.spellDC,17);
+assert.equal(M.patchSpellCombatRecord(spellRecord,3,6,14),undefined);
+assert.equal(M.patchSpellCombatRecord(spellRecord,4,31,14),undefined);
+assert.equal(M.patchSpellCombatRecord(spellRecord,4,6,14.5),undefined);
+assert.equal(M.patchSpellCombatRecord(spellRecord,4,6,-1),undefined);
+assert.equal(M.patchSpellCombatRecord(null,0,6,14),undefined);
+assert.equal(M.decode(M.patchSpellCombatRecord(spellRecord,4,null,0)).value.spellDC,0);
+assert.equal(M.decode(M.patchSpellCombatRecord(spellRecord,4,null,null)).value.spellAttack,null);

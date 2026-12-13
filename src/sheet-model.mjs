@@ -158,3 +158,16 @@ export function applyRests(s,p,latest,history,uid=null){
 export function jumpCosts(j){
   return {standing:j.standing,running:j.running+j.runup,highStanding:j.highStanding,highRunning:j.highRunning+j.runup};
 }
+
+/* Update only the two GM-controlled spell statistics, preserving the raw
+   profile payload and checking its revision. Never touch dynamic state. */
+export function patchSpellCombatRecord(raw,expected,spellAttack,spellDC){
+  if(!decode(raw)||raw.revision!==expected||expected>=2147483647)return undefined;
+  if(spellAttack!==null&&integer(spellAttack,-30,30)===null)return undefined;
+  if(spellDC!==null&&integer(spellDC,0,99)===null)return undefined;
+  const original=JSON.parse(raw.payload);
+  if(!original||typeof original!=='object'||Array.isArray(original))return undefined;
+  const payload=JSON.stringify({...original,spellAttack,spellDC});
+  if(payload.length>700000)return undefined;
+  return {revision:expected+1,payload};
+}
